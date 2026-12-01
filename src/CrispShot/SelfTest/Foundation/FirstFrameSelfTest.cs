@@ -20,10 +20,17 @@ namespace CrispShot.SelfTest.Foundation;
 [SelfTestTimeout(600)]
 internal sealed class FirstFrameSelfTest : ISelfTest
 {
-    private const int Repetitions = 12;
+    private const int Repetitions = 16;
+    private const int DWMWA_TRANSITIONS_FORCEDISABLED = 3;
     private static readonly Color Backdrop = Color.FromRgb(0x9A, 0xB4, 0xC8);
 
-    private enum Gap { Immediate, Pump500, CreateBeforeClose, TwoRenderedFrames, BufferWindow }
+    // Experiment 2 (12 repetitions): Immediate 6/12 white, CreateBeforeClose 3/12, TwoRenderedFrames
+    // 1/12, Pump500 0/12, and the buffer window shown right after the close 4/12; the closed window's
+    // HWND was never reused. So a window first shown within a few hundred ms of another window closing
+    // can come up with a render target that never reaches the screen until it is resized (WPF still
+    // raises ContentRendered; InvalidateVisual and SWP_FRAMECHANGED do not help). Experiment 3 tests
+    // whether DWM's open/close transitions are the trigger, and a resize nudge as a safety net.
+    private enum Gap { Immediate, NoTransitionsBoth, NoTransitionsClosing, NoTransitionsNew, NudgeAfterFirstRender }
 
     public string Name => "Foundation.WindowFirstFrame";
 
@@ -36,7 +43,6 @@ internal sealed class FirstFrameSelfTest : ISelfTest
         var reused = gaps.ToDictionary(g => g, _ => 0);
         var whiteReused = gaps.ToDictionary(g => g, _ => 0);
         var whiteByRep = new int[Repetitions];
-        int bufferWhite = 0, bufferReused = 0;
         try
         {
             for (int rep = 0; rep < Repetitions; rep++)
@@ -44,36 +50,18 @@ internal sealed class FirstFrameSelfTest : ISelfTest
                 foreach (var gap in gaps)
                 {
                     var previous = NewWindow(area, "Previous", 0);
+                    if (gap is Gap.NoTransitionsBoth or Gap.NoTransitionsClosing) DisableTransitions(previous);
                     previous.Show();
                     WaitPainted(ctx, previous, TimeSpan.FromSeconds(2), out _);
                     IntPtr previousHandle = new WindowInteropHelper(previous).Handle;
 
                     var target = NewWindow(area, "Target", 0);
-                    Window? buffer = null;
-                    if (gap == Gap.CreateBeforeClose) WindowUtil.EnsureHandle(target);
+                    if (gap is Gap.NoTransitionsBoth or Gap.NoTransitionsNew) DisableTransitions(target);
+                    if (gap == Gap.NudgeAfterFirstRender) target.ContentRendered += (_, _) => Nudge(target);
                     previous.Close();
                     try
                     {
-                        switch (gap)
-                        {
-                            case Gap.Pump500:
-                                ctx.PumpFor(TimeSpan.FromMilliseconds(500));
-                                break;
-                            case Gap.TwoRenderedFrames:
-                                WaitForRenderedFrames(ctx, 2);
-                                break;
-                            case Gap.BufferWindow:
-                                ctx.DoEvents();
-                                buffer = NewWindow(area, "Buffer", 460);
-                                buffer.Show();
-                                if (new WindowInteropHelper(buffer).Handle == previousHandle) bufferReused++;
-                                if (!WaitPainted(ctx, buffer, TimeSpan.FromSeconds(2), out _)) bufferWhite++;
-                                break;
-                            default:
-                                ctx.DoEvents();
-                                break;
-                        }
-
+                        ctx.DoEvents();
                         target.Show();
                         bool same = new WindowInteropHelper(target).Handle == previousHandle;
                         if (same) reused[gap]++;
@@ -88,7 +76,6 @@ internal sealed class FirstFrameSelfTest : ISelfTest
                     finally
                     {
                         target.Close();
-                        buffer?.Close();
                         ctx.DoEvents();
                     }
                 }
@@ -106,7 +93,7 @@ internal sealed class FirstFrameSelfTest : ISelfTest
             total += white[g];
             ctx.Note($"gap {g}: {white[g]}/{Repetitions} white; the new window reused the closed window's HWND {reused[g]}/{Repetitions} times ({whiteReused[g]} of the white ones).");
         }
-        ctx.Note($"Buffer windows: {bufferWhite}/{Repetitions} white, {bufferReused} reused the closed HWND. White per repetition: {string.Join(" ", whiteByRep)}.");
+        ctx.Note($"White per repetition: {string.Join(" ", whiteByRep)}.");
         ctx.Check(total == 0, $"every window presents its first frame within 2 s ({total} of {gaps.Length * Repetitions} stayed white)");
     }
 
@@ -120,6 +107,17 @@ internal sealed class FirstFrameSelfTest : ISelfTest
             Left = WindowUtil.ToDip(area.X + 40 + dx, scale), Top = WindowUtil.ToDip(area.Y + 40, scale),
             Content = new TextBlock { Text = title, Margin = new Thickness(24) },
         };
+    }
+
+    private static void DisableTransitions(Window window) =>
+        window.SourceInitialized += (_, _) =>
+            ThemeNative.TrySetAttribute(new WindowInteropHelper(window).Handle, DWMWA_TRANSITIONS_FORCEDISABLED, 1);
+
+    private static void Nudge(Window window)
+    {
+        var b = WindowUtil.GetBoundsPhysical(window);
+        WindowUtil.SetBoundsPhysical(window, new RectI(b.X, b.Y, b.Width + 1, b.Height));
+        WindowUtil.SetBoundsPhysical(window, b);
     }
 
     private static void WaitForRenderedFrames(SelfTestContext ctx, int count)
