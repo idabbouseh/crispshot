@@ -33,6 +33,7 @@ public partial class ToastWindow : Window
     internal ToastWindow()
     {
         InitializeComponent();
+        Title = AppInfo.Name + " preview";
         ThemeManager.ApplyWindowChrome(this, isFlyout: true);
         CloseButton.Content = Glyphs.Close;
         CloseButton.Click += (_, _) => Close();
@@ -103,6 +104,8 @@ public partial class ToastWindow : Window
         DetailText.Text = detail;
         DetailText.Visibility = string.IsNullOrEmpty(detail) ? Visibility.Collapsed : Visibility.Visible;
         // Messages wrap; capture and file toasts keep to one line.
+        bool oneLine = Preview.Visibility == Visibility.Visible;
+        TitleText.TextWrapping = oneLine ? TextWrapping.NoWrap : TextWrapping.Wrap;
         DetailText.TextWrapping = Preview.Visibility == Visibility.Visible ? TextWrapping.NoWrap : TextWrapping.Wrap;
         DetailText.TextTrimming = Preview.Visibility == Visibility.Visible ? TextTrimming.CharacterEllipsis : TextTrimming.None;
     }
