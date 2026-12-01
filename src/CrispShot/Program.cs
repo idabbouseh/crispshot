@@ -40,6 +40,12 @@ internal static class Program
         var instance = SingleInstance.TryAcquire();
         if (instance == null)
         {
+            // A newer copy replaces an older running one, so updating is just running the new exe.
+            var outcome = Takeover.Run(out instance);
+            if (outcome == TakeoverOutcome.Refused) return 1;
+        }
+        if (instance == null)
+        {
             var forward = request.Kind == CommandKind.Invalid ? args.ToList() : request.ToArguments().ToList();
             return SingleInstance.Forward(forward) ? 0 : 1;
         }

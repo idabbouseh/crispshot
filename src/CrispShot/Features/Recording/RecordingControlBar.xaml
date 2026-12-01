@@ -3,8 +3,30 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:t="clr-namespace:CrispShot.Themes"
         Title="Recording controls" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
-        Topmost="True" Background="Transparent" SizeToContent="WidthAndHeight">
-    <Border x:Name="Root" Style="{StaticResource FlyoutStyle}" Padding="12,4,4,4">
+        Topmost="True" Background="#FF1A1A1A" SizeToContent="WidthAndHeight"
+        FontFamily="{StaticResource UiFontFamily}" Foreground="#FFFFFFFF">
+    <!-- Media-control look in both themes: an opaque near-black surface, white icons and text, a
+         red stop button and a light outline, so the bar stands out on any recorded content and
+         never takes on the content behind it or the light theme. The theme tokens the button
+         templates read are overridden here, for this window only. -->
+    <Window.Resources>
+        <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFFFFFFF" />
+        <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFD6D6D6" />
+        <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FFA8A8A8" />
+        <SolidColorBrush x:Key="TextDisabledBrush" Color="#FF8A8A8A" />
+        <SolidColorBrush x:Key="SubtleFillHoverBrush" Color="#26FFFFFF" />
+        <SolidColorBrush x:Key="SubtleFillPressedBrush" Color="#18FFFFFF" />
+        <SolidColorBrush x:Key="StrokeBrush" Color="#40FFFFFF" />
+        <SolidColorBrush x:Key="StrongStrokeBrush" Color="#59FFFFFF" />
+        <SolidColorBrush x:Key="FocusStrokeOuterBrush" Color="#FFFFFFFF" />
+        <SolidColorBrush x:Key="FocusStrokeInnerBrush" Color="#B3000000" />
+        <SolidColorBrush x:Key="DangerBrush" Color="#FFFF4D4F" />
+        <SolidColorBrush x:Key="RecordingBarBackgroundBrush" Color="#FF1A1A1A" />
+        <SolidColorBrush x:Key="RecordingBarOutlineBrush" Color="#66FFFFFF" />
+        <SolidColorBrush x:Key="RecordingStopFillBrush" Color="#FFD92C2C" />
+    </Window.Resources>
+    <Border x:Name="Root" Background="{DynamicResource RecordingBarBackgroundBrush}" BorderBrush="{DynamicResource RecordingBarOutlineBrush}"
+            BorderThickness="1" CornerRadius="{StaticResource OverlayCornerRadius}" Padding="12,4,4,4">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{DynamicResource DangerBrush}" VerticalAlignment="Center"
                      Margin="0,0,8,0" />
@@ -14,9 +36,14 @@
             <Separator Style="{StaticResource VerticalSeparatorStyle}" Margin="0,0,4,0" />
             <Button x:Name="PauseButton" Style="{StaticResource IconButtonStyle}" Content="{x:Static t:Glyphs.Pause}"
                     ToolTip="Pause" AutomationProperties.Name="Pause" Click="OnPause" />
-            <Button x:Name="StopButton" Style="{StaticResource IconButtonStyle}" Content="{x:Static t:Glyphs.Stop}"
-                    Foreground="{DynamicResource DangerBrush}" ToolTip="Stop and save" AutomationProperties.Name="Stop and save"
-                    Click="OnStop" />
+            <Button x:Name="StopButton" Style="{StaticResource IconButtonStyle}" ToolTip="Stop and save"
+                    AutomationProperties.Name="Stop and save" Click="OnStop">
+                <Border Background="{DynamicResource RecordingStopFillBrush}" CornerRadius="{StaticResource ControlCornerRadius}"
+                        Width="24" Height="24">
+                    <TextBlock Style="{StaticResource SmallIconTextStyle}" Text="{x:Static t:Glyphs.Stop}" Foreground="#FFFFFFFF"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+            </Button>
             <Button x:Name="DiscardButton" Style="{StaticResource IconButtonStyle}" Content="{x:Static t:Glyphs.Delete}"
                     ToolTip="Discard recording" AutomationProperties.Name="Discard recording" Click="OnDiscard" />
         </StackPanel>

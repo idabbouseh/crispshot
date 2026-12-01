@@ -12,9 +12,14 @@ internal static class BuiltInActions
     {
         yield return new AppAction(ActionIds.CaptureRegion, "Capture region", Glyphs.Region, ActionGroups.Capture, 0,
             () => s.Capture.StartSelection(SelectionMode.Capture)) { DefaultHotkey = "Ctrl+PrintScreen" };
-        yield return new AppAction(ActionIds.CaptureRegionEdit, "Capture region and edit", Glyphs.Edit, ActionGroups.Capture, 10,
-            () => s.Capture.StartSelection(SelectionMode.CaptureAndEdit)) { DefaultHotkey = "Ctrl+Shift+PrintScreen" };
-        yield return new AppAction(ActionIds.CaptureWindow, "Capture active window", Glyphs.Window, ActionGroups.Capture, 20,
+        // The id is kept from 0.2 ("Capture region and edit") so saved shortcuts still apply.
+        yield return new AppAction(ActionIds.CaptureRegionEdit, "Quick capture", Glyphs.Camera, ActionGroups.Capture, 50,
+            () => s.Capture.StartSelection(new SelectionRequest(SelectionMode.Capture) { Quick = true }))
+        {
+            DefaultHotkey = "Ctrl+Shift+PrintScreen",
+            Description = "Capture a region to the clipboard and the captures folder without opening " + AppInfo.Name + ".",
+        };
+        yield return new AppAction(ActionIds.CaptureWindow, "Capture window", Glyphs.Window, ActionGroups.Capture, 20,
             s.Capture.CaptureActiveWindow) { DefaultHotkey = "Alt+PrintScreen" };
         yield return new AppAction(ActionIds.CaptureFullScreen, "Capture full screen", Glyphs.FullScreen, ActionGroups.Capture, 30,
             s.Capture.CaptureFullScreen) { DefaultHotkey = "Shift+PrintScreen" };
@@ -27,9 +32,9 @@ internal static class BuiltInActions
             () => s.Capture.StartSelection(SelectionMode.Ocr));
         yield return new AppAction(ActionIds.PinClipboard, "Pin clipboard image", Glyphs.Pin, ActionGroups.Tools, 20,
             () => WithClipboardImage(s, image => s.Pins.Pin(image)));
-        yield return new AppAction(ActionIds.EditClipboard, "Edit clipboard image", Glyphs.Copy, ActionGroups.Tools, 30,
+        yield return new AppAction(ActionIds.EditClipboard, "Paste clipboard image", Glyphs.Paste, ActionGroups.Tools, 30,
             () => WithClipboardImage(s, image => s.Editor.Open(new CaptureResult(image, CaptureKind.Region, Core.Geometry.RectI.Empty))));
-        yield return new AppAction(ActionIds.OpenImage, "Open image in editor", Glyphs.OpenFile, ActionGroups.Tools, 40,
+        yield return new AppAction(ActionIds.OpenImage, "Open image", Glyphs.OpenFile, ActionGroups.Tools, 40,
             () => OpenImage(s));
 
         yield return new AppAction(ActionIds.OpenCapturesFolder, "Open captures folder", Glyphs.Folder, ActionGroups.App, 0,
@@ -69,11 +74,21 @@ internal static class BuiltInActions
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Open image in editor",
+            Title = "Open image",
             Filter = "Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff|All files|*.*",
             CheckFileExists = true,
-            InitialDirectory = Paths.ResolveCaptureFolder(s.Settings.Capture),
+            Multiselect = true,
         };
-        if (dialog.ShowDialog() == true) s.Editor.OpenFile(dialog.FileName);
+        try
+        {
+            string folder = Paths.ResolveCaptureFolder(s.Settings.Capture);
+            if (System.IO.Directory.Exists(folder)) dialog.InitialDirectory = folder;
+        }
+        catch (System.ArgumentException)
+        {
+        }
+        if (dialog.ShowDialog() != true) return;
+        // Each file becomes an item; the last one is shown.
+        foreach (var file in dialog.FileNames) s.Editor.OpenFile(file);
     }
 }

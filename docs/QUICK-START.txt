@@ -5,25 +5,26 @@ no installer and no admin rights are needed. If Windows blocks the first run,
 select "More info", then "Run anyway"; or right-click the exe, Properties,
 tick "Unblock", OK.
 
-THE WINDOW: starting the exe opens CrispShot's window with every capture and
-tool, and your recent captures. Pin it: right-click its taskbar button, "Pin
-to taskbar". Start menu: Settings, General, turn on "Show in Start menu".
-Closing the window keeps CrispShot running in the notification area (next to
-the clock), so your shortcuts keep working. Exit from the tray icon's menu.
+THE WINDOW: big capture buttons on the left; every screenshot opens on the
+right, ready to mark up. Press Enter (or Copy) to copy it and minimise the
+window, then paste. Esc minimises. Recent captures run along the bottom.
+Closing the window keeps CrispShot in the tray, so shortcuts keep working.
 
 SHORTCUTS (to change them: "Change shortcuts" in the window)
   Ctrl+PrtScn        capture region or window
-  Ctrl+Shift+PrtScn  capture region, then edit
+  Ctrl+Shift+PrtScn  quick capture (copy and save, window stays closed)
   Alt+PrtScn         capture active window
   Shift+PrtScn       capture the monitor under the pointer
 
-WHILE SELECTING: drag a rectangle or click a window. Space+drag moves it,
-arrows nudge 1 px (Shift: 10), Enter captures, Esc cancels, C copies the
-colour. E edit, T grab text, R record, S scrolling capture, Tab cycles.
+WHILE SELECTING: drag a rectangle or click a window. Enter captures, Esc
+cancels. T grab text, R record, S scrolling capture, Tab cycles.
+
+UPDATE: just start the new CrispShot.exe. It closes the old copy and takes
+its place, including Start with Windows. Then delete the old exe.
 
 Works fully offline: no uploads, no telemetry, no network updates.
 
 REMOVE: Settings, General, turn off Start with Windows and Show in Start menu;
 Exit from the tray menu; delete CrispShot.exe (and settings.json next to it,
-if present), then %APPDATA%\CrispShot and %LOCALAPPDATA%\CrispShot. Your
-captures stay in Pictures\CrispShot until you delete them.
+if present), then %APPDATA%\CrispShot and %LOCALAPPDATA%\CrispShot.
+Your captures stay in Pictures\CrispShot until you delete them.

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -24,42 +23,32 @@ using Path = System.IO.Path;
 namespace CrispShot.Features.Editor;
 
 /// <summary>
-/// The annotation editor window (PLAN 5.5): tools in the title bar with the primary actions on
-/// the right, the properties strip, the canvas and a status line. Each window owns its image,
-/// document and undo history and releases them when it closes.
+/// The annotation editor as a view hosted in the main window (PLAN 5.5): the tool strip with
+/// Copy, Save, Save as and Pin, the properties strip, the canvas and a status line. It shows one
+/// <see cref="EditorSession"/> at a time; <see cref="Attach"/> switches sessions without losing
+/// any session's annotations or undo history. Tool keys work only while focus is inside the view
+/// and never while text is being typed.
 /// </summary>
-internal partial class EditorWindow : FluentWindow
+internal partial class EditorView : UserControl
 {
-    private readonly AppServices? _services;
-    private readonly AnnotationCanvas _canvas = new AnnotationCanvas();
-    private readonly Canvas _overlay = new Canvas { ClipToBounds = true };
     private readonly Dictionary<EditorTool, ToggleButton> _toolButtons = new Dictionary<EditorTool, ToggleButton>();
     private readonly List<RadioButton> _swatches = new List<RadioButton>();
     private readonly List<RadioButton> _sizeButtons = new List<RadioButton>();
     private readonly RadioButton _outlineRadio;
     private readonly RadioButton _fillRadio;
     private readonly DispatcherTimer _statusTimer;
+    private EditorSession? _session;
     private bool _updating;
-    private bool _closeConfirmed;
-    private string? _filePath;
 
-    public EditorWindow(PixelBuffer image, AppServices? services, string? filePath = null, CaptureResult? capture = null)
+    public EditorView()
     {
-        _services = services;
-        _filePath = filePath;
         InitializeComponent();
-        Title = filePath != null ? Path.GetFileName(filePath) + " – " + AppInfo.Name : AppInfo.Name + " editor";
-        CanvasHost.Children.Add(_canvas);
-        CanvasHost.Children.Add(_overlay);
-        Controller = new EditorController(image, _canvas, _overlay, services);
-
         _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         _statusTimer.Tick += (_, _) =>
         {
             _statusTimer.Stop();
             StatusText.Text = "";
         };
-
         BuildTools();
         BuildSwatches();
         BuildSizes();
@@ -69,34 +58,66 @@ internal partial class EditorWindow : FluentWindow
         FillPanel.Children.Add(_outlineRadio);
         FillPanel.Children.Add(_fillRadio);
         WireEvents();
+    }
 
-        if (capture != null && capture.SavedPath == null && _filePath == null)
-        {
-            // CaptureAndEdit saves the original in the background; Save then overwrites that file.
-            capture.WhenSaved.ContinueWith(t =>
-            {
-                if (t.Status == System.Threading.Tasks.TaskStatus.RanToCompletion && t.Result != null)
-                    Dispatcher.BeginInvoke(new Action(() => _filePath ??= t.Result));
-            }, System.Threading.Tasks.TaskScheduler.Default);
-        }
-        else if (capture?.SavedPath != null && _filePath == null)
-        {
-            _filePath = capture.SavedPath;
-        }
+    public AppServices? Services { get; set; }
 
+    public EditorSession? Session => _session;
+
+    /// <summary>The shown session's controller (the view is only visible with a session).</summary>
+    public EditorController Controller => _session?.Controller ?? throw new InvalidOperationException("No image is loaded.");
+
+    public AnnotationCanvas Surface => _session?.Surface ?? throw new InvalidOperationException("No image is loaded.");
+
+    /// <summary>The file Save writes to, if any.</summary>
+    public string? FilePath => _session?.FilePath;
+
+    /// <summary>Esc, or Enter with "Close after copy": the window should get out of the way.</summary>
+    public event EventHandler? MinimizeRequested;
+
+    /// <summary>The image was copied to the clipboard (the workspace writes its file then).</summary>
+    public event EventHandler? Copied;
+
+    /// <summary>The image was saved to <see cref="FilePath"/> (Save or Save as).</summary>
+    public event EventHandler? Saved;
+
+    /// <summary>Shows <paramref name="session"/> (null shows nothing). The previous session keeps
+    /// its document, history and view; any open text box is committed first.</summary>
+    public void Attach(EditorSession? session)
+    {
+        if (ReferenceEquals(session, _session)) return;
+        if (_session != null)
+        {
+            _session.Controller.CommitText();
+            _session.Controller.StateChanged -= OnStateChanged;
+            _session.Surface.ViewChanged -= OnViewChanged;
+            _session.Controller.Document.Changed -= OnDocumentChanged;
+            CanvasHost.Children.Remove(_session.Host);
+        }
+        _session = session;
+        StatusText.Text = "";
+        if (session == null) return;
+        if (session.Host.Parent is Panel old) old.Children.Remove(session.Host);
+        CanvasHost.Children.Add(session.Host);
+        session.Controller.StateChanged += OnStateChanged;
+        session.Surface.ViewChanged += OnViewChanged;
+        session.Controller.Document.Changed += OnDocumentChanged;
         RefreshState();
         RefreshView();
     }
 
-    public EditorController Controller { get; }
+    /// <summary>Puts keyboard focus on the canvas, where the tool keys work.</summary>
+    public void FocusCanvas() => _session?.Surface.Focus();
 
-    public AnnotationCanvas Surface => _canvas;
+    private void OnStateChanged(object? sender, EventArgs e) => RefreshState();
 
-    /// <summary>The file Save writes to (the capture's file or the opened image), if any.</summary>
-    public string? FilePath => _filePath;
+    private void OnViewChanged(object? sender, EventArgs e)
+    {
+        _session?.Controller.OnViewChanged();
+        RefreshView();
+    }
 
-    /// <summary>True while the close confirmation is shown.</summary>
-    public bool IsAskingToClose => CloseBar.IsOpen;
+    private void OnDocumentChanged(object? sender, DocumentChangedEventArgs e) => RefreshView();
 
     // ------------------------------------------------------------------ building the UI
 
@@ -115,8 +136,9 @@ internal partial class EditorWindow : FluentWindow
             var tool = info.Tool;
             button.Click += (_, _) =>
             {
+                if (_session == null) return;
                 Controller.SetTool(tool);
-                _canvas.Focus();
+                FocusCanvas();
             };
             _toolButtons[tool] = button;
             ToolsPanel.Children.Add(button);
@@ -145,7 +167,7 @@ internal partial class EditorWindow : FluentWindow
             System.Windows.Automation.AutomationProperties.SetName(swatch, names[i]);
             swatch.Checked += (_, _) =>
             {
-                if (_updating) return;
+                if (_updating || _session == null) return;
                 Controller.SetColor(color);
             };
             _swatches.Add(swatch);
@@ -163,7 +185,7 @@ internal partial class EditorWindow : FluentWindow
             radio.SetResourceReference(StyleProperty, "SegmentedRadioButtonStyle");
             radio.Checked += (_, _) =>
             {
-                if (_updating) return;
+                if (_updating || _session == null) return;
                 Controller.SetSize(size);
             };
             _sizeButtons.Add(radio);
@@ -190,7 +212,7 @@ internal partial class EditorWindow : FluentWindow
         System.Windows.Automation.AutomationProperties.SetName(radio, title);
         radio.Checked += (_, _) =>
         {
-            if (_updating) return;
+            if (_updating || _session == null) return;
             Controller.SetFilled(filled);
         };
         return radio;
@@ -231,69 +253,52 @@ internal partial class EditorWindow : FluentWindow
 
     private void WireEvents()
     {
-        Controller.StateChanged += (_, _) => RefreshState();
-        _canvas.ViewChanged += (_, _) =>
-        {
-            Controller.OnViewChanged();
-            RefreshView();
-        };
-        Controller.Document.Changed += (_, _) => RefreshView();
-
-        UndoButton.Click += (_, _) => Controller.Undo();
-        RedoButton.Click += (_, _) => Controller.Redo();
-        CopyButton.Click += (_, _) => Copy(closeAfter: false);
+        UndoButton.Click += (_, _) => _session?.Controller.Undo();
+        RedoButton.Click += (_, _) => _session?.Controller.Redo();
+        CopyButton.Click += (_, _) => Copy(minimizeAfter: false);
         SaveButton.Click += (_, _) => Save();
         SaveAsButton.Click += (_, _) => SaveAs();
         PinButton.Click += (_, _) => Pin();
-        ZoomInButton.Click += (_, _) => _canvas.ZoomStep(+1);
-        ZoomOutButton.Click += (_, _) => _canvas.ZoomStep(-1);
-        ZoomButton.Click += (_, _) => _canvas.ZoomTo(1);
-        FitButton.Click += (_, _) => _canvas.ZoomToFit();
-        ApplyCropButton.Click += (_, _) => Controller.ApplyCrop(switchTool: true);
-        ResetCropButton.Click += (_, _) => Controller.ResetPendingCrop();
-        CopyCloseButton.Click += (_, _) => Copy(closeAfter: true);
-        DiscardButton.Click += (_, _) => CloseWithoutSaving();
-        KeepButton.Click += (_, _) => CloseBar.IsOpen = false;
+        ZoomInButton.Click += (_, _) => _session?.Surface.ZoomStep(+1);
+        ZoomOutButton.Click += (_, _) => _session?.Surface.ZoomStep(-1);
+        ZoomButton.Click += (_, _) => _session?.Surface.ZoomTo(1);
+        FitButton.Click += (_, _) => _session?.Surface.ZoomToFit();
+        ApplyCropButton.Click += (_, _) => _session?.Controller.ApplyCrop(switchTool: true);
+        ResetCropButton.Click += (_, _) => _session?.Controller.ResetPendingCrop();
 
         HexBox.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter)
             {
                 ApplyHex();
-                _canvas.Focus();
+                FocusCanvas();
                 e.Handled = true;
             }
             else if (e.Key == Key.Escape)
             {
-                _canvas.Focus();
+                FocusCanvas();
                 e.Handled = true;
             }
         };
         HexBox.LostKeyboardFocus += (_, _) => ApplyHex();
         FontSizeBox.SelectionChanged += (_, _) =>
         {
-            if (_updating || FontSizeBox.SelectedIndex < 0) return;
+            if (_updating || _session == null || FontSizeBox.SelectedIndex < 0) return;
             Controller.SetFontSize(AnnotationMetrics.FontSizes[FontSizeBox.SelectedIndex]);
         };
-        ShadowCheck.Click += (_, _) => Controller.SetShadow(ShadowCheck.IsChecked == true);
-        PixelateRadio.Checked += (_, _) => { if (!_updating) Controller.SetRedactMode(RedactMode.Pixelate); };
-        BlurRadio.Checked += (_, _) => { if (!_updating) Controller.SetRedactMode(RedactMode.Blur); };
-        SolidRadio.Checked += (_, _) => { if (!_updating) Controller.SetRedactMode(RedactMode.Solid); };
+        ShadowCheck.Click += (_, _) => _session?.Controller.SetShadow(ShadowCheck.IsChecked == true);
+        PixelateRadio.Checked += (_, _) => { if (!_updating) _session?.Controller.SetRedactMode(RedactMode.Pixelate); };
+        BlurRadio.Checked += (_, _) => { if (!_updating) _session?.Controller.SetRedactMode(RedactMode.Blur); };
+        SolidRadio.Checked += (_, _) => { if (!_updating) _session?.Controller.SetRedactMode(RedactMode.Solid); };
 
+        // On the view, not the window: tool keys only work while focus is in the editor pane.
         PreviewKeyDown += OnPreviewKeyDown;
-        PreviewKeyUp += (_, e) => Controller.HandleKeyUp(e.Key);
-        Drop += OnDrop;
-        DragOver += (_, e) =>
-        {
-            e.Effects = GetDroppedImages(e).Count > 0 ? DragDropEffects.Copy : DragDropEffects.None;
-            e.Handled = true;
-        };
-        Loaded += (_, _) => _canvas.Focus();
+        PreviewKeyUp += (_, e) => _session?.Controller.HandleKeyUp(e.Key);
     }
 
     private void ApplyHex()
     {
-        if (_updating) return;
+        if (_updating || _session == null) return;
         if (AnnotationMetrics.TryParseHex(HexBox.Text, out uint c))
         {
             if ((c | 0xFF000000u) != Controller.DisplayStyle.Color) Controller.SetColor(c);
@@ -305,20 +310,22 @@ internal partial class EditorWindow : FluentWindow
 
     private void RefreshState()
     {
+        if (_session == null) return;
+        var c = _session.Controller;
         _updating = true;
         try
         {
-            foreach (var pair in _toolButtons) pair.Value.IsChecked = pair.Key == Controller.Tool;
-            UndoButton.IsEnabled = Controller.Stack.CanUndo;
-            RedoButton.IsEnabled = Controller.Stack.CanRedo;
-            UndoButton.ToolTip = Controller.Stack.UndoName is string u ? "Undo " + u.ToLowerInvariant() + " (Ctrl+Z)" : "Undo (Ctrl+Z)";
-            RedoButton.ToolTip = Controller.Stack.RedoName is string r ? "Redo " + r.ToLowerInvariant() + " (Ctrl+Y)" : "Redo (Ctrl+Y)";
+            foreach (var pair in _toolButtons) pair.Value.IsChecked = pair.Key == c.Tool;
+            UndoButton.IsEnabled = c.Stack.CanUndo;
+            RedoButton.IsEnabled = c.Stack.CanRedo;
+            UndoButton.ToolTip = c.Stack.UndoName is string u ? "Undo " + u.ToLowerInvariant() + " (Ctrl+Z)" : "Undo (Ctrl+Z)";
+            RedoButton.ToolTip = c.Stack.RedoName is string r ? "Redo " + r.ToLowerInvariant() + " (Ctrl+Y)" : "Redo (Ctrl+Y)";
 
-            var tool = Controller.StripTool;
-            var style = Controller.DisplayStyle;
-            bool cropping = Controller.IsCropping;
+            var tool = c.StripTool;
+            var style = c.DisplayStyle;
+            bool cropping = c.IsCropping;
             bool isRedact = tool.Tool == EditorTool.Redact;
-            var mode = Controller.Selected is RedactAnnotation sel ? sel.Mode : Controller.RedactMode;
+            var mode = c.Selected is RedactAnnotation sel ? sel.Mode : c.RedactMode;
             bool showColor = !cropping && tool.UsesColor && !(isRedact && mode != RedactMode.Solid);
             ColorGroup.Visibility = Show(showColor);
             SizeGroup.Visibility = Show(!cropping && (tool.UsesSize || (isRedact && mode != RedactMode.Solid)));
@@ -338,8 +345,7 @@ internal partial class EditorWindow : FluentWindow
             PixelateRadio.IsChecked = mode == RedactMode.Pixelate;
             BlurRadio.IsChecked = mode == RedactMode.Blur;
             SolidRadio.IsChecked = mode == RedactMode.Solid;
-            ShadowCheck.IsChecked = Controller.Selected is Annotation a && tool.UsesShadow ? a.Shadow : Controller.Shadow;
-            if (!Controller.Stack.IsDirty && CloseBar.IsOpen) CloseBar.IsOpen = false;
+            ShadowCheck.IsChecked = c.Selected is Annotation a && tool.UsesShadow ? a.Shadow : c.Shadow;
         }
         finally
         {
@@ -349,38 +355,38 @@ internal partial class EditorWindow : FluentWindow
 
     private void RefreshView()
     {
-        ZoomText.Text = Math.Round(_canvas.Zoom * 100).ToString(CultureInfo.InvariantCulture) + "%";
-        var crop = Controller.IsCropping ? Controller.PendingCrop : Controller.Document.Crop;
+        if (_session == null) return;
+        var c = _session.Controller;
+        ZoomText.Text = Math.Round(_session.Surface.Zoom * 100).ToString(CultureInfo.InvariantCulture) + "%";
+        var crop = c.IsCropping ? c.PendingCrop : c.Document.Crop;
         SizeText.Text = crop.Width.ToString(CultureInfo.InvariantCulture) + " × " + crop.Height.ToString(CultureInfo.InvariantCulture) + " px";
     }
 
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
-    private void SetStatus(string text)
+    public void SetStatus(string text)
     {
         StatusText.Text = text;
         _statusTimer.Stop();
         _statusTimer.Start();
     }
 
+    /// <summary>The status line text (self-test).</summary>
+    internal string StatusMessage => StatusText.Text;
+
     // ------------------------------------------------------------------ keyboard
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (_session == null) return;
+        var c = _session.Controller;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var mods = Keyboard.Modifiers;
-        // Typing in the annotation text box or the hex field: no tool keys, no canvas shortcuts.
-        if (Keyboard.FocusedElement is TextBoxBase || Controller.IsEditingText) return;
-        if (key == Key.Escape && CloseBar.IsOpen)
-        {
-            // Asked once already: a second Esc closes without saving.
-            CloseWithoutSaving();
-            e.Handled = true;
-            return;
-        }
+        // Typing in the annotation text box, the hex field or the size box: no tool keys, no shortcuts.
+        if (Keyboard.FocusedElement is TextBoxBase || c.IsEditingText || FromTextInput(e.OriginalSource)) return;
         if (mods == ModifierKeys.Control && key == Key.C)
         {
-            Copy(closeAfter: false);
+            Copy(minimizeAfter: false);
             e.Handled = true;
             return;
         }
@@ -396,22 +402,33 @@ internal partial class EditorWindow : FluentWindow
             e.Handled = true;
             return;
         }
-        if (Controller.HandleKeyDown(key, mods))
+        if (c.HandleKeyDown(key, mods))
         {
             e.Handled = true;
             return;
         }
-        if (mods == ModifierKeys.None && key == Key.Enter && !(Keyboard.FocusedElement is ButtonBase))
+        // Enter on a focused button in the pane clicks that button instead.
+        if (mods == ModifierKeys.None && key == Key.Enter && !(Keyboard.FocusedElement is ButtonBase b && IsAncestorOf(b)))
         {
-            Copy(closeAfter: _services?.Settings.Editor.CloseAfterCopy ?? false);
+            Copy(minimizeAfter: Services?.Settings.Editor.CloseAfterCopy ?? false);
             e.Handled = true;
             return;
         }
         if (mods == ModifierKeys.None && key == Key.Escape)
         {
-            Close();
+            MinimizeRequested?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
         }
+    }
+
+    private static bool FromTextInput(object source)
+    {
+        for (var d = source as DependencyObject; d != null; d = d is Visual ? VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+        {
+            if (d is TextBoxBase) return true;
+            if (d is EditorView) return false;
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ actions
@@ -419,45 +436,46 @@ internal partial class EditorWindow : FluentWindow
     /// <summary>The flattened image (crop and annotations), exactly as shown.</summary>
     public PixelBuffer Export() => Controller.Export();
 
-    public bool Copy(bool closeAfter)
+    /// <summary>Copies the flattened image. With <paramref name="minimizeAfter"/> the window then
+    /// gets out of the way so the user can paste.</summary>
+    public bool Copy(bool minimizeAfter)
     {
+        if (_session == null) return false;
         bool ok = false;
         Guard("Copying the image", () =>
         {
             ClipboardService.SetImage(Export());
-            Controller.Stack.MarkSaved();
             SetStatus("Copied to the clipboard.");
             ok = true;
         });
-        if (ok && closeAfter)
-        {
-            _closeConfirmed = true;
-            Close();
-        }
-        return ok;
+        if (!ok) return false;
+        Copied?.Invoke(this, EventArgs.Empty);
+        if (minimizeAfter) MinimizeRequested?.Invoke(this, EventArgs.Empty);
+        return true;
     }
 
     public void Save()
     {
-        if (_filePath == null)
+        if (_session == null) return;
+        if (_session.FilePath == null)
         {
             SaveAs();
             return;
         }
-        SaveTo(_filePath);
+        SaveTo(_session.FilePath);
     }
 
     public void SaveAs()
     {
+        if (_session == null) return;
         Controller.CommitText();
-        string folder = _filePath != null ? Path.GetDirectoryName(_filePath) ?? "" :
-            _services != null ? Paths.ResolveCaptureFolder(_services.Settings.Capture) : Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
-        string name = _filePath != null
-            ? Path.GetFileNameWithoutExtension(_filePath)
+        string? current = _session.FilePath;
+        string folder = current != null ? Path.GetDirectoryName(current) ?? "" :
+            Services != null ? Paths.ResolveCaptureFolder(Services.Settings.Capture) : Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+        string name = current != null
+            ? Path.GetFileNameWithoutExtension(current)
             : FileNameTemplate.Format(FileNameTemplate.DefaultScreenshotPattern, new FileNameContext());
-        bool jpeg = _filePath != null
-            ? IsJpeg(_filePath)
-            : _services?.Settings.Capture.ImageFormat == ImageFormat.Jpg;
+        bool jpeg = current != null ? IsJpeg(current) : Services?.Settings.Capture.ImageFormat == ImageFormat.Jpg;
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Title = "Save image as",
@@ -475,36 +493,41 @@ internal partial class EditorWindow : FluentWindow
         catch (ArgumentException)
         {
         }
-        if (dialog.ShowDialog(this) != true) return;
-        if (SaveTo(dialog.FileName)) _filePath = dialog.FileName;
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        // The session now lives in the new file; later edits are written there.
+        if (SaveTo(dialog.FileName)) _session.FilePath = dialog.FileName;
+        Saved?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Writes the exported image (PNG or JPEG by extension). Returns false on failure.</summary>
     public bool SaveTo(string path)
     {
+        if (_session == null) return false;
+        var session = _session;
         bool ok = false;
         Guard("Saving the image", () =>
         {
             var image = Export();
-            ImageCodec.Save(image, path, _services?.Settings.Capture.JpegQuality ?? 90);
-            Controller.Stack.MarkSaved();
-            Title = Path.GetFileName(path) + " – " + AppInfo.Name;
+            ImageCodec.Save(image, path, Services?.Settings.Capture.JpegQuality ?? 90);
+            session.Controller.Stack.MarkSaved();
+            if (string.Equals(path, session.FilePath, StringComparison.OrdinalIgnoreCase)) session.ChangedSinceWrite = false;
             SetStatus("Saved " + Path.GetFileName(path) + ".");
             Log.Info("Editor saved an image of " + image.Width + "x" + image.Height + ".");
             ok = true;
         });
+        if (ok && string.Equals(path, session.FilePath, StringComparison.OrdinalIgnoreCase)) Saved?.Invoke(this, EventArgs.Empty);
         return ok;
     }
 
     private void Pin()
     {
-        if (_services == null) return;
-        Guard("Pinning the image", () => _services.Pins.Pin(Export()));
+        if (Services == null || _session == null) return;
+        Guard("Pinning the image", () => Services.Pins.Pin(Export()));
     }
 
     private void Guard(string what, Action action)
     {
-        if (_services != null) _services.Guard(what, action);
+        if (Services != null) Services.Guard(what, action);
         else action();
     }
 
@@ -512,58 +535,5 @@ internal partial class EditorWindow : FluentWindow
     {
         string ext = Path.GetExtension(path).ToLowerInvariant();
         return ext == ".jpg" || ext == ".jpeg";
-    }
-
-    // ------------------------------------------------------------------ closing and dropping
-
-    private void CloseWithoutSaving()
-    {
-        _closeConfirmed = true;
-        Close();
-    }
-
-    protected override void OnClosing(CancelEventArgs e)
-    {
-        base.OnClosing(e);
-        if (e.Cancel) return;
-        Controller.CommitText();
-        if (!_closeConfirmed && Controller.Stack.IsDirty)
-        {
-            if (CloseBar.IsOpen)
-            {
-                // Second close request after the question: the user means it.
-                return;
-            }
-            e.Cancel = true;
-            CloseBar.IsOpen = true;
-            DiscardButton.Focus();
-        }
-    }
-
-    protected override void OnClosed(EventArgs e)
-    {
-        base.OnClosed(e);
-        _statusTimer.Stop();
-        Controller.Release();
-        CanvasHost.Children.Clear();
-    }
-
-    private void OnDrop(object sender, DragEventArgs e)
-    {
-        var files = GetDroppedImages(e);
-        if (files.Count == 0 || _services == null) return;
-        e.Handled = true;
-        foreach (var f in files) _services.Guard("Opening the image", () => _services.Editor.OpenFile(f));
-    }
-
-    private static List<string> GetDroppedImages(DragEventArgs e)
-    {
-        var list = new List<string>();
-        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return list;
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] files)
-        {
-            foreach (var f in files) if (ImageCodec.IsSupportedImageFile(f) && File.Exists(f)) list.Add(f);
-        }
-        return list;
     }
 }

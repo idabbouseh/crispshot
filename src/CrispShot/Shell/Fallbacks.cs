@@ -56,6 +56,8 @@ internal sealed class TrayOnlyMainWindow : IMainWindowService
 
     public void Show() => _services.Toasts.ShowMessage(AppInfo.Name + " is running",
         "Find it in the notification area of the taskbar.", ToastKind.Info);
+
+    public void ShowRecording(string path, PixelBuffer? firstFrame) => _services.Toasts.ShowFile(path, firstFrame, "Recording saved");
 }
 
 /// <summary>Fallback editor, pin and settings until those features exist.</summary>

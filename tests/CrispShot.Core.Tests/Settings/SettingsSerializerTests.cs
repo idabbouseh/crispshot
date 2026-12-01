@@ -16,7 +16,8 @@ public class SettingsSerializerTests
         Assert.True(s.Capture.CopyToClipboard);
         Assert.True(s.Capture.SaveToFile);
         Assert.True(s.Capture.ShowToast);
-        Assert.False(s.Capture.OpenEditor);
+        Assert.Equal(AfterCapture.OpenInApp, s.Capture.AfterCapture);
+        Assert.Equal("", s.General.MainWindowBounds);
         Assert.Equal("Screenshot {yyyy}-{MM}-{dd} {HH}{mm}{ss}", s.Capture.FileNamePattern);
         Assert.Equal(ImageFormat.Png, s.Capture.ImageFormat);
         Assert.Equal(90, s.Capture.JpegQuality);
@@ -113,5 +114,28 @@ public class SettingsSerializerTests
         Assert.Equal("Ctrl+PrintScreen", h.Resolve("capture.region", "Ctrl+PrintScreen"));
         h.Bindings["capture.region"] = "";
         Assert.Equal("", h.Resolve("capture.region", "Ctrl+PrintScreen"));
+    }
+
+    [Fact]
+    public void Version02FileWithOpenEditorLoads()
+    {
+        const string json = "{\"Capture\":{\"CopyToClipboard\":true,\"ShowToast\":false,\"OpenEditor\":true},\"General\":{\"TrayLeftClick\":\"CaptureRegionAndEdit\"}}";
+        var s = SettingsSerializer.FromJson(json);
+        Assert.Equal(AfterCapture.OpenInApp, s.Capture.AfterCapture);
+        Assert.False(s.Capture.ShowToast);
+        Assert.Equal(TrayClickAction.CaptureRegionAndEdit, s.General.TrayLeftClick);
+        var back = SettingsSerializer.FromJson(SettingsSerializer.ToJson(s));
+        Assert.Equal(AfterCapture.OpenInApp, back.Capture.AfterCapture);
+    }
+
+    [Fact]
+    public void AfterCaptureRoundTrips()
+    {
+        var s = new AppSettings();
+        s.Capture.AfterCapture = AfterCapture.ShowPreview;
+        s.General.MainWindowBounds = "10,20,1100,720";
+        var back = SettingsSerializer.FromJson(SettingsSerializer.ToJson(s));
+        Assert.Equal(AfterCapture.ShowPreview, back.Capture.AfterCapture);
+        Assert.Equal("10,20,1100,720", back.General.MainWindowBounds);
     }
 }

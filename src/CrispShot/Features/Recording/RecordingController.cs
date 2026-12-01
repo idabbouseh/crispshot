@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows.Threading;
 using CrispShot.Core.Geometry;
 using CrispShot.Core.Naming;
+using CrispShot.Core.Settings;
 using CrispShot.Platform;
 using CrispShot.Shell;
 
@@ -232,7 +233,11 @@ internal sealed class RecordingController
             return;
         }
         string title = o.AutoStopReason != null ? "Recording stopped and saved" : "Recording saved";
-        _services.Toasts.ShowFile(result.SavedPath, o.Thumbnail, title);
+        // A finished recording follows "After a capture", like a screenshot.
+        if (_services.Settings.Capture.AfterCapture == AfterCapture.OpenInApp)
+            _services.MainWindow.ShowRecording(result.SavedPath, o.Thumbnail);
+        else
+            _services.Toasts.ShowFile(result.SavedPath, o.Thumbnail, title);
         // ShowFile has no message line, so the notes go in a second, informational toast.
         string? details = Join(o.AutoStopReason, o.Note);
         if (details != null)

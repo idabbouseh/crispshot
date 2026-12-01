@@ -97,7 +97,8 @@ the monitor the window is on. An image pixel is always shown as one device pixel
 any window, so all windows share one taskbar button that can be pinned); parse the command line;
 `--selftest` runs the harness and exits;
 otherwise take the single-instance mutex (a second instance forwards its arguments to the first
-with `WM_COPYDATA` and exits); then run `App`. `App.OnStartup`: load settings,
+with `WM_COPYDATA` and exits; since 0.3 a newer version first takes over from an older running
+copy, see 5.1 and `Shell/Takeover.cs`); then run `App`. `App.OnStartup`: load settings,
 `ThemeManager.Initialize`, build `AppServices`, initialise feature modules, register hotkeys, show
 the tray icon, first-run welcome. Then `Core/CommandLine/LaunchPolicy` decides what the command
 line shows: no arguments open the main window (also when forwarded to a running instance),
@@ -168,7 +169,7 @@ sealed class AppAction      { string Id, Title, Glyph, Group /*Capture|Tools|App
                               string DefaultHotkey /*"" = none*/; Action Execute; bool ShowInTray; }
 interface IToastService  { ShowCapture(CaptureResult); ShowFile(path, PixelBuffer? thumb, title);
                            ShowMessage(title, message, ToastKind kind); }
-interface IEditorService { Open(CaptureResult); OpenFile(string path); }
+interface IEditorService { Open(CaptureResult); OpenFile(string path); }   // 0.3: loads into the main window
 interface IPinService    { Pin(PixelBuffer image, PointI? at = null); }
 interface ISettingsUi    { Show(string? page = null); }
 interface IMainWindowService { Show(); }   // fallback: a "running in the tray" message
@@ -178,7 +179,7 @@ sealed class AppServices { static Current; Settings; Store; Hotkeys; Capture; Tr
 sealed class CaptureCoordinator {
     StartSelection(SelectionMode mode);  // freeze + select, then: Capture -> Complete(); other modes -> handler
     CaptureActiveWindow(); CaptureFullScreen() /*monitor under the cursor*/;
-    Complete(CaptureResult result, bool openEditor = false);   // the after-capture pipeline
+    Complete(CaptureResult result, bool openEditor = false, bool quick = false);   // the after-capture pipeline
     bool IsBusy; IReadOnlyCollection<SelectionMode> AvailableModes; }
 
 // SelfTest
@@ -188,7 +189,9 @@ sealed class SelfTestContext { string OutputDir; SaveSnapshot(name, Visual | Bit
 ```
 
 **Feature plug-in model.** `Shell/FeatureCatalog.cs` lists every module once: Overlay, Toast, Pin,
-Editor, Recording, Scrolling, Ocr, Settings, Home (the main window, added in 0.2). WP0 creates each `Features/<Name>/<Name>Module.cs` as a
+Recording, Scrolling, Ocr, Settings, Home (the main window, added in 0.2; since 0.3 it also hosts
+the editor and is the `IEditorService`, so there is no Editor module; `Features/Editor` holds the
+editor view, controller and canvas). WP0 creates each `Features/<Name>/<Name>Module.cs` as a
 compiling stub, plus working fallbacks so the app is usable before the features land: toasts fall
 back to a tray balloon, the region selector falls back to "monitor under the cursor", the editor,
 pin and settings fallbacks show a "not available yet" message. A module replaces a fallback in
@@ -209,17 +212,16 @@ them as declared and never edits `Themes/`.
   display text, `Icon` = the glyph string (the Fluent `MenuItem` template renders it in the icon
   font). Call `SetForegroundWindow` on the helper window before opening so the menu closes on an
   outside click. While recording, the icon shows a red dot and a click stops the recording.
-- Menu: "Open CrispShot" first (opens the main window), then the groups: Capture (region, region
-  and edit, window, full screen, scrolling), Tools (record,
-  grab text, pin clipboard image, edit clipboard image, open image in editor), App (open captures
-  folder, settings, exit).
+- Menu: "Open CrispShot" first (opens the main window), then the groups: Capture (region, window,
+  full screen, scrolling, quick capture), Tools (record, grab text, pin clipboard image, paste
+  clipboard image, open image), App (open captures folder, settings, exit).
 - Default hotkeys. Everything is rebindable; anything not listed is unassigned by default.
 
   | Action | Id | Default |
   |---|---|---|
   | Capture region | `capture.region` | Ctrl+PrtScn |
-  | Capture region and edit | `capture.region.edit` | Ctrl+Shift+PrtScn |
-  | Capture active window | `capture.window` | Alt+PrtScn |
+  | Quick capture (0.2: "Capture region and edit") | `capture.region.edit` | Ctrl+Shift+PrtScn |
+  | Capture window | `capture.window` | Alt+PrtScn |
   | Capture full screen | `capture.fullscreen` | Shift+PrtScn |
 
   PrtScn combinations are used because they do not collide with Office, browsers, or AltGr
@@ -232,6 +234,13 @@ them as declared and never edits `Themes/`.
   `capture region|window|fullscreen|scroll`, `record`, `ocr`, `edit <file>`, `settings`,
   `--autostart` (sign-in start: tray only), `--selftest <dir> [--filter <text>]`. No arguments
   opens the main window.
+- Takeover (0.3): when the mutex is held, a starting copy reads the running copy's exe path and
+  file version (`QueryFullProcessImageName` with limited-information access, never
+  `Process.MainModule`). `Core/Instances/TakeoverPolicy` decides: a strictly older copy is asked to
+  exit with a handover message on the single-instance channel (refused while recording); a copy
+  older than 0.3 that ignores it is ended after about 2 s only when its file name matches and its
+  version is lower. The new copy then starts normally and points existing Start with Windows and
+  Start menu entries at itself. Same or newer running: forward as before.
 
 ### 5.2 Region overlay (WP2)
 
@@ -268,9 +277,11 @@ The overlay decides how the product feels. It must appear instantly and never fl
 ### 5.3 After-capture pipeline (WP0) and toast (WP2)
 
 - `CaptureCoordinator.Complete`: copy the image to the clipboard (must finish within 100 ms of the
-  selection), show the toast, save the file on a background thread and set `SavedPath`. Each step
-  follows its setting. `CaptureAndEdit` saves the original, skips clipboard and toast, and opens
-  the editor.
+  selection), save the file on a background thread and set `SavedPath`, then either open the
+  capture in the main window or show the toast, as `Capture.AfterCapture` says (`OpenInApp`, the
+  default, or `ShowPreview`). Each step follows its setting. `CaptureAndEdit` (the overlay's edit
+  mode) always opens the window; a quick capture (`SelectionRequest.Quick`, `capture.region.edit`)
+  never does. A finished recording follows `AfterCapture` too.
 - Clipboard: one `DataObject` holding a 32bppRgb `Bitmap` (no alpha, so nothing pastes with a black
   background) and a `"PNG"` stream; `SetDataObject(copy: true)` with retries.
 - Files: PNG by default, JPG optional. Default folder `Pictures\CrispShot\{yyyy}-{MM}`. Default name
@@ -280,7 +291,7 @@ The overlay decides how the product feels. It must appear instantly and never fl
 - Toast: a small card at the bottom-right of the work area on the monitor where the capture
   happened; never takes focus (`WS_EX_NOACTIVATE`, tool window); stacks up to three. Thumbnail up to
   260 × 160. Hover reveals actions: Copy, Edit, Pin, Save as, Open folder, Close. Click opens the
-  editor. Dragging the thumbnail out starts a file drag, so it can be dropped into Teams, Outlook or
+  capture in the main window. Dragging the thumbnail out starts a file drag, so it can be dropped into Teams, Outlook or
   Explorer. Auto-closes after `Toast.DurationSeconds` (paused while hovered). 150 ms fade/slide in.
 - CrispShot's own transient windows (toasts, recording border and bar, scrolling HUD) set
   `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` so they never appear in captures; on systems
@@ -290,13 +301,28 @@ The overlay decides how the product feels. It must appear instantly and never fl
 
 Borderless, always-on-top window showing an image at 1:1. Drag to move, wheel to zoom, Ctrl+C
 copies, Esc or double-click closes, right-click menu (Copy, Save as, Edit, Close). Opened from the
-toast, the editor, or "Pin clipboard image".
+toast, the main window, or "Pin clipboard image".
 
-### 5.5 Annotation editor (WP3)
+### 5.5 Annotation editor (WP3) and the main window (0.3)
 
-- A `FluentWindow`. Tool strip, properties strip (colour swatches, thickness S/M/L/XL, text size,
-  fill or outline, shadow on/off), canvas, status line (zoom %, image size). Primary actions at the
-  top right: Copy (accent), Save, Save as, Pin.
+- The main window (`Features/Home`): a left sidebar of large action buttons (Capture region in
+  accent, Capture window, Capture full screen, Scrolling capture, Record screen, Grab text) with
+  their shortcuts, a compact list (Open image, Paste clipboard image, Pin clipboard image, Quick
+  capture) and Change shortcuts, Settings, Open captures folder at the bottom; the editor view on
+  the right; Recent along the bottom (this run's items first, then the newest captures and
+  recordings in the captures folder). Default 1100 × 720 DIPs, minimum 860 × 560, size and place
+  remembered (hidden settings `General.MainWindowBounds`, `MainWindowMaximized`; off-screen falls
+  back to the primary monitor, `Core/Workspace/WindowPlacement`).
+- Workspace: each capture or opened image is an item holding its base image, annotation document
+  and undo history in memory (`EditorSession`). Switching items keeps them editable. The flattened
+  image is written to the item's file when the user switches away, copies, minimises or exits
+  (encoded on a background thread). Base images and annotation documents are never written to
+  disk. At most 12 items or 300 MB stay editable (`Core/Workspace/SessionBudget`); an evicted item
+  is flattened to its file and becomes a plain image.
+- The editor view (`EditorView`, a `UserControl`): tool strip with Copy (accent), Save, Save as,
+  Pin at the right, properties strip (colour swatches, thickness S/M/L/XL, text size, fill or
+  outline, shadow on/off), canvas, status line (zoom %, image size). Tool keys work only while
+  focus is inside the view and never while typing.
 - Tools and keys: Select `V`, Arrow `A`, Line `L`, Rectangle `R`, Ellipse `O`, Text `T`, Step number
   `N`, Highlighter `H`, Pen `P`, Blur/redact `B`, Crop `C`. Tooltips show the key.
 - Objects stay editable: select, move, resize by handles, Delete, arrow-key nudge, Ctrl+D duplicate,
@@ -317,12 +343,12 @@ toast, the editor, or "Pin clipboard image".
 - Colours: Red `#E5484D` (default), Orange `#F76B15`, Yellow `#FFC53D`, Green `#30A46C`, Blue
   `#0090FF`, Purple `#8E4EC6`, Black `#1B1B1B`, White `#FFFFFF`, plus a hex field. The last-used
   colour and size are remembered per tool.
-- Copy: Ctrl+C (when not editing text). Enter copies and closes when `Editor.CloseAfterCopy` is on.
-  Save overwrites the capture's file if it has one, otherwise Save as. Ctrl+Shift+S is Save as.
-  Esc closes; if there are unsaved annotations ask once, inline, not with a message box.
-- Opens from: toast, `capture.region.edit`, "Edit clipboard image", "Open image in editor", a file
-  dropped on the window, `CrispShot.exe edit <file>`. Sized to the image (min 720 × 480, max 90% of
-  the work area) on the monitor where the capture was taken. Several editors may be open.
+- Copy: Ctrl+C (when not editing text). Enter copies and, when `Editor.CloseAfterCopy` ("Minimise
+  after copy") is on, minimises the window. Save overwrites the item's file if it has one,
+  otherwise Save as. Ctrl+Shift+S is Save as. Esc minimises the window; nothing is lost.
+- Loads from: every capture (by default), the toast, "Paste clipboard image", "Open image", Ctrl+V
+  in the window, a file dropped on the window, `CrispShot.exe edit <file>`. There is no separate
+  editor window.
 
 ### 5.6 Screen recording (WP4)
 
@@ -411,7 +437,7 @@ toast, the editor, or "Pin clipboard image".
 | Section | Properties (default) |
 |---|---|
 | General | StartWithWindows (false), ShowInStartMenu (false), Theme (System), TrayLeftClick (CaptureRegion), FirstRunDone (false), CloseToTrayHintShown (false), StartMenuOfferDone (false) |
-| Capture | CopyToClipboard (true), SaveToFile (true), ShowToast (true), OpenEditor (false), IncludeCursor (false), SaveFolder (Pictures\CrispShot), MonthlySubfolders (true), FileNamePattern, ImageFormat (Png), JpegQuality (90), ShowMagnifier (true), DetectWindows (true), AdjustBeforeCapture (false), DelaySeconds (0) |
+| Capture | CopyToClipboard (true), SaveToFile (true), AfterCapture (OpenInApp; 0.2's OpenEditor is ignored), ShowToast (true), IncludeCursor (false), SaveFolder (Pictures\CrispShot), MonthlySubfolders (true), FileNamePattern, ImageFormat (Png), JpegQuality (90), ShowMagnifier (true), DetectWindows (true), AdjustBeforeCapture (false), DelaySeconds (0) |
 | Hotkeys | map of action id to gesture text |
 | Toast | DurationSeconds (5) |
 | Editor | CloseAfterCopy (true), RedactMode (Pixelate), Shadow (true), per-tool last colour and size |

@@ -42,8 +42,8 @@ internal static class HomeTestKit
         window.Activate();
         ctx.DoEvents();
         var actual = WindowUtil.GetBoundsPhysical(window);
-        // The footer's left end, under the accent button's row but left of it, is plain footer.
-        var probe = new RectI(actual.X + actual.Width / 2, actual.Bottom - 12, 1, 1);
+        // The bottom of the sidebar, under the last link, is the raised surface.
+        var probe = new RectI(actual.X + 20, actual.Bottom - 6, 1, 1);
         var footer = ThemeManager.GetColor("SurfaceAltBrush");
         bool painted = ctx.WaitUntil(() => TestWindows.Near(ScreenCapturer.Capture(probe).GetPixel(0, 0), footer, 10), TimeSpan.FromSeconds(5));
         ctx.Check(painted, "the main window paints on screen");
@@ -75,8 +75,9 @@ internal static class HomeTestKit
     }
 }
 
-/// <summary>The main window: one tile per capture and tool action, the recent captures row with
-/// its limit and empty state, the footer, and on-screen and rendered snapshots in both themes.</summary>
+/// <summary>The main window: the sidebar buttons match the actions and show their shortcuts, the
+/// empty state, a loaded capture, the Recent row with its limit, badge and menu, and on-screen and
+/// rendered snapshots in both themes, also at the minimum size.</summary>
 [SelfTestTimeout(180)]
 internal sealed class HomeWindowSelfTest : ISelfTest
 {
@@ -90,33 +91,42 @@ internal sealed class HomeWindowSelfTest : ISelfTest
         string captures = Path.Combine(ctx.WorkDir, "captures");
         Directory.CreateDirectory(empty);
         var expectedRecent = MakeCaptures(captures, 11);
-        var area = TestWindows.CentredRect(900, 680);
+        var area = TestWindows.CentredRect(1240, 860);
         Window? backdrop = null;
+        WorkspaceItem? loaded = null;
         try
         {
             backdrop = TestWindows.ShowSolid(ctx, area, HomeTestKit.Backdrop, topmost: false);
             using (HomeTestKit.UseCapturesFolder(ctx, empty))
             {
+                ui.Workspace.Select(null);
                 var window = HomeTestKit.Open(ctx, ui, new PointI(area.X + 70, area.Y + 70));
                 ctx.Check(window.Title == AppInfo.Name, "the window is titled with the app name");
                 ctx.Check(window.ShowInTaskbar, "the main window has a taskbar button");
-                ctx.Check(window.MinWidth >= 500 && window.MinHeight >= 400 && window.ResizeMode == ResizeMode.CanResize, "resizable with a minimum size");
+                ctx.Check(window.MinWidth >= 800 && window.MinHeight >= 520 && window.ResizeMode == ResizeMode.CanResize, "resizable with a minimum size");
 
-                var expected = services.Actions.Where(a => a.Group == ActionGroups.Capture || a.Group == ActionGroups.Tools).ToList();
+                var large = window.Sidebar.LargeButtons;
+                var expectedLarge = HomeSidebar.LargeIds.Where(id => services.FindAction(id) != null).ToList();
+                ctx.Check(large.Select(b => (string)b.Tag).SequenceEqual(expectedLarge),
+                    "large buttons: " + string.Join(", ", large.Select(b => (string)b.Tag)));
+                ctx.Check(large.All(b => b.ActualHeight >= 54 && Math.Abs(b.ActualWidth - large[0].ActualWidth) < 0.5), "large buttons are full width and about 56 px high");
+                ctx.Check(large.FirstOrDefault()?.Style == (Style)window.FindResource("AccentButtonStyle"), "Capture region is the accent button");
+                var compact = window.Sidebar.CompactButtons.Select(b => (string)b.Tag).ToList();
+                ctx.Check(HomeSidebar.CompactIds.Where(id => services.FindAction(id) != null).All(compact.Contains), "the compact list has open, paste, pin and quick capture");
+                var all = services.Actions.Where(a => a.Group == ActionGroups.Capture || a.Group == ActionGroups.Tools).ToList();
                 var tiles = window.Tiles;
-                ctx.Check(tiles.Count == expected.Count, "one tile per capture and tool action (" + tiles.Count + " of " + expected.Count + ")");
-                ctx.Check(tiles.Select(t => (string)t.Tag).SequenceEqual(
-                    expected.Where(a => a.Group == ActionGroups.Capture).OrderBy(a => a.Order)
-                        .Concat(expected.Where(a => a.Group == ActionGroups.Tools).OrderBy(a => a.Order)).Select(a => a.Id)),
-                    "tiles follow the action order, Capture then Tools");
-                ctx.Check(tiles.All(t => t.Focusable && t.IsTabStop), "every tile is reachable with the keyboard");
+                ctx.Check(tiles.Count == all.Count && all.All(a => tiles.Any(t => (string)t.Tag == a.Id)), "one button per capture and tool action (" + tiles.Count + " of " + all.Count + ")");
+                ctx.Check(tiles.All(t => t.Focusable && t.IsTabStop), "every button is reachable with the keyboard");
                 int withShortcut = tiles.Count(t => FindVisual<KeyCaps>(t) != null);
-                int withHotkey = expected.Count(a => a.AllowHotkey && services.GetHotkey(a.Id) != null);
-                ctx.Check(withShortcut == withHotkey, "tiles show key caps exactly for actions with a shortcut (" + withShortcut + " of " + withHotkey + ")");
-                ctx.Check(window.ChangeShortcutsButton.IsVisible, "the footer offers Change shortcuts");
+                int withHotkey = all.Count(a => a.AllowHotkey && services.GetHotkey(a.Id) != null);
+                ctx.Check(withShortcut == withHotkey, "buttons show key caps exactly for actions with a shortcut (" + withShortcut + " of " + withHotkey + ")");
+                var quick = services.FindAction(ActionIds.CaptureRegionEdit);
+                ctx.Check(quick?.Title == "Quick capture" && quick.DefaultHotkey == "Ctrl+Shift+PrintScreen" && quick.Description.Length > 0,
+                    "capture.region.edit is Quick capture on Ctrl+Shift+PrtScn, with a description");
+                ctx.Check(window.ChangeShortcutsButton.IsVisible, "the sidebar offers Change shortcuts");
+                ctx.Check(window.EmptyStateShown && !window.Editor.IsVisible, "with nothing loaded the empty state is shown");
 
                 ctx.WaitUntil(() => window.RecentLoads > 0, TimeSpan.FromSeconds(5));
-                ctx.Check(window.RecentEmptyShown && window.RecentItems.Count == 0, "an empty captures folder shows the empty state");
                 Snapshots(ctx, window, "empty");
 
                 window.DismissStartMenuOffer();
@@ -127,21 +137,41 @@ internal sealed class HomeWindowSelfTest : ISelfTest
                 int loads = window.RecentLoads;
                 window.RefreshRecent();
                 ctx.Require(ctx.WaitUntil(() => window.RecentLoads > loads, TimeSpan.FromSeconds(10)), "the recent captures load");
-                var shown = window.RecentItems.Select(b => (string)b.Tag).ToList();
-                ctx.Check(shown.SequenceEqual(expectedRecent), "the 8 newest images are shown, newest first, monthly subfolders included (got " + shown.Count + ")");
-                ctx.Check(!window.RecentEmptyShown, "the empty state is hidden when there are captures");
-                ctx.Check(window.RecentItems.All(b => b.ContextMenu?.Items.Count == 3), "each recent capture has Copy, Pin and Show in folder");
-                Snapshots(ctx, window, "recent");
+                var folderEntries = window.RecentItems.Select(b => (RecentEntry)b.Tag).Where(e => e.Item == null).ToList();
+                var shown = folderEntries.Select(e => e.Path).ToList();
+                ctx.Check(shown.SequenceEqual(expectedRecent), "the 8 newest captures are shown after this run's items, newest first, recordings included (got " + shown.Count + ")");
+                ctx.Check(folderEntries.Count(e => e.IsRecording) == 1, "the recording is in the row, marked as one");
+                ctx.Check(window.RecentItems.All(b => b.ContextMenu?.Items.OfType<MenuItem>().Any(m => (string)m.Header == "Delete") == true),
+                    "every recent item offers Delete");
+                ctx.Check(window.RecentItems.Where(b => !((RecentEntry)b.Tag).IsRecording).All(b =>
+                    b.ContextMenu!.Items.OfType<MenuItem>().Select(m => (string)m.Header).SequenceEqual(new[] { "Copy", "Pin", "Show in folder", "Delete" })),
+                    "an image has Copy, Pin, Show in folder and Delete");
+                ctx.Check(window.RecentItems.All(b => b.ActualHeight >= 110), "thumbnails are large enough to recognise (" + window.RecentItems.FirstOrDefault()?.ActualHeight + " px)");
+
+                var image = CrispShot.Features.Editor.EditorTestKit.Screenshot(1280, 760);
+                loaded = ui.Workspace.AddImage(image, null);
+                loaded.Session!.Controller.Add(new CrispShot.Core.Annotations.ArrowAnnotation { Start = new CrispShot.Core.Annotations.PointD(700, 500), End = new CrispShot.Core.Annotations.PointD(420, 220), Shadow = true });
+                loaded.Session.Controller.Add(new CrispShot.Core.Annotations.StepAnnotation { Center = new CrispShot.Core.Annotations.PointD(380, 190) });
+                ctx.PumpFor(TimeSpan.FromMilliseconds(300));
+                ctx.Check(window.Editor.IsVisible && window.Editor.Session == loaded.Session && !window.EmptyStateShown, "a loaded capture shows in the editor pane");
+                var first = window.RecentItems.FirstOrDefault();
+                ctx.Check(first != null && ((RecentEntry)first.Tag).Item == loaded, "the loaded capture leads the Recent row, highlighted");
+                Snapshots(ctx, window, "loaded");
 
                 window.Width = window.MinWidth;
                 window.Height = window.MinHeight;
                 ctx.DoEvents();
-                ctx.PumpFor(TimeSpan.FromMilliseconds(200));
+                ctx.PumpFor(TimeSpan.FromMilliseconds(300));
                 ctx.SaveSnapshot("home-minimum-size", ScreenCapturer.Capture(WindowUtil.GetBoundsPhysical(window)));
+                ctx.Check(window.Editor.ActualHeight > 200, "at the minimum size the editor keeps room (" + window.Editor.ActualHeight + " px)");
+                ui.Workspace.Select(null);
+                ctx.DoEvents();
+                ctx.SaveSnapshot("home-minimum-size-empty", ScreenCapturer.Capture(WindowUtil.GetBoundsPhysical(window)));
             }
         }
         finally
         {
+            if (loaded != null) ui.Workspace.Remove(loaded);
             HomeTestKit.Close(ctx, ui);
             backdrop?.Close();
             ctx.DoEvents();
@@ -155,12 +185,12 @@ internal sealed class HomeWindowSelfTest : ISelfTest
             ctx.PumpFor(TimeSpan.FromMilliseconds(300));
             var bounds = WindowUtil.GetBoundsPhysical(window);
             ctx.SaveSnapshot("home-screen-" + state + "-" + theme, ScreenCapturer.Capture(bounds.Inflate(24, 24)));
-            if (state == "recent") ctx.SaveSnapshot("home-rendered-" + theme, window);
+            ctx.SaveSnapshot("home-rendered-" + state + "-" + theme, window);
         });
     }
 
     /// <summary>Writes <paramref name="count"/> small PNGs, half in a monthly subfolder, plus a
-    /// recording that must be ignored; returns the 8 newest image paths, newest first.</summary>
+    /// recording; returns the 8 newest capture paths (the recording first), newest first.</summary>
     private static List<string> MakeCaptures(string folder, int count)
     {
         string month = Path.Combine(folder, "2026-12");
@@ -179,11 +209,12 @@ internal sealed class HomeWindowSelfTest : ISelfTest
         string recording = Path.Combine(month, "Recording.mp4");
         File.WriteAllBytes(recording, new byte[16]);
         File.SetLastWriteTimeUtc(recording, start.AddMinutes(count + 1));
+        paths.Add(recording);
         paths.Reverse();
         return paths.Take(8).ToList();
     }
 
-    private static T? FindVisual<T>(DependencyObject root) where T : DependencyObject
+    internal static T? FindVisual<T>(DependencyObject root) where T : DependencyObject
     {
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
         {

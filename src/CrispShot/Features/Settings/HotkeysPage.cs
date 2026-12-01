@@ -241,8 +241,10 @@ internal sealed class HotkeyRow
 
     private static string Description(AppAction action)
     {
-        if (string.IsNullOrEmpty(action.DefaultHotkey)) return "";
-        return HotkeyGesture.TryParse(action.DefaultHotkey, out var g) ? "Default: " + g.ToDisplayString() : "";
+        string defaults = !string.IsNullOrEmpty(action.DefaultHotkey) && HotkeyGesture.TryParse(action.DefaultHotkey, out var g)
+            ? "Default: " + g.ToDisplayString() : "";
+        if (string.IsNullOrEmpty(action.Description)) return defaults;
+        return defaults.Length == 0 ? action.Description : action.Description + " " + defaults + ".";
     }
 }
 

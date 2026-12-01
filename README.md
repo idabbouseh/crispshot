@@ -14,9 +14,13 @@ network access.
 
 - Capture a region, a window or the full screen, with window detection, a magnifier and a colour
   picker.
-- Every capture is copied to the clipboard and saved as PNG (or JPG), and a small preview shows
-  actions: copy, edit, pin, save as, open folder, or drag the file into another app.
-- Annotation editor: arrows, lines, rectangles, ellipses, text, numbered steps, highlighter, pen,
+- Every capture is copied to the clipboard, saved as PNG (or JPG) and opens in the main window,
+  ready to mark up and copy (Enter copies and minimises the window). Or choose a small preview
+  instead, with copy, edit, pin, save as, open folder and drag-out.
+- The main window: large capture buttons with their shortcuts on the left, the current screenshot
+  with its editing tools on the right, recent captures along the bottom. Earlier screenshots of
+  the session stay editable, and their files are kept up to date with the markup.
+- Annotation tools: arrows, lines, rectangles, ellipses, text, numbered steps, highlighter, pen,
   crop, and redaction by pixelate, blur or solid fill. Everything stays editable, with unlimited
   undo.
 - Screen recording to MP4 (H.264, using the encoder built into Windows) or GIF, with pause and a
@@ -38,6 +42,9 @@ network access.
    button and choose **Pin to taskbar**. To add it to the Start menu, turn on Settings, General,
    **Show in Start menu** (off by default). Closing the window leaves CrispShot running in the
    notification area.
+4. To update, start the new `CrispShot.exe`. It asks the running older copy to close and takes its
+   place, including the Start with Windows entry and the Start menu shortcut; then delete the old
+   exe. See the [user guide](docs/USER-GUIDE.md#update-crispshot).
 3. The exe is not code-signed, so Windows SmartScreen may warn the first time. Select
    **More info**, then **Run anyway**. See the [user guide](docs/USER-GUIDE.md#first-run) for
    details.
@@ -50,7 +57,7 @@ and later.
 | Action | Shortcut |
 |---|---|
 | Capture region | Ctrl+PrtScn |
-| Capture region and edit | Ctrl+Shift+PrtScn |
+| Quick capture (copy and save without opening the window) | Ctrl+Shift+PrtScn |
 | Capture active window | Alt+PrtScn |
 | Capture full screen (monitor under the pointer) | Shift+PrtScn |
 
@@ -71,7 +78,7 @@ explains how to verify the claims yourself.
 Current test status: the app is built and unit-tested on Linux and on a GitHub-hosted Windows
 Server 2025 runner. On that runner the built-in self-test (36 checks) passes on a real desktop,
 including MP4 and GIF recording, scrolling capture, text recognition, the selection overlay and
-the editor's exported image. It has not yet been confirmed on a physical laptop, on mixed-DPI
+the editor's exported image and the main window. It has not yet been confirmed on a physical laptop, on mixed-DPI
 multi-monitor setups, under corporate endpoint protection, on Windows 10, or on ARM64.
 
 ## Build from source

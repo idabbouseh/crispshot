@@ -2,6 +2,13 @@ namespace CrispShot.Core.Settings;
 
 public enum ImageFormat { Png, Jpg }
 
+/// <summary>What happens after a capture (quick captures never open the window).</summary>
+public enum AfterCapture
+{
+    [System.ComponentModel.Description("Open in " + AppInfo.Name)] OpenInApp,
+    [System.ComponentModel.Description("Show a preview")] ShowPreview,
+}
+
 [SettingsSection("Capture", "\uE7A8", 1)]
 public sealed class CaptureSettings
 {
@@ -13,11 +20,11 @@ public sealed class CaptureSettings
     [Setting("Save to file", "Save every screenshot as a file in the captures folder.", Order = 1)]
     public bool SaveToFile { get; set; } = true;
 
-    [Setting("Show preview", "Show a small preview in the corner of the screen after each screenshot.", Order = 2)]
-    public bool ShowToast { get; set; } = true;
+    [Setting("After a capture", "Open the screenshot in " + AppInfo.Name + " ready to mark up and copy, or show a small preview in the corner of the screen. It is copied and saved either way.", Order = 2)]
+    public AfterCapture AfterCapture { get; set; } = AfterCapture.OpenInApp;
 
-    [Setting("Open the editor", "Open every screenshot in the editor so you can mark it up.", Order = 3)]
-    public bool OpenEditor { get; set; }
+    [Setting("Show preview", "Show a small preview in the corner of the screen when a screenshot does not open in " + AppInfo.Name + ": after a quick capture, and after every capture when it is set to show a preview.", Order = 3)]
+    public bool ShowToast { get; set; } = true;
 
     [Setting("Include the mouse pointer", "Show the mouse pointer in screenshots, as it was when you took them.", Order = 4)]
     public bool IncludeCursor { get; set; }

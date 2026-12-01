@@ -28,6 +28,9 @@ internal static class SelfTestHost
             var store = SettingsStore.Load(Paths.SettingsFile);
             store.Current.Capture.SaveFolder = Path.Combine(dir, "captures");
             store.Current.General.FirstRunDone = true;
+            // Feature tests that finish captures expect the preview; the Home tests switch to
+            // "Open in CrispShot" (the default) themselves.
+            store.Current.Capture.AfterCapture = Core.Settings.AfterCapture.ShowPreview;
             host = AppHost.Start(app, store, isSelfTest: true);
         }
         catch (Exception ex)

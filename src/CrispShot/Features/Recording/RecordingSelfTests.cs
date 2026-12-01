@@ -237,6 +237,10 @@ internal sealed class ControlBarSnapshotSelfTest : ISelfTest
         {
             bar.SetState(state, value);
             ctx.SaveSnapshot(name, bar.Visual);
+            // Fixed media-control look: the same opaque near-black surface in both themes.
+            var fill = (((System.Windows.Controls.Border)bar.Visual).Background as System.Windows.Media.SolidColorBrush)?.Color;
+            ctx.Check(fill is System.Windows.Media.Color c && c.A == 255 && c.R < 0x30 && c.G < 0x30 && c.B < 0x30,
+                name + ": the bar is opaque and near-black (" + fill + ")");
         }
         finally
         {

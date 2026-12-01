@@ -18,6 +18,7 @@ It ends with how to remove CrispShot completely. You do not need to be a develop
 - [Grab text from the screen](#grab-text-from-the-screen)
 - [Pin an image to the screen](#pin-an-image-to-the-screen)
 - [The main window, taskbar and Start menu](#the-main-window-taskbar-and-start-menu)
+- [Update CrispShot](#update-crispshot)
 - [Change shortcuts](#change-shortcuts)
 - [Where files go and how they are named](#where-files-go-and-how-they-are-named)
 - [Portable mode](#portable-mode)
@@ -36,8 +37,9 @@ such button, right-click the exe, choose **Properties**, tick **Unblock** at the
 General tab, select **OK**, and start it again. If your company blocks the app completely, ask
 your IT team; [SECURITY.md](SECURITY.md) is written for them.
 
-**3. The main window opens.** It shows every capture and tool as a button with its shortcut, your
-newest captures, and **Change shortcuts**. See
+**3. The main window opens.** Large buttons on the left start a capture and show their
+shortcuts; your screenshot opens on the right, ready to mark up and copy; your newest captures run
+along the bottom. See
 [The main window, taskbar and Start menu](#the-main-window-taskbar-and-start-menu). To keep
 CrispShot one click away, right-click its taskbar button and choose **Pin to taskbar**.
 
@@ -63,21 +65,51 @@ CrispShot stays in the tray and does not open the main window. If you move the e
 folder, turn the switch off and on again so it points to the new place.
 
 Starting the exe again while it runs (double-click, the pinned taskbar icon or the Start menu) does
-not open a second copy; it brings up the main window.
+not open a second copy; it brings up the main window. Starting a newer version replaces the
+running one: see [Update CrispShot](#update-crispshot).
 
 ## The main window, taskbar and Start menu
 
-Starting `CrispShot.exe` opens the main window:
+Starting `CrispShot.exe` opens the main window. It has three parts:
 
-- **Capture** and **Tools**: one button per action, with its shortcut shown as keys, or "No
-  shortcut". A button hides the window first, so the window is never in your capture.
-- **Recent captures**: the 8 newest pictures in your captures folder. Click one to open it in the
-  editor; right-click for **Copy**, **Pin** and **Show in folder**.
-- **Change shortcuts** opens Settings on the Hotkeys page. **Settings** and **Open captures
-  folder** are next to it.
+- **The buttons on the left.** Large buttons for Capture region (the blue one), Capture window,
+  Capture full screen, Scrolling capture, Record screen and Grab text, each with its shortcut
+  shown as keys, or "No shortcut". Under **More**: Open image, Paste clipboard image, Pin
+  clipboard image and Quick capture. At the bottom: **Change shortcuts** (opens Settings on the
+  Hotkeys page), **Settings** and **Open captures folder**. A button that takes a capture hides
+  the window first, so the window is never in your capture; it comes back when the capture is
+  done, or when you cancel it.
+- **The screenshot on the right**, with the editing tools above it (see
+  [Annotate a screenshot](#annotate-a-screenshot)) and **Copy** at the top right. With nothing
+  open, this area tells you the shortcut to press. You can drop an image file here, or press
+  Ctrl+V to paste an image from the clipboard.
+- **Recent along the bottom.** The screenshots you took or opened since CrispShot started come
+  first (the one on screen is outlined), then the newest pictures and recordings in your captures
+  folder. Thumbnails show your markup. Click one to open it; recordings carry a small video badge
+  and open a panel with **Open**, **Show in folder**, **Copy file** and **Delete**. Right-click a
+  thumbnail for **Copy**, **Pin**, **Show in folder** and **Delete** (Delete moves the file to the
+  Recycle Bin).
+
+Keys in the window: **Enter** copies the screenshot and minimises the window so you can paste it
+(turn off Settings, Editor, **Minimise after copy** to keep the window open); **Esc** minimises
+the window; **Ctrl+V** opens the image on the clipboard.
+
+The window remembers its size and place. If that place is no longer on a screen (for example a
+monitor was unplugged), it opens in the middle of the main screen.
 
 Closing the window does not exit CrispShot: it keeps running in the tray, so your shortcuts keep
-working (the first time, a message says so). To exit, right-click the tray icon, **Exit**.
+working (the first time, a message says so), and your screenshots stay open for the next time you
+open the window. To exit, right-click the tray icon, **Exit**.
+
+**Several screenshots.** Each new screenshot opens in the window, and the one you were working on
+moves to Recent with its markup still editable: click it to carry on, change or undo what you
+drew. While CrispShot runs, up to 12 screenshots (or about 300 MB of them, whichever comes first)
+stay editable; older ones become plain pictures with the markup drawn in.
+
+**Your files always match what you see.** When you switch to another screenshot, copy, minimise
+the window or exit CrispShot, the screenshot's file is overwritten with the marked-up version.
+This applies to an image you opened from elsewhere too. Use **Save as** first if you want to keep
+the original file. The unmarked original and your drawings are kept in memory only, never on disk.
 
 **Pin to the taskbar.** While CrispShot runs, right-click its taskbar button and choose **Pin to
 taskbar**. The pinned icon starts CrispShot, or opens the main window if it is already running.
@@ -89,20 +121,33 @@ also offers it once) to add CrispShot to your Start menu, where you can search f
 Start. It adds one shortcut for your user account only, and turning the switch off removes it. If
 you move the exe, CrispShot updates the shortcut the next time you start it from the new place.
 
+## Update CrispShot
+
+To update, start the new `CrispShot.exe`. You do not need to exit the old one first: the new
+version asks the running one to close, takes its place, and opens its main window. If the old copy
+was set to start with Windows or had a Start menu shortcut, those now point to the new exe, so you
+can delete the old file.
+
+If the old copy is recording the screen, it keeps running and tells you; stop the recording, then
+start the new version again. Versions before 0.3 do not know how to hand over: if one is still
+running after two seconds, the new version closes it (only when its file has the same name,
+`CrispShot.exe`, and an older version number). Starting the same or an older version just brings
+up the running copy's window, as before.
+
 ## Capture a region, a window or the full screen
 
 | To capture | Press | What happens |
 |---|---|---|
 | A region or a window | Ctrl+PrtScn | The screen freezes and dims. Drag a rectangle, or click a highlighted window. |
-| A region, then edit it | Ctrl+Shift+PrtScn | The same, but the capture opens straight in the editor. |
+| A region, quickly | Ctrl+Shift+PrtScn | Quick capture: the same selection, but the main window does not open. The capture is copied and saved, and the preview shows if it is turned on. |
 | The active window | Alt+PrtScn | Captures the window you are working in, straight away. |
 | The full screen | Shift+PrtScn | Captures the whole monitor the mouse pointer is on, straight away. |
 
 **Region capture.** When the screen freezes, move the mouse: the window under the pointer lights
 up with an outline. Click to capture that window, or press and drag to capture any rectangle. A
 label above the rectangle shows its size in pixels. The capture is taken when you release the
-mouse button. You can drag across several monitors. CrispShot's own pinned images and editor
-windows can be click-selected too, like any other window.
+mouse button. You can drag across several monitors. CrispShot's own pinned images and main
+window can be click-selected too, like any other window.
 
 **Active window.** Alt+PrtScn takes the area of the screen where the active window is, exactly as
 it looks, including anything lying on top of it. If a CrispShot window is in front, it captures
@@ -151,7 +196,7 @@ it) to capture. The bar then shows Enter as **Confirm**.
 **Window detection.** If the window outlines get in your way, turn off Settings, Capture,
 **Detect windows**. A click then captures the whole monitor.
 
-## After a capture: the preview
+## After a capture
 
 By default every screenshot is:
 
@@ -159,7 +204,14 @@ By default every screenshot is:
    ticket;
 2. saved as a PNG file in your captures folder (see
    [Where files go](#where-files-go-and-how-they-are-named));
-3. shown in a small preview at the bottom-right corner of the screen.
+3. opened in the main window, which comes to the front ready for you to mark it up and copy it.
+
+Settings, Capture, **After a capture** chooses the last step: **Open in CrispShot** (the default)
+or **Show a preview**, a small preview at the bottom-right corner of the screen instead of the
+window. A finished screen recording follows the same choice. A quick capture (Ctrl+Shift+PrtScn)
+never opens the window; it shows the preview when **Show preview** is on.
+
+### The preview
 
 The preview disappears after 5 seconds. Move the mouse over it to keep it open and show its
 buttons:
@@ -167,7 +219,7 @@ buttons:
 | Button | What it does |
 |---|---|
 | Copy | Copy the image to the clipboard again. |
-| Edit | Open the image in the editor. Clicking the picture does the same. |
+| Edit | Open the image in the main window to mark it up. Clicking the picture does the same. |
 | Pin | Keep the image on screen as a small always-on-top window. |
 | Save as | Save a copy somewhere else, as PNG or JPG. |
 | Open folder | Open the captures folder with the file selected. |
@@ -177,15 +229,17 @@ You can also drag the picture out of the preview and drop it into Teams, Outlook
 box or an Explorer folder; it arrives as a PNG file. Up to three previews stack on top of each
 other.
 
-Each step can be turned off in Settings, Capture: **Copy to clipboard**, **Save to file**,
-**Show preview**, and **Open the editor** (opens every capture in the editor). Settings, Preview,
-**Preview duration** sets how long the preview stays (1 to 30 seconds).
+Settings, Capture also has **Copy to clipboard**, **Save to file** and **Show preview** (the preview
+when a capture does not open the window). Settings, Preview, **Preview duration** sets how long the
+preview stays (1 to 30 seconds).
 
 ## Annotate a screenshot
 
-Open the editor with Ctrl+Shift+PrtScn, the **Edit** button in the preview, or from the tray menu:
-**Edit clipboard image** or **Open image in editor**. You can also drop an image file onto an open
-editor window. Several editors can be open at once.
+Every capture opens in the main window with the editing tools above it. You can also open a
+picture with **Open image** or **Paste clipboard image** (in the main window under **More**, or in
+the tray menu), the **Edit** button in the preview, or by dropping an image file onto the window.
+The tools work while the screenshot area has the focus (click the picture); they never react while
+you type text.
 
 Pick a tool from the toolbar or press its key:
 
@@ -215,7 +269,7 @@ saved image.
 | Shortcut | What it does |
 |---|---|
 | Ctrl+C | Copy the finished image to the clipboard. |
-| Enter | Copy and close the editor (turn off "close" in Settings, Editor, **Close after copy**). |
+| Enter | Copy and minimise the window, ready to paste (turn off Settings, Editor, **Minimise after copy** to only copy). |
 | Ctrl+S | Save. If the screenshot was already saved as a file, that file is overwritten with the annotated version. Otherwise this works like Save as. |
 | Ctrl+Shift+S | Save as a new PNG or JPG file. |
 | Ctrl+Z, Ctrl+Y (or Ctrl+Shift+Z) | Undo, redo. There is no limit. |
@@ -226,10 +280,11 @@ saved image.
 | Ctrl+0, Ctrl+1 | Fit to the window, actual size. |
 | Mouse wheel, Shift+mouse wheel | Scroll up and down, scroll sideways. |
 | Middle-button drag, or Space+drag | Pan. |
-| Esc | Close. If there are unsaved changes, a bar asks whether to copy and close, close without saving, or keep editing. Pressing Esc again closes without saving. |
+| Esc | Minimise the window. Your markup stays; nothing is lost. |
 
-The toolbar also has a **Pin** button. The copied and saved image is exactly what you see,
-including the crop.
+Next to **Copy** are **Save**, **Save as** and **Pin**. The copied and saved image is exactly what
+you see, including the crop. You do not need to save by hand: the screenshot's file is updated
+with your markup when you switch to another screenshot, copy, minimise or exit.
 
 ## Hide customer data safely
 
@@ -245,10 +300,12 @@ You can make Solid your default in Settings, Editor, **Redaction style**.
 
 Things to watch:
 
-- **The unredacted original already exists.** By default the original screenshot was copied to
-  the clipboard and saved as a file before you opened the editor. After redacting, press **Ctrl+C**
-  (or Enter) so the clipboard holds the redacted version, and press **Ctrl+S** so the saved file is
-  overwritten with it. If you used Save as, delete the original file from the captures folder.
+- **The unredacted original was copied and saved first.** By default the screenshot was copied to
+  the clipboard and saved as a file as soon as you took it. After redacting, press **Ctrl+C** (or
+  Enter) so the clipboard holds the redacted version. The saved file is overwritten with the
+  redacted version when you copy, switch to another screenshot, minimise or exit (or press
+  **Ctrl+S** to do it at once); the redaction is then final in the file. If you used Save as,
+  delete the original file from the captures folder.
 - **Check the whole image** before sharing, including the window title, tabs, the address bar and
   any notifications that were on screen.
 - **Previews and pins** made before you redacted still show the original.
@@ -339,7 +396,7 @@ on), which helps with small fonts.
 ## Pin an image to the screen
 
 A pinned image floats above all windows, which is handy for comparing or copying values. Pin from
-the preview (**Pin**), from the editor (**Pin** button), or with **Pin clipboard image** in the tray
+the preview (**Pin**), from the main window (**Pin** next to Copy), or with **Pin clipboard image** in the tray
 menu.
 
 | Do this | To |
@@ -357,8 +414,8 @@ menu.
 Select **Change shortcuts** in the main window, or open Settings (right-click the tray icon,
 **Settings**) and go to **Hotkeys**. Every action is
 listed, including the ones without a default shortcut (Scrolling capture, Record screen, Grab text,
-Pin clipboard image, Edit clipboard image, Open image in editor, Open CrispShot, Open captures
-folder, Settings).
+Pin clipboard image, Paste clipboard image, Open image, Open CrispShot, Open captures folder,
+Settings).
 
 - Click a shortcut box and press the new keys. Most keys need Ctrl, Alt or Win as well; PrtScn,
   Pause, Scroll Lock and F1 to F24 can be used alone.

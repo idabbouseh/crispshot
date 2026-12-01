@@ -1,42 +1,39 @@
-<t:FluentWindow x:Class="CrispShot.Features.Editor.EditorWindow"
-                x:ClassModifier="internal"
-                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                xmlns:t="clr-namespace:CrispShot.Themes"
-                Title="CrispShot editor" Width="900" Height="640" MinWidth="720" MinHeight="480"
-                TitleBarHeight="48" ShowIcon="False" ShowTitle="False"
-                UseLayoutRounding="True" AllowDrop="True">
-    <t:FluentWindow.TitleBarContent>
-        <DockPanel VerticalAlignment="Center" LastChildFill="False" Margin="0,0,0,0">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,8,0">
-                <Button x:Name="CopyButton" Style="{StaticResource AccentButtonStyle}" ToolTip="Copy to the clipboard (Ctrl+C)"
-                        AutomationProperties.Name="Copy" Margin="0,0,4,0">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource IconTextStyle}" Text="{x:Static t:Glyphs.Copy}" Margin="0,0,8,0" />
-                        <TextBlock Text="Copy" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
+<UserControl x:Class="CrispShot.Features.Editor.EditorView"
+             x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="clr-namespace:CrispShot.Themes"
+             UseLayoutRounding="True" Focusable="False">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Tool strip: tools on the left, the primary actions on the right -->
+        <DockPanel Grid.Row="0" LastChildFill="False" Margin="8,8,12,8" MinHeight="32">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button x:Name="SaveButton" Style="{StaticResource IconButtonStyle}" Content="{x:Static t:Glyphs.Save}"
                         ToolTip="Save (Ctrl+S)" AutomationProperties.Name="Save" />
                 <Button x:Name="SaveAsButton" Style="{StaticResource IconButtonStyle}" Content="{x:Static t:Glyphs.SaveAs}"
                         ToolTip="Save as (Ctrl+Shift+S)" AutomationProperties.Name="Save as" />
                 <Button x:Name="PinButton" Style="{StaticResource IconButtonStyle}" Content="{x:Static t:Glyphs.Pin}"
-                        ToolTip="Pin to the screen" AutomationProperties.Name="Pin" />
+                        ToolTip="Pin to the screen" AutomationProperties.Name="Pin" Margin="0,0,8,0" />
+                <Button x:Name="CopyButton" Style="{StaticResource AccentButtonStyle}" ToolTip="Copy to the clipboard (Ctrl+C or Enter)"
+                        AutomationProperties.Name="Copy" MinWidth="96">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconTextStyle}" Text="{x:Static t:Glyphs.Copy}" Margin="0,0,8,0" />
+                        <TextBlock Text="Copy" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
-            <StackPanel x:Name="ToolsPanel" Orientation="Horizontal" Margin="8,0,0,0" />
+            <StackPanel x:Name="ToolsPanel" Orientation="Horizontal" VerticalAlignment="Center" />
         </DockPanel>
-    </t:FluentWindow.TitleBarContent>
-
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
 
         <!-- Properties strip -->
-        <Border Grid.Row="0" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource StrokeBrush}"
+        <Border Grid.Row="1" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource StrokeBrush}"
                 BorderThickness="0,1,0,1" Padding="8,6,8,6">
             <WrapPanel x:Name="StripPanel" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button x:Name="UndoButton" Style="{StaticResource IconButtonStyle}" Content="{x:Static t:Glyphs.Undo}"
@@ -84,18 +81,8 @@
             </WrapPanel>
         </Border>
 
-        <!-- Canvas: the drawing surface and an overlay for the text box are added in code -->
-        <Grid x:Name="CanvasHost" Grid.Row="1" Background="{DynamicResource WindowBackgroundBrush}" ClipToBounds="True" />
-
-        <!-- Inline confirmation when closing with unsaved changes -->
-        <t:InfoBar x:Name="CloseBar" Grid.Row="2" Severity="Warning" IsOpen="False" Margin="8,8,8,0"
-                   Title="Unsaved changes" Message="Close without saving your annotations?">
-            <StackPanel Orientation="Horizontal">
-                <Button x:Name="CopyCloseButton" Style="{StaticResource AccentButtonStyle}" Content="Copy and close" Margin="0,0,8,0" />
-                <Button x:Name="DiscardButton" Content="Close without saving" Margin="0,0,8,0" />
-                <Button x:Name="KeepButton" Style="{StaticResource SubtleButtonStyle}" Content="Keep editing" />
-            </StackPanel>
-        </t:InfoBar>
+        <!-- Canvas: each capture's own canvas and text-box overlay are placed here -->
+        <Grid x:Name="CanvasHost" Grid.Row="2" Background="{DynamicResource WindowBackgroundBrush}" ClipToBounds="True" />
 
         <!-- Status line -->
         <DockPanel Grid.Row="3" Margin="12,2,8,2" LastChildFill="True">
@@ -116,4 +103,4 @@
                        TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
         </DockPanel>
     </Grid>
-</t:FluentWindow>
+</UserControl>

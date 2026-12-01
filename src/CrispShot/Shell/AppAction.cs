@@ -33,6 +33,8 @@ public sealed class AppAction
     public Action Execute { get; }
     /// <summary>Canonical gesture text, for example "Ctrl+PrintScreen"; "" = no default hotkey.</summary>
     public string DefaultHotkey { get; set; } = "";
+    /// <summary>One sentence on what the action does, for tool tips and the hotkeys page; "" = none.</summary>
+    public string Description { get; set; } = "";
     public bool ShowInTray { get; set; } = true;
     /// <summary>False for actions that make no sense as a global hotkey (Exit).</summary>
     public bool AllowHotkey { get; set; } = true;

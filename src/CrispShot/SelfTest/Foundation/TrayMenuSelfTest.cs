@@ -34,8 +34,8 @@ internal sealed class TrayMenuSelfTest : ISelfTest
         if (hasOpen) expectedOrder.Add(ActionIds.OpenMainWindow);
         expectedOrder.AddRange(new[]
         {
-            ActionIds.CaptureRegion, ActionIds.CaptureRegionEdit, ActionIds.CaptureWindow, ActionIds.CaptureFullScreen,
-            ActionIds.CaptureScroll, ActionIds.Record, ActionIds.GrabText, ActionIds.PinClipboard, ActionIds.EditClipboard,
+            ActionIds.CaptureRegion, ActionIds.CaptureWindow, ActionIds.CaptureFullScreen,
+            ActionIds.CaptureScroll, ActionIds.CaptureRegionEdit, ActionIds.Record, ActionIds.GrabText, ActionIds.PinClipboard, ActionIds.EditClipboard,
             ActionIds.OpenImage, ActionIds.OpenCapturesFolder, ActionIds.Settings, ActionIds.Exit,
         });
         ctx.Check(items.Select(i => (string)i.Tag).SequenceEqual(expectedOrder), "menu order matches PLAN 5.1");

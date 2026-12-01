@@ -39,6 +39,8 @@ public interface IToastService
     void ShowMessage(string title, string message, ToastKind kind = ToastKind.Info);
 }
 
+/// <summary>Loads an image into the main window's editor and brings the window to the front
+/// (there is no separate editor window since 0.3).</summary>
 public interface IEditorService
 {
     void Open(CaptureResult capture);
@@ -54,6 +56,9 @@ public interface IMainWindowService
 {
     /// <summary>Shows and activates the main window, creating it when needed.</summary>
     void Show();
+
+    /// <summary>Shows a finished recording in the main window (its first frame when known).</summary>
+    void ShowRecording(string path, PixelBuffer? firstFrame);
 }
 
 public interface ISettingsUi
