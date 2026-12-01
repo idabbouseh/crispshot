@@ -39,6 +39,10 @@ internal sealed class ScrollCaptureOutcome
     public int Frames { get; }
     public long ElapsedMs { get; }
     public string? Error { get; }
+    /// <summary>Frames, units and steps per scroll, bands, crop and time, for logs and test notes.</summary>
+    public string Detail { get; set; } = "";
+    /// <summary>Columns cropped at the right edge as a scroll bar.</summary>
+    public int CroppedColumns { get; set; }
 
     /// <summary>True when the capture ended before the bottom of the page for a reason the user
     /// should hear about.</summary>
@@ -65,12 +69,13 @@ internal sealed class ScrollCaptureOutcome
 /// </summary>
 internal sealed class ScrollingCapture
 {
-    private const int PollMs = 35;
+    private const int PollMs = 25;
     private readonly RectI _region;
     private readonly ScrollingSettings _settings;
     private readonly IScrollDriver _driver;
     private readonly Func<RectI, PixelBuffer> _capture;
     private readonly StitchOptions _options;
+    private readonly System.Collections.Generic.List<int> _units = new System.Collections.Generic.List<int>();
     private volatile bool _stop;
 
     public ScrollingCapture(RectI region, ScrollingSettings settings, IScrollDriver driver, Func<RectI, PixelBuffer> capture)
@@ -110,22 +115,35 @@ internal sealed class ScrollingCapture
             stitcher.Add(frame);
             var hashes = Hash(frame);
             Progress?.Invoke(1, stitcher.Height);
+            var planner = new ScrollStepPlanner(_driver.InitialUnits);
+            int pendingUnits = 0;
+            bool retried = false;
             while (true)
             {
                 if (_stop) { reason = ScrollStopReason.Stopped; break; }
                 if (stitcher.FramesUsed >= _settings.MaxFrames) { reason = ScrollStopReason.MaxFrames; break; }
-                _driver.Scroll();
+                // After an unmoved step, try once more with one unit more: repeated content can look
+                // unmoved when the step is a multiple of its period, and slow apps can miss a step.
+                int units = _driver.Adaptive ? planner.Units + (retried ? 1 : 0) : _driver.InitialUnits;
+                _driver.Scroll(units);
+                pendingUnits += units;
+                _units.Add(units);
                 var next = WaitForMove(hashes, settle);
                 if (_stop) { reason = ScrollStopReason.Stopped; break; }
-                if (next == null)
+                StitchStep step = default;
+                if (next != null)
                 {
-                    reason = stitcher.FramesUsed == 1 ? ScrollStopReason.NothingMoved : ScrollStopReason.EndOfPage;
-                    break;
+                    int expected = planner.PixelsPerUnit > 0 ? (int)Math.Round(planner.PixelsPerUnit * pendingUnits) : 0;
+                    step = stitcher.Add(next.Value.Frame, _driver.Adaptive ? expected : 0);
+                    hashes = next.Value.Hashes;
                 }
-                var step = stitcher.Add(next.Value.Frame);
-                hashes = next.Value.Hashes;
-                if (step.Status == StitchStatus.NoMovement)
+                if (next == null || step.Status == StitchStatus.NoMovement)
                 {
+                    if (!retried)
+                    {
+                        retried = true;
+                        continue;
+                    }
                     reason = stitcher.FramesUsed == 1 ? ScrollStopReason.NothingMoved : ScrollStopReason.EndOfPage;
                     break;
                 }
@@ -135,6 +153,9 @@ internal sealed class ScrollingCapture
                     reason = ScrollStopReason.AlignmentFailed;
                     break;
                 }
+                if (_driver.Adaptive) planner.Observe(pendingUnits, step.Alignment, stitcher.FrameHeight - stitcher.Bands.Top - stitcher.Bands.Bottom);
+                pendingUnits = 0;
+                retried = false;
                 Progress?.Invoke(stitcher.FramesUsed, stitcher.Height);
                 if (step.Status == StitchStatus.HeightLimit) { reason = ScrollStopReason.MaxHeight; break; }
             }
@@ -168,10 +189,15 @@ internal sealed class ScrollingCapture
             reason = ScrollStopReason.Error;
             error ??= ex.Message;
         }
-        Log.Info("Scrolling capture: " + reason + ", " + stitcher.FramesUsed + " frame(s), steps [" + string.Join(",", stitcher.Steps) +
-                 "], bands " + stitcher.Bands + ", cropped " + stitcher.CroppedColumns + " px, " +
-                 (image != null ? image.Width + "x" + image.Height : "no image") + ", " + sw.ElapsedMilliseconds + " ms.");
-        return new ScrollCaptureOutcome(image, reason, stitcher.FramesUsed, sw.ElapsedMilliseconds, error);
+        string detail = stitcher.FramesUsed + " frame(s), units [" + string.Join(",", _units) + "], steps [" + string.Join(",", stitcher.Steps) +
+                        "] px, bands " + stitcher.Bands + ", cropped " + stitcher.CroppedColumns + " px, " +
+                        (image != null ? image.Width + "x" + image.Height : "no image") + ", " + sw.ElapsedMilliseconds + " ms";
+        Log.Info("Scrolling capture: " + reason + ", " + detail + ".");
+        return new ScrollCaptureOutcome(image, reason, stitcher.FramesUsed, sw.ElapsedMilliseconds, error)
+        {
+            Detail = detail,
+            CroppedColumns = stitcher.CroppedColumns,
+        };
     }
 
     private ulong[] Hash(PixelBuffer frame) => RowHasher.HashRows(frame, Math.Min(_options.ScrollbarStripPx, frame.Width / 4));

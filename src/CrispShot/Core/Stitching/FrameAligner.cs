@@ -8,8 +8,9 @@ public enum AlignStatus { Aligned, NoMovement, Failed }
 /// <summary>How far the content moved up between two frames.</summary>
 public readonly struct Alignment
 {
-    public Alignment(AlignStatus status, int offset, double matchRatio, int anchors)
+    public Alignment(AlignStatus status, int offset, double matchRatio, int anchors, bool decisive = false)
     {
+        Decisive = decisive;
         Status = status;
         Offset = offset;
         MatchRatio = matchRatio;
@@ -23,8 +24,11 @@ public readonly struct Alignment
     public double MatchRatio { get; }
     /// <summary>Matched rows whose content occurs only once in both frames (the strongest evidence).</summary>
     public int Anchors { get; }
+    /// <summary>True when rows that occur only once settled the offset (no ambiguity from
+    /// repeated or plain content).</summary>
+    public bool Decisive { get; }
 
-    public override string ToString() => Status + " offset " + Offset + " ratio " + MatchRatio.ToString("0.000") + " anchors " + Anchors;
+    public override string ToString() => Status + " offset " + Offset + " ratio " + MatchRatio.ToString("0.000") + " anchors " + Anchors + (Decisive ? " decisive" : "");
 }
 
 /// <summary>Rows at the top and bottom of the frame that stay put while the content scrolls
@@ -129,7 +133,7 @@ public static class FrameAligner
             // Anchors decide only when most of the anchor rows in the overlap agree: a few stray
             // matches (hover noise lining up over repeated content) prove nothing.
             bool isDecisive = anchors >= 3 && anchors * 2 >= available;
-            candidates.Add(new Alignment(AlignStatus.Aligned, d, ratio, anchors));
+            candidates.Add(new Alignment(AlignStatus.Aligned, d, ratio, anchors, isDecisive));
             decisive.Add(isDecisive);
             if (isDecisive) bestDecisive = Math.Max(bestDecisive, anchors);
             bestRatio = Math.Max(bestRatio, ratio);
@@ -138,19 +142,14 @@ public static class FrameAligner
         if (candidates.Count == 0) return stood ? noMovement : new Alignment(AlignStatus.Failed, 0, 0, 0);
 
         Alignment? best = null;
-        bool bestIsDecisive = false;
         for (int i = 0; i < candidates.Count; i++)
         {
             var c = candidates[i];
             if (bestDecisive > 0 ? !decisive[i] || c.Anchors < bestDecisive * 0.8 : c.MatchRatio < bestRatio - 0.02) continue;
-            if (best == null || Better(c, best.Value, expectedStep))
-            {
-                best = c;
-                bestIsDecisive = decisive[i];
-            }
+            if (best == null || Better(c, best.Value, expectedStep)) best = c;
         }
         // A mostly plain page can look unmoved; a better-matching move backed by anchors wins.
-        if (stood && !(bestIsDecisive && best!.Value.MatchRatio > stillRatio)) return noMovement;
+        if (stood && !(best!.Value.Decisive && best.Value.MatchRatio > stillRatio)) return noMovement;
         return best!.Value;
     }
 

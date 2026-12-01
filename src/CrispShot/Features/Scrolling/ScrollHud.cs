@@ -91,11 +91,13 @@ internal sealed class ScrollHud : Window
     }
 
     /// <summary>Shows the card next to the region (physical pixels), outside it where there is room.</summary>
-    public void ShowNear(RectI region)
+    /// <param name="region">The capture region.</param>
+    /// <param name="excludeFromCapture">False only for self-test screenshots of the HUD.</param>
+    public void ShowNear(RectI region, bool excludeFromCapture = true)
     {
         _region = region;
         WindowUtil.MakeNoActivate(this);
-        if (!WindowUtil.ExcludeFromCapture(this)) Log.Info("The scrolling HUD is hidden around each frame instead.");
+        if (excludeFromCapture && !WindowUtil.ExcludeFromCapture(this)) Log.Info("The scrolling HUD is hidden around each frame instead.");
         Place();
         Show();
         _placed = true;
