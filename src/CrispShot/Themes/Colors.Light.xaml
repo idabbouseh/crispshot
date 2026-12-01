@@ -1,0 +1,91 @@
+<!-- Light colour tokens. Keep the key set identical to the other theme (tools/check-xaml-resources.py checks it).
+     Reference these ONLY with DynamicResource: ThemeManager swaps this dictionary on theme change and
+     replaces the accent brushes with the Windows accent colour. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Surfaces -->
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FFF3F3F3" /> <!-- Window and page background -->
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFFFF" /> <!-- Cards, flyouts, menus, tooltips, toasts -->
+    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#FFF9F9F9" /> <!-- Raised areas inside a surface (title bar strip, key caps, list headers) -->
+    <SolidColorBrush x:Key="FlyoutBackgroundBrush" Color="#FFFFFFFF" /> <!-- Flyout window background; made translucent per window when a DWM backdrop is active -->
+    <SolidColorBrush x:Key="ScrimBrush" Color="#4D000000" /> <!-- Dims content behind a modal layer -->
+
+    <!-- Strokes -->
+    <SolidColorBrush x:Key="StrokeBrush" Color="#0F000000" /> <!-- Hairline: card and flyout borders, dividers -->
+    <SolidColorBrush x:Key="StrongStrokeBrush" Color="#1F000000" /> <!-- Stronger hairline: key caps, menu borders, separators that must read -->
+    <SolidColorBrush x:Key="ControlStrokeBrush" Color="#0F000000" /> <!-- Border of buttons, text boxes, combo boxes -->
+    <SolidColorBrush x:Key="ControlStrongStrokeBrush" Color="#72000000" /> <!-- Outline of check boxes, radio buttons, switch (off), slider track; meets 3:1 -->
+    <SolidColorBrush x:Key="ControlStrongStrokeDisabledBrush" Color="#37000000" /> <!-- Outlines above, disabled -->
+
+    <!-- Control fills -->
+    <SolidColorBrush x:Key="ControlFillBrush" Color="#B3FFFFFF" /> <!-- Standard button, text box, combo box -->
+    <SolidColorBrush x:Key="ControlFillHoverBrush" Color="#80F9F9F9" /> <!-- Same, hovered -->
+    <SolidColorBrush x:Key="ControlFillPressedBrush" Color="#4DF9F9F9" /> <!-- Same, pressed -->
+    <SolidColorBrush x:Key="ControlFillDisabledBrush" Color="#4DF9F9F9" /> <!-- Same, disabled -->
+    <SolidColorBrush x:Key="ControlFillInputActiveBrush" Color="#FFFFFFFF" /> <!-- Text box with keyboard focus -->
+    <SolidColorBrush x:Key="ControlHoverOverlayBrush" Color="#05000000" /> <!-- Layer added on top of ControlFillBrush on hover (animated) -->
+    <SolidColorBrush x:Key="ControlAltFillBrush" Color="#06000000" /> <!-- Unchecked check box, radio button and switch -->
+    <SolidColorBrush x:Key="ControlAltFillHoverBrush" Color="#0F000000" /> <!-- Same, hovered -->
+    <SolidColorBrush x:Key="ControlAltFillPressedBrush" Color="#18000000" /> <!-- Same, pressed -->
+    <SolidColorBrush x:Key="SubtleFillHoverBrush" Color="#0A000000" /> <!-- Subtle buttons, list and menu items: hover (white 6% / black 4%) -->
+    <SolidColorBrush x:Key="SubtleFillPressedBrush" Color="#05000000" /> <!-- Same, pressed (white 4% / black 2%) -->
+    <SolidColorBrush x:Key="SubtleFillSelectedBrush" Color="#0A000000" /> <!-- Selected list and navigation item -->
+
+    <!-- Text -->
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FF1B1B1B" /> <!-- Body text, icons -->
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FF5D5D5D" /> <!-- Descriptions, gesture text, pressed button text -->
+    <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF6E6E6E" /> <!-- Hints, placeholders, inactive title -->
+    <SolidColorBrush x:Key="TextDisabledBrush" Color="#FFA0A0A0" /> <!-- Disabled text and icons -->
+
+    <!-- Accent (replaced at runtime with the Windows accent colour) -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF005FB8" /> <!-- Accent fills: accent button, checked boxes, switch on, slider, selection pill -->
+    <SolidColorBrush x:Key="AccentHoverOverlayBrush" Color="#1AFFFFFF" /> <!-- Layer added on top of AccentBrush on hover -->
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#CC005FB8" /> <!-- Accent fill, pressed -->
+    <SolidColorBrush x:Key="AccentDisabledBrush" Color="#37000000" /> <!-- Accent fill, disabled -->
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#FF003E92" /> <!-- Accent-coloured text and icons on surfaces (links, active glyphs) -->
+    <SolidColorBrush x:Key="AccentSelectionBrush" Color="#FF005FB8" /> <!-- Text selection highlight (drawn at 40% by WPF) -->
+    <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FFFFFFFF" /> <!-- Text and glyphs on AccentBrush -->
+    <SolidColorBrush x:Key="TextOnAccentSecondaryBrush" Color="#B3FFFFFF" /> <!-- Text on a pressed accent fill -->
+    <SolidColorBrush x:Key="TextOnAccentDisabledBrush" Color="#FFFFFFFF" /> <!-- Text on AccentDisabledBrush -->
+
+    <!-- Status -->
+    <SolidColorBrush x:Key="DangerBrush" Color="#FFC42B1C" /> <!-- Errors, destructive actions, recording dot -->
+    <SolidColorBrush x:Key="SuccessBrush" Color="#FF0F7B0F" /> <!-- Success -->
+    <SolidColorBrush x:Key="WarningBrush" Color="#FF9D5D00" /> <!-- Warnings -->
+    <SolidColorBrush x:Key="InfoBrush" Color="#FF005FB8" /> <!-- Informational icon (follows the accent) -->
+    <SolidColorBrush x:Key="DangerBackgroundBrush" Color="#FFFDE7E9" /> <!-- Info bar background, error -->
+    <SolidColorBrush x:Key="SuccessBackgroundBrush" Color="#FFDFF6DD" /> <!-- Info bar background, success -->
+    <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#FFFFF4CE" /> <!-- Info bar background, warning -->
+    <SolidColorBrush x:Key="InfoBackgroundBrush" Color="#FFF6F6F6" /> <!-- Info bar background, informational -->
+    <SolidColorBrush x:Key="TextOnDangerBrush" Color="#FFFFFFFF" /> <!-- Text on DangerBrush (record button, badges) -->
+
+    <!-- Focus -->
+    <SolidColorBrush x:Key="FocusStrokeOuterBrush" Color="#E4000000" /> <!-- Keyboard focus ring, outer 2 px -->
+    <SolidColorBrush x:Key="FocusStrokeInnerBrush" Color="#B3FFFFFF" /> <!-- Keyboard focus ring, inner 1 px -->
+
+    <!-- Scroll bars -->
+    <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#72000000" /> <!-- Scroll bar thumb -->
+    <SolidColorBrush x:Key="ScrollBarTrackBrush" Color="#E6F9F9F9" /> <!-- Scroll bar track while hovered -->
+
+    <!-- Title bar -->
+    <SolidColorBrush x:Key="CaptionButtonHoverBrush" Color="#0A000000" /> <!-- Minimise and maximise, hovered -->
+    <SolidColorBrush x:Key="CaptionButtonPressedBrush" Color="#05000000" /> <!-- Minimise and maximise, pressed -->
+    <SolidColorBrush x:Key="CaptionCloseHoverBrush" Color="#FFC42B1C" /> <!-- Close, hovered -->
+    <SolidColorBrush x:Key="CaptionClosePressedBrush" Color="#FFC83C30" /> <!-- Close, pressed -->
+    <SolidColorBrush x:Key="CaptionCloseForegroundBrush" Color="#FFFFFFFF" /> <!-- Close glyph while hovered or pressed -->
+
+    <!-- Gradient strokes -->
+    <!-- Border of standard buttons: slightly stronger at the bottom edge -->
+    <LinearGradientBrush x:Key="ControlElevationBorderBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#0F000000" />
+        <GradientStop Offset="0.88" Color="#0F000000" />
+        <GradientStop Offset="1" Color="#29000000" />
+    </LinearGradientBrush>
+    <!-- Border of accent buttons -->
+    <LinearGradientBrush x:Key="AccentElevationBorderBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#14FFFFFF" />
+        <GradientStop Offset="0.88" Color="#14FFFFFF" />
+        <GradientStop Offset="1" Color="#66000000" />
+    </LinearGradientBrush>
+</ResourceDictionary>
