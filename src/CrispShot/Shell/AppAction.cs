@@ -36,4 +36,24 @@ public sealed class AppAction
     public bool ShowInTray { get; set; } = true;
     /// <summary>False for actions that make no sense as a global hotkey (Exit).</summary>
     public bool AllowHotkey { get; set; } = true;
+    /// <summary>Optional title that can change at runtime (for example "Stop recording" while
+    /// recording). Read each time the tray menu opens; null or an empty result falls back to <see cref="Title"/>.</summary>
+    public Func<string?>? TitleProvider { get; set; }
+
+    /// <summary>The title to show now: <see cref="TitleProvider"/> when it gives one, else <see cref="Title"/>.</summary>
+    public string CurrentTitle
+    {
+        get
+        {
+            try
+            {
+                string? dynamic = TitleProvider?.Invoke();
+                return string.IsNullOrEmpty(dynamic) ? Title : dynamic!;
+            }
+            catch (Exception)
+            {
+                return Title;
+            }
+        }
+    }
 }

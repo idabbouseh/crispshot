@@ -110,7 +110,7 @@ public sealed class TrayIcon : IDisposable
             if (menu.Items.Count > 0) menu.Items.Add(new Separator());
             foreach (var action in group.OrderBy(a => a.Order))
             {
-                var item = new MenuItem { Header = action.Title, Icon = action.Glyph, Tag = action.Id };
+                var item = new MenuItem { Header = action.CurrentTitle, Icon = action.Glyph, Tag = action.Id };
                 if (_services.GetHotkeyStatus(action.Id) == HotkeyStatus.Registered)
                     item.InputGestureText = _services.Hotkeys.GetGesture(action.Id)?.ToDisplayString() ?? "";
                 string id = action.Id;

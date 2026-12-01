@@ -6,8 +6,8 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using CrispShot.Core.Imaging;
-using DrawingImaging = System.Drawing.Imaging;
 using WinForms = System.Windows.Forms;
 
 namespace CrispShot.Platform;
@@ -19,22 +19,35 @@ public static class ClipboardService
     private const int Retries = 10;
     private const int RetryDelayMs = 50;
 
-    /// <summary>Puts the image on the clipboard as a 32bppRgb bitmap (no alpha, so nothing pastes
-    /// with a black background) plus a "PNG" stream for apps that prefer it.</summary>
+    /// <summary>Puts the image on the clipboard as a 32 bpp device-independent bitmap with opaque
+    /// pixels (so nothing pastes with a black background; Windows synthesises CF_BITMAP from it) plus
+    /// a "PNG" stream for apps that prefer it.</summary>
     public static void SetImage(PixelBuffer image)
     {
         if (image == null) throw new ArgumentNullException(nameof(image));
         var sw = Stopwatch.StartNew();
-        using var bitmap = ImageCodec.ToBitmap(image, DrawingImaging.PixelFormat.Format32bppRgb);
-        using var png = new MemoryStream(ImageCodec.EncodePng(image));
+        // PNG encoding is the slow part; it runs on a worker thread while the DIB is built here.
+        // Both only read the pixels, and the method waits for both before returning.
+        var pngTask = Task.Run(() => ImageCodec.EncodePng(image));
+        byte[] dib = Dib.Encode(image);
+        long dibMs = sw.ElapsedMilliseconds;
+        byte[] pngBytes = pngTask.GetAwaiter().GetResult();
+        long pngMs = sw.ElapsedMilliseconds;
+        using var dibStream = new MemoryStream(dib, writable: false);
+        using var png = new MemoryStream(pngBytes, writable: false);
         var data = new WinForms.DataObject();
-        data.SetData(WinForms.DataFormats.Bitmap, true, bitmap);
+        data.SetData(WinForms.DataFormats.Dib, false, dibStream);
         data.SetData("PNG", false, png);
         // copy: true flushes the data into the clipboard, so it survives our objects being disposed
         // and the app exiting.
         WinForms.Clipboard.SetDataObject(data, true, Retries, RetryDelayMs);
-        Log.Info("Copied image " + image.Width + "x" + image.Height + " to the clipboard in " + sw.ElapsedMilliseconds + " ms.");
+        long total = sw.ElapsedMilliseconds;
+        LastImageTiming = $"DIB built in {dibMs} ms, PNG ({pngBytes.Length / 1024} KB, encoded in parallel) ready at {pngMs} ms, clipboard call {total - pngMs} ms, total {total} ms";
+        Log.Info("Copied image " + image.Width + "x" + image.Height + " to the clipboard in " + total + " ms.");
     }
+
+    /// <summary>Where the last <see cref="SetImage"/> spent its time (for the self-test report).</summary>
+    internal static string LastImageTiming { get; private set; } = "";
 
     public static void SetText(string text)
     {

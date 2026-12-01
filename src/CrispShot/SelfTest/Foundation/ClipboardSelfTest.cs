@@ -16,7 +16,20 @@ internal sealed class ClipboardSelfTest : ISelfTest
         var sw = Stopwatch.StartNew();
         ClipboardService.SetImage(pattern);
         long ms = sw.ElapsedMilliseconds;
-        ctx.Note("SetImage for 1920x1080 took " + ms + " ms (target: under 100 ms on a typical laptop).");
+        ctx.Note("SetImage for 1920x1080 took " + ms + " ms (target: under 100 ms on a typical laptop): " + ClipboardService.LastImageTiming + ".");
+        // The parts on their own, sequentially, to see where the time goes.
+        var part = Stopwatch.StartNew();
+        Dib.Encode(pattern);
+        long dibMs = part.ElapsedMilliseconds;
+        part.Restart();
+        ImageCodec.EncodePng(pattern);
+        long pngMs = part.ElapsedMilliseconds;
+        part.Restart();
+        using (var old = ImageCodec.ToBitmap(pattern, System.Drawing.Imaging.PixelFormat.Format32bppRgb)) { }
+        long gdiMs = part.ElapsedMilliseconds;
+        ctx.Note($"Alone: DIB {dibMs} ms, PNG encode {pngMs} ms, GDI+ bitmap conversion (the previous path) {gdiMs} ms.");
+        ClipboardService.SetImage(pattern);
+        ctx.Note("Second SetImage (warm): " + ClipboardService.LastImageTiming + ".");
         ctx.Check(ms < 1000, "copying a 1080p image takes under a second even on a CI runner");
 
         var back = ClipboardService.GetImage();
@@ -25,7 +38,16 @@ internal sealed class ClipboardSelfTest : ISelfTest
 
         var bitmapOnly = System.Windows.Forms.Clipboard.GetImage();
         ctx.Check(bitmapOnly != null && bitmapOnly.Width == 1920, "a plain bitmap is available for apps that ignore PNG");
-        bitmapOnly?.Dispose();
+        if (bitmapOnly != null)
+        {
+            using var copy = new System.Drawing.Bitmap(bitmapOnly);
+            var fromBitmap = ImageCodec.FromBitmap(copy);
+            ImageOps.MakeOpaque(fromBitmap);
+            ctx.Check(ImageOps.ImagesEqual(pattern, fromBitmap), "the bitmap format holds the same pixels, the right way up");
+            bitmapOnly.Dispose();
+        }
+        var dibStream = System.Windows.Forms.Clipboard.GetData(System.Windows.Forms.DataFormats.Dib) as MemoryStream;
+        ctx.Check(dibStream != null && dibStream.Length == 40 + 1920 * 1080 * 4, "the DIB format is on the clipboard with the expected size");
 
         ClipboardService.SetText("CrispShot clipboard test \u00E9");
         ctx.Check(ClipboardService.GetText() == "CrispShot clipboard test \u00E9", "text round-trips");

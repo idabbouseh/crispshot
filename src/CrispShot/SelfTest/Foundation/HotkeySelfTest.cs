@@ -46,6 +46,27 @@ internal sealed class HotkeySelfTest : ISelfTest
         manager.Unregister("test.b");
         ctx.Check(manager.GetStatus("test.b") == HotkeyStatus.Unassigned, "unregister clears the status");
 
+        // Suspend is reference-counted: hotkeys come back with the last Resume only.
+        manager.Register("test.c", gestureA, () => { });
+        manager.Suspend();
+        manager.Suspend();
+        manager.Resume();
+        ctx.Check(manager.IsSuspended, "after two Suspends and one Resume the hotkeys stay suspended");
+        using (var probe = new HotkeyManager())
+            ctx.Check(probe.Register("probe", gestureA, () => { }), "while suspended another registration can take the combination");
+        manager.Resume();
+        ctx.Check(!manager.IsSuspended && manager.GetStatus("test.c") == HotkeyStatus.Registered, "the last Resume registers again");
+        manager.Resume();
+        ctx.Check(!manager.IsSuspended, "an extra Resume is ignored");
+        manager.Unregister("test.c");
+
+        // Temporary registrations are invisible to the settings sync and released on Dispose.
+        var temp = manager.RegisterTemporary("test.temp", HotkeyGesture.Parse("Ctrl+Alt+Shift+F21"), () => { });
+        ctx.Check(temp.IsRegistered && manager.GetStatus("test.temp") == HotkeyStatus.Registered, "a temporary hotkey registers");
+        ctx.Check(!manager.RegisteredActionIds.Contains("test.temp"), "temporary hotkeys are not listed as action hotkeys");
+        temp.Dispose();
+        ctx.Check(manager.GetStatus("test.temp") == HotkeyStatus.Unassigned, "disposing releases a temporary hotkey");
+
         // Rebinding through AppServices persists to settings and re-registers.
         var original = services.GetHotkey("capture.fullscreen");
         try

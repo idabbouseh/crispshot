@@ -41,7 +41,12 @@ public static class WindowFinder
 
     /// <summary>Visible, non-minimised, non-cloaked top-level windows of other processes, front to
     /// back (z-order), with DWM frame bounds. The desktop itself is left out.</summary>
-    public static IReadOnlyList<WindowInfo> TopLevelWindows()
+    public static IReadOnlyList<WindowInfo> TopLevelWindows() => TopLevelWindows(includeOwnWindows: false);
+
+    /// <summary>Same, optionally including CrispShot's own windows (a pinned image, an open editor) so
+    /// they can be click-selected. Own windows excluded from capture (toasts, recording bar) are
+    /// still left out, because they are not in a screen capture either.</summary>
+    public static IReadOnlyList<WindowInfo> TopLevelWindows(bool includeOwnWindows)
     {
         var result = new List<WindowInfo>();
         var processNames = new Dictionary<uint, string>();
@@ -49,8 +54,8 @@ public static class WindowFinder
         {
             try
             {
-                var info = Describe(hwnd, processNames, skipOwnProcess: true);
-                if (info != null) result.Add(info);
+                var info = Describe(hwnd, processNames, skipOwnProcess: !includeOwnWindows);
+                if (info != null && !(includeOwnWindows && IsOwnExcludedFromCapture(hwnd))) result.Add(info);
             }
             catch (Exception ex)
             {
@@ -62,6 +67,12 @@ public static class WindowFinder
             Log.Warn("EnumWindows failed, error " + Marshal.GetLastWin32Error());
         GC.KeepAlive(proc);
         return result;
+    }
+
+    private static bool IsOwnExcludedFromCapture(IntPtr hwnd)
+    {
+        User32.GetWindowThreadProcessId(hwnd, out uint pid);
+        return pid == OwnProcessId && User32.GetWindowDisplayAffinity(hwnd, out uint affinity) && affinity != 0;
     }
 
     /// <summary>The foreground window when it is a normal window of another process, else null.</summary>
