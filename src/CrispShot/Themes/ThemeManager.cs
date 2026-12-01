@@ -323,6 +323,7 @@ public static class ThemeManager
         public IntPtr Hwnd { get; }
         public bool IsFlyout { get; set; }
         public bool BackdropActive { get; set; }
+        public bool PaintsTint { get; set; }
     }
 
     private static TrackedWindow Track(Window window, IntPtr hwnd, bool isFlyout)
@@ -404,6 +405,17 @@ public static class ThemeManager
         }
 
         // Tint over the acrylic so text contrast does not depend on what is behind the window.
-        window.Resources["FlyoutBackgroundBrush"] = Frozen(ColorMath.WithAlpha(surface, 0x99));
+        // A transparent window carries the tint itself and the FlyoutStyle card inside stays clear:
+        // where DWM does not round the window (Windows 11 without GPU composition, some VMs), the
+        // area outside the card's rounded corners then matches the card instead of showing lighter
+        // squares of bare backdrop. Where DWM rounds the window, those corners are clipped anyway.
+        var tint = Frozen(ColorMath.WithAlpha(surface, 0x99));
+        if (tracked.PaintsTint || window.Background is null || (window.Background is SolidColorBrush b && b.Color.A == 0))
+        {
+            tracked.PaintsTint = true;
+            window.Background = tint;
+            window.Resources["FlyoutBackgroundBrush"] = Brushes.Transparent;
+        }
+        else window.Resources["FlyoutBackgroundBrush"] = tint;
     }
 }
