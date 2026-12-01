@@ -28,6 +28,20 @@ public static class WindowUtil
             Log.Warn("SetWindowPos (size) failed, error " + Marshal.GetLastWin32Error());
     }
 
+    /// <summary>
+    /// Moves the window's top-left corner to a physical-pixel point without touching its size, for
+    /// SizeToContent windows (toasts, flyouts) whose size WPF owns. Crossing onto a monitor with
+    /// another DPI lets WPF rescale the content as usual.
+    /// </summary>
+    public static void MovePhysical(Window window, PointI location, bool topmost = false)
+    {
+        IntPtr hwnd = EnsureHandle(window);
+        uint flags = NativeConstants.SWP_NOACTIVATE | NativeConstants.SWP_NOSIZE | (topmost ? 0 : NativeConstants.SWP_NOZORDER);
+        IntPtr after = topmost ? NativeConstants.HWND_TOPMOST : IntPtr.Zero;
+        if (!User32.SetWindowPos(hwnd, after, location.X, location.Y, 0, 0, flags))
+            Log.Warn("SetWindowPos (move only) failed, error " + Marshal.GetLastWin32Error());
+    }
+
     /// <summary>The window's frame in physical pixels.</summary>
     public static RectI GetBoundsPhysical(Window window) => WindowFinder.GetBounds(EnsureHandle(window));
 

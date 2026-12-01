@@ -112,10 +112,14 @@ public sealed class CaptureCoordinator
     public void CaptureFullScreen() => RunCaptureFlow("Full screen capture", CaptureMonitorNow);
 
     /// <summary>Screen capture that honours IncludeCursor and hides fallback-registered transient windows.</summary>
-    public PixelBuffer CaptureScreen(RectI rect)
+    public PixelBuffer CaptureScreen(RectI rect) => CaptureScreen(rect, _services.Settings.Capture.IncludeCursor);
+
+    /// <summary>Same, with the cursor forced on or off regardless of the setting (scrolling capture
+    /// needs it off: the parked cursor would be stitched into every frame).</summary>
+    public PixelBuffer CaptureScreen(RectI rect, bool includeCursor)
     {
         using (CaptureExclusion.HideFallbackWindows())
-            return ScreenCapturer.Capture(rect, _services.Settings.Capture.IncludeCursor);
+            return ScreenCapturer.Capture(rect, includeCursor);
     }
 
     /// <summary>

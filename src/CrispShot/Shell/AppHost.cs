@@ -113,7 +113,20 @@ public sealed class AppHost : IDisposable
         Services.Guard("Registering hotkeys", Services.SyncHotkeys);
         if (!Services.IsSelfTest && s.General.StartWithWindows != Autostart.IsEnabled)
         {
-            if (!Autostart.Set(s.General.StartWithWindows)) s.General.StartWithWindows = Autostart.IsEnabled;
+            bool wanted = s.General.StartWithWindows;
+            if (!Autostart.Set(wanted))
+            {
+                // Put the setting back to the real registry state and raise Changed (after this handler
+                // returns) so an open settings page corrects its toggle, then tell the user.
+                s.General.StartWithWindows = Autostart.IsEnabled;
+                Dispatcher.CurrentDispatcher.BeginInvoke(new Action(() =>
+                {
+                    Services.Guard("Saving settings", Services.Store.Save);
+                    Services.Guard("Showing a message", () => Services.Toasts.ShowMessage(
+                        wanted ? "Could not turn on Start with Windows" : "Could not turn off Start with Windows",
+                        "Windows did not allow the change to the startup entry. Details are in the log.", ToastKind.Warning));
+                }));
+            }
         }
     }
 

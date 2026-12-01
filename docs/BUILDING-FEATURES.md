@@ -38,6 +38,18 @@ public sealed class RecordingModule : IFeatureModule
 | Save path (capture or recording), temp file | `Paths.ResolveSavePath(s.Capture, ctx, ".mp4", FileNameTemplate.DefaultRecordingPattern)`, `Paths.NewTempFile(".gif")` |
 | Images and clipboard | `ImageCodec.Load/Save/ToBitmapSource`, `ClipboardService.SetImage/SetFiles/GetImage` |
 | Log (never titles, clipboard text or image content) | `Log.Info/Warn/Error` |
+| Tray title that changes at runtime ("Stop recording"), re-read each time the menu opens | `action.TitleProvider = () => recording ? "Stop recording" : null` |
+| Pause all global hotkeys (reference-counted: one `Resume` per `Suspend`) | `services.Hotkeys.Suspend()` / `Resume()` |
+| A hotkey only while a flow runs (Esc during scrolling); the settings sync leaves it alone | `using var esc = services.Hotkeys.RegisterTemporary("scrolling.stop", gesture, Stop)` |
+| Screen pixels with the cursor forced on or off | `services.Capture.CaptureScreen(rect, includeCursor: false)` |
+| Window list including CrispShot's own pins and editors (not toasts or bars excluded from capture) | `WindowFinder.TopLevelWindows(includeOwnWindows: true)` |
+| Move a `SizeToContent` window in physical pixels without resizing it | `WindowUtil.MovePhysical(window, point)` |
+| Start with Windows failing | handled by the shell: the setting reverts, `Store.Changed` fires, a warning toast explains |
+
+**net48 timing trap.** On .NET Framework `TimeSpan.FromMilliseconds`, `FromSeconds` and friends
+round to whole milliseconds; modern .NET keeps the fraction. Unit tests run on both, so build
+precise durations with `TimeSpan.FromTicks` (or compare in whole milliseconds), as a GIF timing
+test that failed only on net48 showed.
 
 ## Adding a setting
 

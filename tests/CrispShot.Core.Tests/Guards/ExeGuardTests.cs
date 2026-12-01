@@ -23,7 +23,14 @@ public class ExeGuardTests
     private static string? ExePath()
     {
         string? path = Environment.GetEnvironmentVariable("CRISPSHOT_EXE");
-        if (string.IsNullOrEmpty(path)) return null;
+        // On a developer machine the guards may be skipped, but in CI they must never pass vacuously.
+        bool ci = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")) ||
+                  !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI"));
+        if (string.IsNullOrEmpty(path))
+        {
+            Assert.False(ci, "CRISPSHOT_EXE must point to the built exe when the guards run in CI.");
+            return null;
+        }
         Assert.True(File.Exists(path), "CRISPSHOT_EXE is set but the file does not exist: " + path);
         return path;
     }
