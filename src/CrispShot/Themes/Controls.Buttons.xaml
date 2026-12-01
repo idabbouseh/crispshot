@@ -1,0 +1,382 @@
+<!-- Buttons: standard (implicit), accent, subtle, icon, toggle (implicit), icon toggle.
+     Every template has the same anatomy: Root border (fill + stroke), HoverLayer (faded in on hover),
+     ContentPresenter "Content". States: hover, pressed, disabled, keyboard focus (FocusVisualStyle),
+     checked for toggles. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- WPF resolves a StaticResource only in this dictionary and the ones it merges (not in
+         sibling dictionaries of Theme.xaml), so every dependency is merged here. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Controls.Base.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- ===== Standard ===== -->
+    <ControlTemplate x:Key="StandardButtonTemplate" TargetType="ButtonBase">
+        <Border x:Name="Root"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{StaticResource ControlCornerRadius}"
+                SnapsToDevicePixels="True">
+            <Grid>
+                <Border x:Name="HoverLayer" Background="{DynamicResource ControlHoverOverlayBrush}"
+                        CornerRadius="{StaticResource ControlInnerCornerRadius}" Opacity="0" />
+                <ContentPresenter x:Name="Content"
+                                  Margin="{TemplateBinding Padding}"
+                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  Focusable="False"
+                                  RecognizesAccessKey="True"
+                                  SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="HoverLayer" Property="Opacity" Value="1" />
+                <Trigger.EnterActions>
+                    <BeginStoryboard Storyboard="{StaticResource HoverLayerFadeIn}" />
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                    <BeginStoryboard Storyboard="{StaticResource HoverLayerFadeOut}" />
+                </Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource ControlFillPressedBrush}" />
+                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource ControlStrokeBrush}" />
+                <Setter TargetName="HoverLayer" Property="Visibility" Value="Hidden" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource ControlFillDisabledBrush}" />
+                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource ControlStrokeBrush}" />
+                <Setter TargetName="HoverLayer" Property="Visibility" Value="Hidden" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextDisabledBrush}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style x:Key="StandardButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlElevationBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="Padding" Value="{StaticResource ControlPadding}" />
+        <Setter Property="MinHeight" Value="{StaticResource ControlHeight}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisualStyle}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template" Value="{StaticResource StandardButtonTemplate}" />
+    </Style>
+    <Style TargetType="Button" BasedOn="{StaticResource StandardButtonStyle}" />
+
+    <!-- ===== Accent (primary action) ===== -->
+    <ControlTemplate x:Key="AccentButtonTemplate" TargetType="ButtonBase">
+        <Border x:Name="Root"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{StaticResource ControlCornerRadius}"
+                SnapsToDevicePixels="True">
+            <Grid>
+                <Border x:Name="HoverLayer" Background="{DynamicResource AccentHoverOverlayBrush}"
+                        CornerRadius="{StaticResource ControlInnerCornerRadius}" Opacity="0" />
+                <ContentPresenter x:Name="Content"
+                                  Margin="{TemplateBinding Padding}"
+                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  Focusable="False"
+                                  RecognizesAccessKey="True"
+                                  SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="HoverLayer" Property="Opacity" Value="1" />
+                <Trigger.EnterActions>
+                    <BeginStoryboard Storyboard="{StaticResource HoverLayerFadeIn}" />
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                    <BeginStoryboard Storyboard="{StaticResource HoverLayerFadeOut}" />
+                </Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentPressedBrush}" />
+                <Setter TargetName="Root" Property="BorderBrush" Value="Transparent" />
+                <Setter TargetName="HoverLayer" Property="Visibility" Value="Hidden" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextOnAccentSecondaryBrush}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentDisabledBrush}" />
+                <Setter TargetName="Root" Property="BorderBrush" Value="Transparent" />
+                <Setter TargetName="HoverLayer" Property="Visibility" Value="Hidden" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextOnAccentDisabledBrush}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style x:Key="AccentButtonStyle" TargetType="Button" BasedOn="{StaticResource StandardButtonStyle}">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentElevationBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
+        <Setter Property="Template" Value="{StaticResource AccentButtonTemplate}" />
+    </Style>
+
+    <!-- ===== Subtle (no fill until hovered): toolbars, list actions, "Cancel"-like secondary actions ===== -->
+    <ControlTemplate x:Key="SubtleButtonTemplate" TargetType="ButtonBase">
+        <Border x:Name="Root"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{StaticResource ControlCornerRadius}"
+                SnapsToDevicePixels="True">
+            <Grid>
+                <Border x:Name="HoverLayer" Background="{DynamicResource SubtleFillHoverBrush}"
+                        CornerRadius="{StaticResource ControlCornerRadius}" Opacity="0" />
+                <ContentPresenter x:Name="Content"
+                                  Margin="{TemplateBinding Padding}"
+                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  Focusable="False"
+                                  RecognizesAccessKey="True"
+                                  SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="HoverLayer" Property="Opacity" Value="1" />
+                <Trigger.EnterActions>
+                    <BeginStoryboard Storyboard="{StaticResource HoverLayerFadeIn}" />
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                    <BeginStoryboard Storyboard="{StaticResource HoverLayerFadeOut}" />
+                </Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource SubtleFillPressedBrush}" />
+                <Setter TargetName="HoverLayer" Property="Visibility" Value="Hidden" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="HoverLayer" Property="Visibility" Value="Hidden" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextDisabledBrush}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style x:Key="SubtleButtonStyle" TargetType="Button" BasedOn="{StaticResource StandardButtonStyle}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Template" Value="{StaticResource SubtleButtonTemplate}" />
+    </Style>
+
+    <!-- ===== Icon button: square subtle button whose string Content is a glyph from Glyphs.cs ===== -->
+    <Style x:Key="IconButtonStyle" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
+        <Setter Property="Width" Value="{StaticResource ControlHeight}" />
+        <Setter Property="Height" Value="{StaticResource ControlHeight}" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FontFamily" Value="{StaticResource IconFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource IconFontSize}" />
+        <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+
+    <!-- ===== Link button: accent text, no fill; for "Open folder"-style actions inside text ===== -->
+    <Style x:Key="LinkButtonStyle" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        <Setter Property="Padding" Value="4,2" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <!-- Inline Hyperlink inside a TextBlock (implicit). -->
+    <Style TargetType="Hyperlink">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        <Setter Property="TextDecorations" Value="{x:Null}" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="TextDecorations" Value="Underline" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ===== Toggle button (implicit): standard look, accent fill when checked ===== -->
+    <ControlTemplate x:Key="ToggleButtonTemplate" TargetType="ToggleButton">
+        <Border x:Name="Root"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{StaticResource ControlCornerRadius}"
+                SnapsToDevicePixels="True">
+            <Grid>
+                <Border x:Name="HoverLayer" Background="{DynamicResource ControlHoverOverlayBrush}"
+                        CornerRadius="{StaticResource ControlInnerCornerRadius}" Opacity="0" />
+                <ContentPresenter x:Name="Content"
+                                  Margin="{TemplateBinding Padding}"
+                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  Focusable="False"
+                                  RecognizesAccessKey="True"
+                                  SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentBrush}" />
+                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AccentElevationBorderBrush}" />
+                <Setter TargetName="HoverLayer" Property="Background" Value="{DynamicResource AccentHoverOverlayBrush}" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextOnAccentBrush}" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="HoverLayer" Property="Opacity" Value="1" />
+                <Trigger.EnterActions>
+                    <BeginStoryboard Storyboard="{StaticResource HoverLayerFadeIn}" />
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                    <BeginStoryboard Storyboard="{StaticResource HoverLayerFadeOut}" />
+                </Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource ControlFillPressedBrush}" />
+                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource ControlStrokeBrush}" />
+                <Setter TargetName="HoverLayer" Property="Visibility" Value="Hidden" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsChecked" Value="True" />
+                    <Condition Property="IsPressed" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentPressedBrush}" />
+                <Setter TargetName="Root" Property="BorderBrush" Value="Transparent" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextOnAccentSecondaryBrush}" />
+            </MultiTrigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource ControlFillDisabledBrush}" />
+                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource ControlStrokeBrush}" />
+                <Setter TargetName="HoverLayer" Property="Visibility" Value="Hidden" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextDisabledBrush}" />
+            </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsChecked" Value="True" />
+                    <Condition Property="IsEnabled" Value="False" />
+                </MultiTrigger.Conditions>
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentDisabledBrush}" />
+                <Setter TargetName="Root" Property="BorderBrush" Value="Transparent" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextOnAccentDisabledBrush}" />
+            </MultiTrigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style x:Key="ToggleButtonStyle" TargetType="ToggleButton">
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlElevationBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="Padding" Value="{StaticResource ControlPadding}" />
+        <Setter Property="MinHeight" Value="{StaticResource ControlHeight}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisualStyle}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template" Value="{StaticResource ToggleButtonTemplate}" />
+    </Style>
+    <Style TargetType="ToggleButton" BasedOn="{StaticResource ToggleButtonStyle}" />
+
+    <!-- ===== Icon toggle: subtle square glyph button for tool palettes; accent fill when checked ===== -->
+    <ControlTemplate x:Key="IconToggleButtonTemplate" TargetType="ToggleButton">
+        <Border x:Name="Root"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{StaticResource ControlCornerRadius}"
+                SnapsToDevicePixels="True">
+            <Grid>
+                <Border x:Name="HoverLayer" Background="{DynamicResource SubtleFillHoverBrush}"
+                        CornerRadius="{StaticResource ControlCornerRadius}" Opacity="0" />
+                <ContentPresenter x:Name="Content"
+                                  Margin="{TemplateBinding Padding}"
+                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  Focusable="False"
+                                  RecognizesAccessKey="True"
+                                  SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentBrush}" />
+                <Setter TargetName="HoverLayer" Property="Background" Value="{DynamicResource AccentHoverOverlayBrush}" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextOnAccentBrush}" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="HoverLayer" Property="Opacity" Value="1" />
+                <Trigger.EnterActions>
+                    <BeginStoryboard Storyboard="{StaticResource HoverLayerFadeIn}" />
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                    <BeginStoryboard Storyboard="{StaticResource HoverLayerFadeOut}" />
+                </Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource SubtleFillPressedBrush}" />
+                <Setter TargetName="HoverLayer" Property="Visibility" Value="Hidden" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsChecked" Value="True" />
+                    <Condition Property="IsPressed" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentPressedBrush}" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextOnAccentSecondaryBrush}" />
+            </MultiTrigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="HoverLayer" Property="Visibility" Value="Hidden" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextDisabledBrush}" />
+            </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsChecked" Value="True" />
+                    <Condition Property="IsEnabled" Value="False" />
+                </MultiTrigger.Conditions>
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentDisabledBrush}" />
+                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource TextOnAccentDisabledBrush}" />
+            </MultiTrigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style x:Key="IconToggleButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource ToggleButtonStyle}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Width" Value="{StaticResource ControlHeight}" />
+        <Setter Property="Height" Value="{StaticResource ControlHeight}" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FontFamily" Value="{StaticResource IconFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource IconFontSize}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Template" Value="{StaticResource IconToggleButtonTemplate}" />
+    </Style>
+
+    <!-- RepeatButton (implicit) shares the standard look. -->
+    <Style TargetType="RepeatButton">
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlElevationBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="Padding" Value="{StaticResource ControlPadding}" />
+        <Setter Property="MinHeight" Value="{StaticResource ControlHeight}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisualStyle}" />
+        <Setter Property="Template" Value="{StaticResource StandardButtonTemplate}" />
+    </Style>
+</ResourceDictionary>

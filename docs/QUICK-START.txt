@@ -1,0 +1,29 @@
+CrispShot - screenshots, markup and screen recording for Windows.
+
+START: copy CrispShot.exe to any folder you own and double-click it. There is
+no installer and no admin rights are needed. If Windows blocks the first run,
+select "More info", then "Run anyway"; or right-click the exe, Properties,
+tick "Unblock", OK.
+
+WHERE IT LIVES: an icon in the notification area next to the clock. If it is
+hidden, open the arrow next to the clock and drag the icon onto the taskbar.
+Left-click: capture a region. Right-click: menu with everything, Settings.
+
+SHORTCUTS (change them in Settings, Hotkeys)
+  Ctrl+PrtScn        capture region or window
+  Ctrl+Shift+PrtScn  capture region, then edit
+  Alt+PrtScn         capture active window
+  Shift+PrtScn       capture the monitor under the pointer
+
+WHILE SELECTING: drag a rectangle or click a window. Space+drag moves it,
+arrows nudge 1 px (Shift: 10), Enter captures, Esc cancels, C copies the
+colour. E edit, T grab text, R record, S scrolling capture, Tab cycles.
+
+Works fully offline: no uploads, no telemetry, no network updates.
+
+REMOVE: Settings, General, turn off Start with Windows; Exit from the tray
+menu; delete CrispShot.exe (and settings.json next to it, if present), then
+the folders %APPDATA%\CrispShot and %LOCALAPPDATA%\CrispShot. Your captures
+stay in Pictures\CrispShot until you delete them.
+
+This is an early build: please report problems to whoever shared it with you.

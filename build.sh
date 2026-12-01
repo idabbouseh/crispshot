@@ -10,6 +10,9 @@ mode="${1:-all}"
 if [ "$mode" != "test" ]; then
   dotnet build src/CrispShot/CrispShot.csproj -c Release --artifacts-path "$ART" -v q --tl:off
 fi
+if [ "$mode" != "test" ] && command -v python3 >/dev/null 2>&1; then
+  python3 tools/check-xaml-resources.py
+fi
 if [ "$mode" != "build" ]; then
   CRISPSHOT_EXE="$ART/bin/CrispShot/release/CrispShot.exe" \
     dotnet test tests/CrispShot.Core.Tests/CrispShot.Core.Tests.csproj -c Release --artifacts-path "$ART" -v q --tl:off

@@ -1,0 +1,229 @@
+name: build
+
+# Pull requests cover feature branches, so a branch with an open PR is built once, not twice.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch cancels the run in progress (Windows minutes are billed double).
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    outputs:
+      bundle: ${{ steps.bundle.outputs.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Prepare display and optional Windows features
+        shell: powershell
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force; Write-Host "Display set to 1920x1080" }
+          catch { Write-Warning "Set-DisplayResolution failed: $_" }
+          try { Install-WindowsFeature Server-Media-Foundation -ErrorAction Stop | Out-Host }
+          catch { Write-Warning "Media Foundation not installed: $_" }
+          try { Add-WindowsCapability -Online -Name "Language.OCR~~~en-US~0.0.1.0" -ErrorAction Stop | Out-Host }
+          catch { Write-Warning "OCR language not installed: $_" }
+          exit 0
+
+      - name: Build
+        id: build
+        shell: pwsh
+        run: dotnet build src/CrispShot/CrispShot.csproj -c Release --artifacts-path .artifacts
+
+      - name: Exe SHA-256
+        shell: pwsh
+        run: |
+          $exe = ".artifacts/bin/CrispShot/release/CrispShot.exe"
+          $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLowerInvariant()
+          "**CrispShot.exe SHA-256:** ``$hash`` ($((Get-Item $exe).Length) bytes)" | Add-Content $env:GITHUB_STEP_SUMMARY
+          Write-Host "CrispShot.exe SHA-256: $hash"
+
+      # The bundle is what gets shared with other people: downloading this artifact gives
+      # CrispShot-<version>.zip holding the exe, a quick-start README and the checksum.
+      - name: Assemble the shareable bundle
+        id: bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = @(Select-Xml -Path Directory.Build.props -XPath '//Version')[0].Node.InnerText.Trim()
+          if ($version -notmatch '^[0-9A-Za-z.+-]+$') { throw "No usable <Version> in Directory.Build.props: '$version'" }
+          if (Test-Path bundle) { Remove-Item -Recurse -Force bundle }
+          New-Item -ItemType Directory bundle | Out-Null
+          Copy-Item .artifacts/bin/CrispShot/release/CrispShot.exe bundle/CrispShot.exe
+          Copy-Item docs/QUICK-START.txt bundle/README.txt
+          $hash = (Get-FileHash -Algorithm SHA256 bundle/CrispShot.exe).Hash.ToLowerInvariant()
+          # LF line ending, so `sha256sum -c` also accepts the file.
+          [System.IO.File]::WriteAllText((Join-Path $PWD 'bundle/CrispShot.exe.sha256'), "$hash  CrispShot.exe`n", [System.Text.Encoding]::ASCII)
+          Get-ChildItem bundle | Format-Table Name, Length | Out-Host
+          "name=CrispShot-$version" | Add-Content $env:GITHUB_OUTPUT
+
+      - name: XAML resource lint
+        shell: pwsh
+        run: python tools/check-xaml-resources.py
+
+      - name: Unit tests and guards (net10.0 and net48)
+        shell: pwsh
+        run: |
+          $env:CRISPSHOT_EXE = (Resolve-Path .artifacts/bin/CrispShot/release/CrispShot.exe).Path
+          dotnet test tests/CrispShot.Core.Tests/CrispShot.Core.Tests.csproj -c Release --artifacts-path .artifacts --logger "trx;LogFilePrefix=tests"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Runs whenever the build succeeded, even if a unit test failed, so every run reports both.
+      - name: Self-test
+        id: selftest
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "selftest"
+          $exe = (Resolve-Path .artifacts/bin/CrispShot/release/CrispShot.exe).Path
+          $p = Start-Process -FilePath $exe -ArgumentList @("--selftest", "`"$out`"") -Wait -PassThru
+          Write-Host "Self-test exit code: $($p.ExitCode)"
+          if (Test-Path "$out/report.md") {
+            Get-Content "$out/report.md" | Add-Content $env:GITHUB_STEP_SUMMARY
+            Write-Host "::group::Self-test report"
+            Get-Content "$out/report.md" | Write-Host
+            Write-Host "::endgroup::"
+          }
+          else { "Self-test wrote no report (exit code $($p.ExitCode))." | Add-Content $env:GITHUB_STEP_SUMMARY }
+          "dir=$out" | Add-Content $env:GITHUB_OUTPUT
+          exit $p.ExitCode
+
+      - name: Upload exe
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CrispShot-exe
+          path: .artifacts/bin/CrispShot/release/CrispShot.exe
+          if-no-files-found: warn
+
+      - name: Upload shareable bundle
+        if: ${{ always() && steps.bundle.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.bundle.outputs.name }}
+          path: bundle/
+          if-no-files-found: error
+
+      - name: Upload self-test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: selftest
+          path: ${{ runner.temp }}/selftest
+          if-no-files-found: warn
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: .artifacts/**/*.trx
+          if-no-files-found: ignore
+          include-hidden-files: true
+
+  # Publishes the self-test report and UI snapshots of the latest run to the ci-results branch
+  # (one force-pushed commit, no history), so they can be reviewed with plain git. It is a
+  # separate job so the job that builds and runs the code keeps a read-only token.
+  publish-results:
+    if: always() && needs.build.result != 'cancelled' && needs.build.result != 'skipped'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      # A run that failed before the self-test has no selftest artifact: then there is nothing to publish.
+      - name: Check for self-test results
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '[.artifacts[] | select(.name == "selftest")] | length')
+          echo "found=$([ "${n:-0}" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          [ "${n:-0}" -gt 0 ] || echo "No self-test results in this run; nothing to publish."
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.check.outputs.found == 'true'
+        with:
+          name: selftest
+          path: results
+
+      - name: Push to ci-results
+        if: steps.check.outputs.found == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cd results
+          printf 'commit=%s\nrun=%s\nref=%s\n' "$HEAD_SHA" "$GITHUB_RUN_ID" "$GITHUB_REF" > RUN.txt
+          git init -q -b ci-results
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Self-test results for $HEAD_SHA (run $GITHUB_RUN_ID)"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-results
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: CrispShot-exe
+          path: dist
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.bundle }}
+          path: bundle
+
+      - name: Publish GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Same value as in the build job's summary (the artifact upload is digest-checked).
+          hash=$(sha256sum dist/CrispShot.exe | cut -d' ' -f1)
+          echo "$hash  CrispShot.exe" > dist/CrispShot.exe.sha256
+          printf 'SHA-256 of CrispShot.exe: `%s`\n\nVerify with `Get-FileHash CrispShot.exe -Algorithm SHA256`.\n' "$hash" > notes.md
+          # The zip is the thing to share: exe, quick-start README and checksum, named after the tag.
+          zip_name="CrispShot-${GITHUB_REF_NAME#v}.zip"
+          (cd bundle && zip -q -r "../dist/$zip_name" .)
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # The owner published this release in the GitHub UI: attach the build and add the hash to its notes.
+            gh release upload "$GITHUB_REF_NAME" "dist/$zip_name" dist/CrispShot.exe dist/CrispShot.exe.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+            gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq .body > body.md
+            printf '\n\n' >> body.md
+            cat notes.md >> body.md
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --notes-file body.md
+          else
+            # A hyphen in the tag (v0.1.0-beta.1) marks a pre-release.
+            pre=""
+            case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
+            gh release create "$GITHUB_REF_NAME" "dist/$zip_name" dist/CrispShot.exe dist/CrispShot.exe.sha256 --repo "$GITHUB_REPOSITORY" \
+              --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes $pre
+          fi
