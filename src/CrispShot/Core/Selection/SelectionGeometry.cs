@@ -148,12 +148,14 @@ public static class OverlayPlacement
     }
 
     /// <summary>The hint bar: bottom centre of the monitor; it moves to the top centre while the
-    /// cursor is over or near its usual place, so it never hides what is being selected.</summary>
-    public static RectI HintBar(SizeI size, RectI monitor, int margin, PointI cursor)
+    /// cursor (or <paramref name="avoid"/>, the magnifier) is over or near its usual place, so it
+    /// never hides what is being selected or the magnifier.</summary>
+    public static RectI HintBar(SizeI size, RectI monitor, int margin, PointI cursor, RectI avoid = default)
     {
         int x = monitor.Left + (monitor.Width - size.Width) / 2;
         var bottom = KeepInside(new RectI(x, monitor.Bottom - margin - size.Height, size.Width, size.Height), monitor);
-        if (!bottom.Inflate(margin, margin).Contains(cursor)) return bottom;
+        var zone = bottom.Inflate(margin, margin);
+        if (!zone.Contains(cursor) && !zone.IntersectsWith(avoid)) return bottom;
         return KeepInside(new RectI(x, monitor.Top + margin, size.Width, size.Height), monitor);
     }
 

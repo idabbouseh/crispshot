@@ -26,6 +26,9 @@ internal sealed class OverlayRegionSelector : IRegionSelector, IDisposable
 
     public bool IsActive => _active;
 
+    /// <summary>Where the time to show the last overlay went (self-test report).</summary>
+    internal OverlayTimings? LastTimings { get; private set; }
+
     public SelectionResult? Select(SelectionRequest request) => Select(request, null);
 
     /// <summary>The real flow; <paramref name="whenShown"/> lets a self-test drive the visible overlay.</summary>
@@ -55,13 +58,26 @@ internal sealed class OverlayRegionSelector : IRegionSelector, IDisposable
             };
             var machine = new SelectionMachine(layout, windows.Select(w => w.Bounds).ToList(), options, Monitors.CursorPosition());
 
-            using (var surface = new OverlaySurface(frozen, layout.VirtualBounds))
+            var timings = new OverlayTimings { WindowCount = windows.Count, EnumerateMs = enumMs, FreezeMs = freezeMs };
+            long mark = sw.ElapsedMilliseconds;
+            using (var surface = new OverlaySurface(frozen, layout.VirtualBounds, fillInBackground: true))
             using (var form = new OverlayForm(machine, surface, _renderer, settings.ShowMagnifier, OverlayColors.FromTheme(), sw))
             {
-                Log.Info("Overlay: " + windows.Count + " windows in " + enumMs + " ms, froze " + layout.VirtualBounds.Width + "x" +
-                         layout.VirtualBounds.Height + " in " + freezeMs + " ms, surface ready after " + sw.ElapsedMilliseconds + " ms.");
+                // Create the (cloaked, hidden) window while the dim pass runs on the thread pool.
+                _ = form.Handle;
+                timings.WindowMs = sw.ElapsedMilliseconds - mark;
+                mark = sw.ElapsedMilliseconds;
+                surface.WaitReady();
+                timings.DimWaitMs = sw.ElapsedMilliseconds - mark;
+                timings.ReadyMs = sw.ElapsedMilliseconds;
                 form.WhenShown = whenShown;
                 if (whenShown != null) form.IgnoreRealPointer = true;
+                form.Shown += (_, _) =>
+                {
+                    timings.ShownMs = form.ShownAfterMs;
+                    LastTimings = timings;
+                    Log.Info("Overlay timings: " + timings + ".");
+                };
                 form.ShowDialog();
             }
             OverlayNative.Flush();
@@ -153,4 +169,23 @@ internal sealed class OverlayRegionSelector : IRegionSelector, IDisposable
         OverlayMode.Scroll => SelectionMode.Scroll,
         _ => SelectionMode.Capture,
     };
+}
+
+/// <summary>The steps between the trigger and a visible overlay, in milliseconds.</summary>
+internal sealed class OverlayTimings
+{
+    public int WindowCount { get; set; }
+    public long EnumerateMs { get; set; }
+    public long FreezeMs { get; set; }
+    /// <summary>Creating the overlay window, overlapped with the dim pass.</summary>
+    public long WindowMs { get; set; }
+    /// <summary>Waiting for the dim pass after the window was created.</summary>
+    public long DimWaitMs { get; set; }
+    public long ReadyMs { get; set; }
+    public long ShownMs { get; set; }
+
+    public override string ToString() =>
+        "enumerate " + WindowCount + " windows " + EnumerateMs + " ms, freeze " + FreezeMs + " ms, create window " + WindowMs +
+        " ms (dim pass alongside), wait for dim pass " + DimWaitMs + " ms, first paint and show " + (ShownMs - ReadyMs) +
+        " ms, total " + ShownMs + " ms";
 }

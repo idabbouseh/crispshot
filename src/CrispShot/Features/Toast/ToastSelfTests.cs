@@ -6,6 +6,7 @@ using CrispShot.Core.Imaging;
 using CrispShot.Features.Overlay;
 using CrispShot.Platform;
 using CrispShot.SelfTest;
+using CrispShot.SelfTest.Foundation;
 using CrispShot.Shell;
 using CrispShot.Themes;
 
@@ -33,6 +34,7 @@ internal sealed class ToastSelfTest : ISelfTest
                 ThemeManager.SetPreference(dark);
                 ctx.DoEvents();
                 Snapshots(ctx, service, dark ? "dark" : "light");
+                OnScreen(ctx, service, dark ? "dark" : "light");
             }
         }
         finally
@@ -102,6 +104,48 @@ internal sealed class ToastSelfTest : ISelfTest
         ctx.Check(!service.Open.Contains(capture), "the oldest toast closed when a fourth one came");
         foreach (var t in service.Open.ToList()) t.Close();
         ctx.DoEvents();
+    }
+
+    /// <summary>What users see: the toasts captured from the screen over a known backdrop.</summary>
+    private static void OnScreen(SelfTestContext ctx, ToastService service, string theme)
+    {
+        var monitor = Monitors.Primary;
+        var work = monitor.WorkArea;
+        var backdropRect = RectI.FromLTRB(Math.Max(work.X, work.Right - 760), Math.Max(work.Y, work.Bottom - 760), work.Right, work.Bottom);
+        var backdrop = TestWindows.ShowSolid(ctx, backdropRect, ScreenShots.Backdrop, topmost: false);
+        try
+        {
+            var capture = service.BuildCapture(SampleCapture(ctx, saved: true));
+            service.Present(capture, monitor);
+            ScreenShots.Capture(ctx, "toast-screen-capture-" + theme, true, capture);
+            capture.SetHover(true);
+            ctx.DoEvents();
+            ScreenShots.Capture(ctx, "toast-screen-capture-hover-" + theme, true, capture);
+
+            // Excluded from capture: with the exclusion in place the screen shows the backdrop.
+            var bounds = WindowUtil.GetBoundsPhysical(capture);
+            ctx.PumpFor(TimeSpan.FromMilliseconds(100));
+            uint hidden = ScreenCapturer.Capture(new RectI(bounds.X + bounds.Width / 2, bounds.Bottom - 3, 1, 1)).GetPixel(0, 0);
+            if (Environment.OSVersion.Version.Build >= 19041)
+                ctx.Check(ScreenShots.Near(hidden, ScreenShots.BackdropArgb, 8), "toasts do not appear in screen captures (" + ScreenShots.Hex(hidden) + ")");
+            capture.SetHover(false);
+
+            string file = Path.Combine(ctx.WorkDir, "Recording screen " + theme + ".mp4");
+            File.WriteAllBytes(file, new byte[64]);
+            var fileToast = service.BuildFile(file, null, "Recording saved");
+            service.Present(fileToast, monitor);
+            fileToast.SetHover(true);
+            var message = service.BuildMessage("Could not save the screenshot",
+                "The captures folder is not writable. Choose another folder in Settings.", ToastKind.Error);
+            service.Present(message, monitor);
+            ScreenShots.Capture(ctx, "toast-screen-stack-" + theme, true, capture, fileToast, message);
+        }
+        finally
+        {
+            foreach (var t in service.Open.ToList()) t.Close();
+            backdrop.Close();
+            ctx.DoEvents();
+        }
     }
 
     private static void Timer(SelfTestContext ctx, ToastService service)

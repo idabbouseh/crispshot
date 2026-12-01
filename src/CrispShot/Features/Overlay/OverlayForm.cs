@@ -163,7 +163,6 @@ internal sealed class OverlayForm : WinForms.Form
 
     protected override void OnShown(EventArgs e)
     {
-        base.OnShown(e);
         try
         {
             var actual = WindowFinder.GetBounds(Handle);
@@ -183,7 +182,8 @@ internal sealed class OverlayForm : WinForms.Form
         ShownAfterMs = _sinceTrigger.ElapsedMilliseconds;
         Activate();
         if (!User32.SetForegroundWindow(Handle)) Log.Info("The overlay could not take the foreground; keys may not reach it.");
-        Log.Info("Overlay visible after " + ShownAfterMs + " ms.");
+        // Raise Shown only now, so handlers see the measured time.
+        base.OnShown(e);
         WhenShown?.Invoke(this);
     }
 

@@ -92,7 +92,8 @@ public partial class ToastWindow : Window
             Thumbnail.Visibility = Visibility.Collapsed;
             PreviewGlyph.Text = glyph;
             PreviewGlyph.Visibility = Visibility.Visible;
-            Preview.MinHeight = 96;
+            // Tall enough that the glyph stays clear of the action bar that appears on hover.
+            Preview.MinHeight = 128;
         }
     }
 
