@@ -18,6 +18,7 @@ namespace CrispShot.Features.Settings;
 internal sealed class SettingsWindow : FluentWindow
 {
     private const double ContentMaxWidth = 1000;
+    private const double ScrollGutter = 12;
 
     private readonly AppServices _services;
     private readonly List<SettingsPage> _pages;
@@ -61,7 +62,8 @@ internal sealed class SettingsWindow : FluentWindow
         Grid.SetColumn(area, 1);
         root.Children.Add(area);
 
-        var header = new Grid { Margin = new Thickness(32, 4, 32, 20), MaxWidth = ContentMaxWidth, HorizontalAlignment = HorizontalAlignment.Left };
+        // Right margins add the content's scroll-bar gutter so the reset button lines up with the cards.
+        var header = new Grid { Margin = new Thickness(32, 4, 32 + ScrollGutter, 20) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _title = Ui.Text("", "TitleTextStyle");
@@ -71,7 +73,7 @@ internal sealed class SettingsWindow : FluentWindow
         _reset.Click += (_, _) => AskReset();
         Grid.SetColumn(_reset, 1);
         header.Children.Add(_reset);
-        area.Children.Add(header);
+        area.Children.Add(LeftColumn(header, ScrollGutter));
 
         _confirmReset = new InfoBar
         {
@@ -79,31 +81,28 @@ internal sealed class SettingsWindow : FluentWindow
             Title = "Reset to defaults?",
             IsClosable = true,
             IsOpen = false,
-            Margin = new Thickness(32, 0, 32, 16),
-            MaxWidth = ContentMaxWidth,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(32, 0, 32 + ScrollGutter, 16),
         };
         var confirm = Ui.Button("Reset", null, "AccentButtonStyle");
         confirm.Click += (_, _) => DoReset();
         _confirmReset.Content = confirm;
-        Grid.SetRow(_confirmReset, 1);
-        area.Children.Add(_confirmReset);
+        var confirmColumn = LeftColumn(_confirmReset, ScrollGutter);
+        Grid.SetRow(confirmColumn, 1);
+        area.Children.Add(confirmColumn);
 
         _pageHost = new Border
         {
             Margin = new Thickness(32, 0, 32, 32),
-            MaxWidth = ContentMaxWidth,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
             RenderTransform = new TranslateTransform(),
         };
         _scroll = new ScrollViewer
         {
-            Content = new Grid { Children = { _pageHost } },
+            Content = LeftColumn(_pageHost, 0),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Focusable = false,
             // Keeps the right-aligned controls clear of the overlay scroll bar.
-            Padding = new Thickness(0, 0, 12, 0),
+            Padding = new Thickness(0, 0, ScrollGutter, 0),
         };
         Grid.SetRow(_scroll, 2);
         area.Children.Add(_scroll);
@@ -160,6 +159,17 @@ internal sealed class SettingsWindow : FluentWindow
     private void FocusNavigation()
     {
         if (_nav.ItemContainerGenerator.ContainerFromIndex(Math.Max(0, _nav.SelectedIndex)) is ListBoxItem item) item.Focus();
+    }
+
+    /// <summary>Header, confirmation and page share one left-aligned column that grows with the
+    /// window up to the maximum content width, so their right edges always line up.</summary>
+    private static Grid LeftColumn(UIElement child, double gutter)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = ContentMaxWidth + 64 + gutter });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(child);
+        return grid;
     }
 
     private static ListBoxItem NavItem(SettingsPage page)

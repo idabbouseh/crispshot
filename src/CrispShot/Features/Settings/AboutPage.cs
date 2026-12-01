@@ -45,9 +45,13 @@ internal sealed class AboutPage : SettingsPage
         offline.Margin = new Thickness(0, 0, 0, 12);
         panel.Children.Add(offline);
 
-        AddInfo(panel, "Version", AppInfo.Version, Glyphs.Tag);
         AddInfo(panel, "Build", BuildText(), Glyphs.Document);
-        AddInfo(panel, "Settings file", _services.Store.FilePath + (Paths.IsPortable ? " (portable mode)" : ""), Glyphs.Settings);
+
+        var showSettings = Ui.Button("Show file", Glyphs.FolderOpen);
+        showSettings.Click += (_, _) => _services.Guard("Showing the settings file", () => Paths.RevealInExplorer(_services.Store.FilePath));
+        var settingsFile = Ui.Card(Ui.Row(Paths.IsPortable ? "Settings file (portable mode)" : "Settings file", _services.Store.FilePath, showSettings, Glyphs.Settings));
+        settingsFile.Margin = Ui.CardGap;
+        panel.Children.Add(settingsFile);
 
         var openLogs = Ui.Button("Open log folder", Glyphs.FolderOpen);
         openLogs.Click += (_, _) => _services.Guard("Opening the log folder", () => Paths.RevealInExplorer(Paths.LogDir));

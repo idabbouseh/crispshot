@@ -241,7 +241,7 @@ internal sealed class HotkeyRow
 
     private static string Description(AppAction action)
     {
-        if (string.IsNullOrEmpty(action.DefaultHotkey)) return "No shortcut by default";
+        if (string.IsNullOrEmpty(action.DefaultHotkey)) return "";
         return HotkeyGesture.TryParse(action.DefaultHotkey, out var g) ? "Default: " + g.ToDisplayString() : "";
     }
 }

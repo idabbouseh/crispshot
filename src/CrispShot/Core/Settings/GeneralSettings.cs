@@ -23,7 +23,7 @@ public enum TrayClickAction
     OpenSettings,
 }
 
-[SettingsSection("General", "", 0)]
+[SettingsSection("General", "\uE713", 0)]
 public sealed class GeneralSettings
 {
     [Setting("Start with Windows", "Start " + AppInfo.Name + " in the notification area when you sign in.", Order = 0)]

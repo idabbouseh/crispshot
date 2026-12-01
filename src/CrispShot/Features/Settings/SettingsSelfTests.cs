@@ -477,7 +477,7 @@ internal sealed class WelcomeSelfTest : ISelfTest
 }
 
 /// <summary>The IFileOpenDialog interop: configuration slots read back what was set, and the
-/// dialog opens and closes through its own Close method.</summary>
+/// dialog really opens (snapshot) and cancels promptly.</summary>
 [SelfTestTimeout(60)]
 internal sealed class FolderPickerSelfTest : ISelfTest
 {
@@ -515,33 +515,139 @@ internal sealed class FolderPickerSelfTest : ISelfTest
             if (dialog != null) System.Runtime.InteropServices.Marshal.ReleaseComObject(dialog);
         }
 
-        // Show it for real, snapshot it, and close it through IFileDialog.Close from a timer that
-        // runs inside the dialog's modal loop. A background closer guards against a hang.
-        bool closedByTimer = false;
+        // Show it for real, snapshot it, and cancel it from a timer that runs inside the dialog's
+        // modal loop. IFileDialog.Close only takes effect inside a dialog event callback (it returns
+        // S_OK from a timer and does nothing), so the test posts WM_CLOSE to the dialog window,
+        // which is what the Cancel button does. A background closer guards against a hang.
+        IntPtr dialogWindow = IntPtr.Zero;
+        var closeRequested = System.Diagnostics.Stopwatch.StartNew();
+        bool posted = false;
         string? result = "not run";
+        var total = System.Diagnostics.Stopwatch.StartNew();
         using (SettingsSelfTestSupport.CloseDialogsAfter(TimeSpan.FromSeconds(15)))
         {
             result = FolderPicker.PickModern(IntPtr.Zero, ctx.WorkDir, "Self-test folder", d =>
             {
-                var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+                int ticks = 0;
                 timer.Tick += (_, _) =>
                 {
+                    ticks++;
+                    if (dialogWindow == IntPtr.Zero && d is IOleWindow ole && ole.GetWindow(out IntPtr hwnd) >= 0) dialogWindow = hwnd;
+                    // Wait until the dialog is on screen and has painted (about a second), or give up after 5 s.
+                    if ((dialogWindow == IntPtr.Zero || !SettingsSelfTestSupport.IsWindowVisible(dialogWindow) || ticks < 4) && ticks < 20) return;
                     timer.Stop();
+                    if (dialogWindow == IntPtr.Zero) return;
                     try
                     {
-                        if (d is IOleWindow ole && ole.GetWindow(out IntPtr hwnd) >= 0 && hwnd != IntPtr.Zero)
-                            ctx.SaveSnapshot("settings-folder-picker", ScreenCapturer.Capture(WindowFinder.GetBounds(hwnd)));
+                        ctx.SaveSnapshot("settings-folder-picker", ScreenCapturer.Capture(WindowFinder.GetBounds(dialogWindow)));
                     }
                     catch (Exception ex)
                     {
                         ctx.Note("Folder picker snapshot failed: " + ex.Message);
                     }
-                    closedByTimer = d.Close(ShellInterop.HRESULT_CANCELLED) >= 0;
+                    closeRequested.Restart();
+                    posted = SettingsSelfTestSupport.PostClose(dialogWindow);
                 };
                 timer.Start();
             });
         }
-        ctx.Check(closedByTimer, "IFileDialog.Close closes the shown dialog");
+        long closeMs = closeRequested.ElapsedMilliseconds;
+        ctx.Note("Folder picker: shown and cancelled in " + total.ElapsedMilliseconds + " ms; closed " + closeMs + " ms after WM_CLOSE.");
+        ctx.Check(dialogWindow != IntPtr.Zero, "the dialog exposes its window (IOleWindow.GetWindow)");
+        ctx.Check(posted, "WM_CLOSE was posted to the dialog");
+        ctx.Check(posted && closeMs < 3000, "the dialog closes promptly when cancelled (" + closeMs + " ms)");
+        ctx.Check(total.ElapsedMilliseconds < 10000, "the dialog opened and closed well before the guard closer");
         ctx.Check(result == null, "a cancelled picker returns no folder");
+    }
+}
+
+/// <summary>What users really see: the settings window and the welcome flyout captured from the
+/// screen (frame, caption buttons, backdrop, transparency) over a solid backdrop, in both themes.
+/// The runner renders in software, so rounded corners and acrylic are noted, not checked.</summary>
+[SelfTestTimeout(120)]
+internal sealed class SettingsScreenSelfTest : ISelfTest
+{
+    private static readonly System.Windows.Media.Color Backdrop = System.Windows.Media.Color.FromRgb(0x9A, 0xB4, 0xC8);
+
+    public string Name => "Settings.Screen";
+
+    public void Run(SelfTestContext ctx)
+    {
+        var ui = ctx.Services.SettingsUi as SettingsUi;
+        ctx.Require(ui != null, "the settings module replaced the settings fallback");
+        SettingsSelfTestSupport.ForEachTheme(ctx, theme =>
+        {
+            SettingsWindowOnScreen(ctx, ui!, theme);
+            WelcomeOnScreen(ctx, ui!, theme);
+        });
+    }
+
+    private static void SettingsWindowOnScreen(SelfTestContext ctx, SettingsUi ui, string theme)
+    {
+        var area = SelfTest.Foundation.TestWindows.CentredRect(1100, 780);
+        var backdrop = SelfTest.Foundation.TestWindows.ShowSolid(ctx, area, Backdrop, topmost: false);
+        try
+        {
+            ui.Show("Capture");
+            var window = ui.Window!;
+            var requested = new Core.Geometry.RectI(area.X + 30, area.Y + 30, 1040, 720);
+            WindowUtil.SetBoundsPhysical(window, requested);
+            ctx.DoEvents();
+            var bounds = WindowUtil.GetBoundsPhysical(window);
+            // A blank area of the window under the navigation list shows the window background
+            // once WPF has presented its first frame.
+            var probe = new Core.Geometry.RectI(bounds.X + 140, bounds.Bottom - 40, 1, 1);
+            var background = ThemeManager.GetColor("WindowBackgroundBrush");
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            bool painted = ctx.WaitUntil(() => SelfTest.Foundation.TestWindows.Near(ScreenCapturer.Capture(probe).GetPixel(0, 0), background, 10),
+                TimeSpan.FromSeconds(5));
+            ctx.Check(painted, theme + ": the settings window paints its background on screen");
+            ctx.Note(theme + ": settings window " + bounds + ", first frame after " + sw.ElapsedMilliseconds + " ms.");
+            ctx.PumpFor(TimeSpan.FromMilliseconds(300));
+            ctx.SaveSnapshot("settings-screen-" + theme, ScreenCapturer.Capture(bounds.Inflate(24, 24)));
+        }
+        finally
+        {
+            ui.Window?.Close();
+            backdrop.Close();
+            ctx.DoEvents();
+        }
+    }
+
+    private static void WelcomeOnScreen(SelfTestContext ctx, SettingsUi ui, string theme)
+    {
+        Window? backdrop = null;
+        try
+        {
+            ui.ShowWelcome();
+            ctx.DoEvents();
+            var flyout = ui.Welcome;
+            ctx.Require(flyout != null, "the welcome flyout opens");
+            var bounds = WindowUtil.GetBoundsPhysical(flyout!);
+            var work = Monitors.Primary.WorkArea;
+            var behind = bounds.Inflate(48, 48).Intersect(work);
+            backdrop = SelfTest.Foundation.TestWindows.ShowSolid(ctx, behind, Backdrop, topmost: false);
+            flyout!.Activate();
+            ctx.DoEvents();
+            // Inside the flyout, left of the buttons row: the flyout background (or its backdrop).
+            var probe = new Core.Geometry.RectI(bounds.X + 24, bounds.Bottom - 30, 1, 1);
+            bool painted = ctx.WaitUntil(() =>
+            {
+                uint px = ScreenCapturer.Capture(probe).GetPixel(0, 0);
+                return !SelfTest.Foundation.TestWindows.Near(px, Backdrop, 6) && (px & 0xFFFFFF) != 0;
+            }, TimeSpan.FromSeconds(5));
+            ctx.Check(painted, theme + ": the welcome flyout is painted (not black, not see-through)");
+            ctx.PumpFor(TimeSpan.FromMilliseconds(300));
+            var shot = ScreenCapturer.Capture(bounds.Inflate(24, 24).Intersect(Monitors.Primary.Bounds));
+            ctx.SaveSnapshot("settings-welcome-screen-" + theme, shot);
+            ctx.Note(theme + ": welcome flyout " + bounds + ".");
+        }
+        finally
+        {
+            ui.Welcome?.Close();
+            backdrop?.Close();
+            ctx.DoEvents();
+        }
     }
 }
