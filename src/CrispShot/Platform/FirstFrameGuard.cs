@@ -27,7 +27,8 @@ namespace CrispShot.Platform;
 /// Detection never compares content pixel by pixel (image content would trip it). A window counts
 /// as unpainted only when its visible part on screen is a flat block while WPF's rendering of it is
 /// not flat, or is flat in a clearly different colour. Windows excluded from capture cannot be read
-/// back, so they get the harmless RedrawWindow twice without a check. Attached automatically to every
+/// back, and windows too small for the grid (thin frame edges) cannot be judged, so both get the
+/// harmless RedrawWindow at both look times without a check. Attached automatically to every
 /// FluentWindow, every window passed to ThemeManager.ApplyWindowChrome and every window placed or
 /// configured through WindowUtil.
 /// </para>
@@ -36,6 +37,8 @@ public static class FirstFrameGuard
 {
     private const int Grid = 14;
     private const int Supersample = 4;
+    // Below this client width or height the inner grid cells are too small to judge.
+    private const int MinJudgedSize = Grid * 3;
     // First look shortly after WPF's first frame (the present follows within a frame), a re-look one
     // frame later before acting, and a second look later in case the first was too early to judge.
     private const int FirstLookMs = 45;
@@ -83,18 +86,19 @@ public static class FirstFrameGuard
         public int GaveUp;
         public int Unverifiable;
         public int BlindRedraws;
+        public int SmallBlindRedraws;
         public long WorstRepairMs;
 
         public void Reset()
         {
-            Windows = Checks = Unpainted = Repaired = Redraws = BackgroundToggles = Resizes = GaveUp = Unverifiable = BlindRedraws = 0;
+            Windows = Checks = Unpainted = Repaired = Redraws = BackgroundToggles = Resizes = GaveUp = Unverifiable = BlindRedraws = SmallBlindRedraws = 0;
             WorstRepairMs = 0;
         }
 
         public override string ToString() =>
             $"{Windows} windows guarded, {Checks} checks, {Unpainted} found unpainted, {Repaired} repaired " +
             $"({Redraws} RedrawWindow, {BackgroundToggles} background toggles, {Resizes} resizes), {GaveUp} gave up, " +
-            $"{Unverifiable} could not be read back, {BlindRedraws} blind redraws for windows excluded from capture; " +
+            $"{Unverifiable} could not be read back, {BlindRedraws} blind redraws for windows excluded from capture, {SmallBlindRedraws} for windows too small to judge; " +
             $"slowest repair {WorstRepairMs} ms after the first frame";
     }
 
@@ -161,12 +165,15 @@ public static class FirstFrameGuard
             var hwnd = new WindowInteropHelper(window).Handle;
             if (hwnd == IntPtr.Zero) return;
 
-            // Excluded from capture: the screen cannot be read back, so apply the harmless redraw at
-            // both look times instead of judging.
-            if (User32.GetWindowDisplayAffinity(hwnd, out uint affinity) && affinity != NativeConstants.WDA_NONE)
+            // Excluded from capture (the screen cannot be read back) or too small for the grid (thin
+            // frame edges): apply the harmless redraw at both look times instead of judging.
+            bool excluded = User32.GetWindowDisplayAffinity(hwnd, out uint affinity) && affinity != NativeConstants.WDA_NONE;
+            bool tooSmall = User32.GetClientRect(hwnd, out RECT cr) && (cr.Right - cr.Left < MinJudgedSize || cr.Bottom - cr.Top < MinJudgedSize);
+            if (excluded || tooSmall)
             {
                 Apply(window, hwnd, Recovery.Redraw, count: false);
-                Stats.BlindRedraws++;
+                if (excluded) Stats.BlindRedraws++;
+                else Stats.SmallBlindRedraws++;
                 if (!_lateLookDone)
                 {
                     _lateLookDone = true;

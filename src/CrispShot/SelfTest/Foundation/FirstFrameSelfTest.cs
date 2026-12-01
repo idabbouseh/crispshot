@@ -38,6 +38,7 @@ internal sealed class FirstFrameSelfTest : ISelfTest
 {
     private const int Repetitions = 24;
     private const int ControlRepetitions = 12;
+    private const int CandidateRepetitions = 12;
     private static readonly Color Backdrop = Color.FromRgb(0x9A, 0xB4, 0xC8);
 
     public string Name => "Foundation.WindowFirstFrame";
@@ -51,6 +52,7 @@ internal sealed class FirstFrameSelfTest : ISelfTest
         {
             GuardedWindows(ctx, area);
             GuardedFlyouts(ctx, area);
+            ThinWindows(ctx, area);
             ControlGroup(ctx, area);
             Editor(ctx);
             ctx.Note("Guard totals: " + FirstFrameGuard.Stats + ".");
@@ -61,7 +63,7 @@ internal sealed class FirstFrameSelfTest : ISelfTest
             var pref = ctx.Services.Settings.General.Theme;
             ThemeManager.SetPreference(pref == ThemePreference.System ? (bool?)null : pref == ThemePreference.Dark);
             ctx.PumpFor(TimeSpan.FromMilliseconds(600));
-            int open = Application.Current.Windows.OfType<Window>().Count(w => w.IsVisible && (w.Title == "Previous" || w.Title == "Target" || w.Title == "Flyout"));
+            int open = Application.Current.Windows.OfType<Window>().Count(w => w.IsVisible && (w.Title == "Previous" || w.Title == "Target" || w.Title == "Flyout" || w.Title == "Thin"));
             ctx.Check(open == 0, "the test leaves no window open");
         }
     }
@@ -148,6 +150,65 @@ internal sealed class FirstFrameSelfTest : ISelfTest
                  $"{FirstFrameGuard.Stats.Repaired - repairedBefore} repaired by the guard, {FirstFrameGuard.Stats.Resizes - resizesBefore} resizes; " +
                  $"Show to correct: median {Median(times)} ms, worst {times.Max()} ms.");
         ctx.Check(unpainted == 0, $"every flyout shown right after a close ends up on screen ({unpainted} of {Repetitions} did not)");
+    }
+
+    /// <summary>Windows too small for the guard's grid (like the recording frame edges), shown right
+    /// after a close: the guard redraws them blindly; each must show its colour on screen.</summary>
+    private static void ThinWindows(SelfTestContext ctx, RectI area)
+    {
+        var sizes = new[] { (3, 200), (200, 3), (6, 6), (24, 24) };
+        var colour = Color.FromRgb(0xE0, 0x30, 0x90);
+        int shown = 0, unpainted = 0;
+        long worst = 0;
+        int blindBefore = FirstFrameGuard.Stats.SmallBlindRedraws;
+        for (int rep = 0; rep < CandidateRepetitions; rep++)
+        {
+            var previous = NewWindow(area, "Previous", 0);
+            previous.Show();
+            WaitPainted(ctx, previous, TimeSpan.FromSeconds(2));
+            var windows = new System.Collections.Generic.List<Window>();
+            var bounds = new System.Collections.Generic.List<RectI>();
+            int x = area.X + 80;
+            foreach (var (w, h) in sizes)
+            {
+                var win = new Window
+                {
+                    Title = "Thin", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false,
+                    ShowActivated = false, Topmost = true, Background = new SolidColorBrush(colour),
+                };
+                var r = new RectI(x, area.Y + 340, w, h);
+                WindowUtil.SetBoundsPhysical(win, r, topmost: true);
+                windows.Add(win);
+                bounds.Add(r);
+                x += 240;
+            }
+            previous.Close();
+            ctx.DoEvents();
+            try
+            {
+                var sw = Stopwatch.StartNew();
+                for (int i = 0; i < windows.Count; i++)
+                {
+                    windows[i].Show();
+                    WindowUtil.SetBoundsPhysical(windows[i], bounds[i], topmost: true);
+                }
+                foreach (var b in bounds)
+                {
+                    var probe = new RectI(b.X + b.Width / 2, b.Y + b.Height / 2, 1, 1);
+                    bool ok = ctx.WaitUntil(() => TestWindows.Near(ScreenCapturer.Capture(probe).GetPixel(0, 0), colour, 8), TimeSpan.FromSeconds(2));
+                    worst = Math.Max(worst, sw.ElapsedMilliseconds);
+                    shown++;
+                    if (!ok) unpainted++;
+                }
+            }
+            finally
+            {
+                foreach (var win in windows) win.Close();
+                ctx.DoEvents();
+            }
+        }
+        ctx.Note($"Thin and tiny windows shown right after a close: {unpainted}/{shown} unpainted; {FirstFrameGuard.Stats.SmallBlindRedraws - blindBefore} blind redraws; worst {worst} ms from Show until all of a group were correct.");
+        ctx.Check(unpainted == 0, $"every thin or tiny window shown right after a close ends up on screen ({unpainted} of {shown} did not)");
     }
 
     /// <summary>Windows shown 500 ms after a close never hit the fault: the guard must leave them alone.</summary>

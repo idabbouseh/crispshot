@@ -63,12 +63,17 @@ jobs:
         id: bundle
         shell: pwsh
         run: |
-          $version = (Select-Xml -Path Directory.Build.props -XPath '//Version').Node.InnerText
-          New-Item -ItemType Directory -Force bundle | Out-Null
+          $ErrorActionPreference = 'Stop'
+          $version = @(Select-Xml -Path Directory.Build.props -XPath '//Version')[0].Node.InnerText.Trim()
+          if ($version -notmatch '^[0-9A-Za-z.+-]+$') { throw "No usable <Version> in Directory.Build.props: '$version'" }
+          if (Test-Path bundle) { Remove-Item -Recurse -Force bundle }
+          New-Item -ItemType Directory bundle | Out-Null
           Copy-Item .artifacts/bin/CrispShot/release/CrispShot.exe bundle/CrispShot.exe
           Copy-Item docs/QUICK-START.txt bundle/README.txt
           $hash = (Get-FileHash -Algorithm SHA256 bundle/CrispShot.exe).Hash.ToLowerInvariant()
-          "$hash  CrispShot.exe" | Set-Content -Encoding ascii bundle/CrispShot.exe.sha256
+          # LF line ending, so `sha256sum -c` also accepts the file.
+          [System.IO.File]::WriteAllText((Join-Path $PWD 'bundle/CrispShot.exe.sha256'), "$hash  CrispShot.exe`n", [System.Text.Encoding]::ASCII)
+          Get-ChildItem bundle | Format-Table Name, Length | Out-Host
           "name=CrispShot-$version" | Add-Content $env:GITHUB_OUTPUT
 
       - name: XAML resource lint
@@ -116,7 +121,7 @@ jobs:
         with:
           name: ${{ steps.bundle.outputs.name }}
           path: bundle/
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Upload self-test results
         if: always()
