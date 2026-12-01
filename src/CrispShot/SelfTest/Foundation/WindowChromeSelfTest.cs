@@ -72,13 +72,20 @@ internal sealed class WindowChromeSelfTest : ISelfTest
             WindowUtil.SetBoundsPhysical(window, requested);
             window.Activate();
             ctx.DoEvents();
-            ctx.PumpFor(TimeSpan.FromMilliseconds(500));
 
+            // A new window is white until WPF presents its first frame, which can take a while with
+            // software rendering on a VM. Wait for it, and report how long it took.
             var bounds = WindowUtil.GetBoundsPhysical(window);
+            var background = ThemeManager.GetColor("WindowBackgroundBrush");
+            var probe = new RectI(bounds.X + bounds.Width / 2, bounds.Y + 16, 1, 1);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            bool painted = ctx.WaitUntil(() => TestWindows.Near(ScreenCapturer.Capture(probe).GetPixel(0, 0), background, 8), TimeSpan.FromSeconds(5));
+            ctx.Note($"{theme}: first frame on screen after {(painted ? sw.ElapsedMilliseconds + " ms" : "more than 5 s")}.");
+            ctx.PumpFor(TimeSpan.FromMilliseconds(300));
+
             var shot = ScreenCapturer.Capture(bounds.Inflate(24, 24));
             ctx.SaveSnapshot("window-screen-" + theme, shot);
 
-            var background = ThemeManager.GetColor("WindowBackgroundBrush");
             var titleBar = shot.GetPixel(24 + bounds.Width / 2, 24 + 16);
             var client = shot.GetPixel(24 + bounds.Width - 40, 24 + bounds.Height - 40);
             ctx.Check(TestWindows.Near(titleBar, background, 8), $"{theme}: the title bar shows the window background (got {Hex(titleBar)})");

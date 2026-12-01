@@ -494,9 +494,10 @@ public ToastWindow() { InitializeComponent(); ThemeManager.ApplyWindowChrome(thi
 `ApplyWindowChrome(..., isFlyout: true)` rounds the corners (Windows 11), sets the DWM border
 colour and, on Windows 11 22H2+, the transient (acrylic) backdrop; it then makes this window's
 `FlyoutBackgroundBrush` translucent so the backdrop shows through. Elsewhere the flyout stays
-opaque `SurfaceBrush`. With `AllowsTransparency="True"` (layered window) there is no DWM
-backdrop or rounding: draw the 8 px radius yourself with `FlyoutStyle` and leave a margin for a
-shadow if wanted.
+opaque `SurfaceBrush`, and a transparent window background is replaced by `FlyoutBackgroundBrush`
+(otherwise the area outside the rounded border would be black). With `AllowsTransparency="True"`
+(layered window) there is no DWM backdrop or rounding: draw the 8 px radius yourself with
+`FlyoutStyle` and leave a margin for a shadow if wanted.
 
 ## 9. Glyphs (`Themes/Glyphs.cs`)
 
