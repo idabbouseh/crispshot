@@ -222,7 +222,8 @@ internal sealed class SettingsControlsSelfTest : ISelfTest
         {
             foreach (var s in page.Section.Settings)
             {
-                if (page.FindEditor(s.Name) is T editor && !(page.Section.SectionType == typeof(GeneralSettings) && s.Name == nameof(GeneralSettings.StartWithWindows)))
+                if (page.FindEditor(s.Name) is T editor && !(page.Section.SectionType == typeof(GeneralSettings) &&
+                                                                (s.Name == nameof(GeneralSettings.StartWithWindows) || s.Name == nameof(GeneralSettings.ShowInStartMenu))))
                     return (page, editor);
             }
         }

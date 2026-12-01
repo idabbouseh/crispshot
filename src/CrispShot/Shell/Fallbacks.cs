@@ -47,6 +47,17 @@ internal sealed class TrayToastService : IToastService
         _services.Tray.ShowBalloon(title, message, kind, null);
 }
 
+/// <summary>Without the main window feature, a start without arguments says where the app is.</summary>
+internal sealed class TrayOnlyMainWindow : IMainWindowService
+{
+    private readonly AppServices _services;
+
+    public TrayOnlyMainWindow(AppServices services) => _services = services;
+
+    public void Show() => _services.Toasts.ShowMessage(AppInfo.Name + " is running",
+        "Find it in the notification area of the taskbar.", ToastKind.Info);
+}
+
 /// <summary>Fallback editor, pin and settings until those features exist.</summary>
 internal sealed class UnavailableFeatures : IEditorService, IPinService, ISettingsUi
 {

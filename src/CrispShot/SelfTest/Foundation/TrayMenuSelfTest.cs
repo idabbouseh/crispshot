@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -27,13 +28,16 @@ internal sealed class TrayMenuSelfTest : ISelfTest
         var items = menu.Items.OfType<MenuItem>().ToList();
         int separators = menu.Items.OfType<Separator>().Count();
         ctx.Check(items.Count == services.Actions.Count(a => a.ShowInTray), "one menu item per tray action");
-        ctx.Check(separators == 2, "Capture, Tools and App groups are separated");
-        string[] expectedOrder =
+        bool hasOpen = services.FindAction(ActionIds.OpenMainWindow)?.ShowInTray == true;
+        ctx.Check(separators == (hasOpen ? 3 : 2), "Open, Capture, Tools and App groups are separated");
+        var expectedOrder = new List<string>();
+        if (hasOpen) expectedOrder.Add(ActionIds.OpenMainWindow);
+        expectedOrder.AddRange(new[]
         {
             ActionIds.CaptureRegion, ActionIds.CaptureRegionEdit, ActionIds.CaptureWindow, ActionIds.CaptureFullScreen,
             ActionIds.CaptureScroll, ActionIds.Record, ActionIds.GrabText, ActionIds.PinClipboard, ActionIds.EditClipboard,
             ActionIds.OpenImage, ActionIds.OpenCapturesFolder, ActionIds.Settings, ActionIds.Exit,
-        };
+        });
         ctx.Check(items.Select(i => (string)i.Tag).SequenceEqual(expectedOrder), "menu order matches PLAN 5.1");
         ctx.Check(items.All(i => i.Icon is string s && s.Length > 0), "every item has a glyph icon");
         var region = items.First(i => (string)i.Tag == ActionIds.CaptureRegion);

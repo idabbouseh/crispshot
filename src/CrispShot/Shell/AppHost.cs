@@ -34,7 +34,15 @@ public sealed class AppHost : IDisposable
         ErrorGuard.InstallDispatcherHandler(app);
         store ??= SettingsStore.Load();
 
-        // The registry is the truth for "Start with Windows"; the setting mirrors it.
+        // The registry and the shortcut file are the truth for "Start with Windows" and "Show in
+        // Start menu"; the settings mirror them. Entries from an older version or for a moved exe
+        // are brought up to date (the self-test never writes either).
+        if (!isSelfTest)
+        {
+            ErrorGuard.Run("Checking the startup entry", Autostart.RepairIfNeeded);
+            ErrorGuard.Run("Checking the Start menu shortcut", StartMenuShortcut.RepairIfNeeded);
+            store.Current.General.ShowInStartMenu = StartMenuShortcut.Exists(StartMenuShortcut.DefaultPath);
+        }
         store.Current.General.StartWithWindows = Autostart.IsEnabled;
 
         ThemeManager.Initialize(app, ToForceDark(store.Current.General.Theme));
@@ -69,21 +77,32 @@ public sealed class AppHost : IDisposable
     /// <summary>Handles a command line from startup or forwarded by a second instance.</summary>
     public void HandleCommand(CommandLineRequest request, bool forwarded)
     {
+        if (forwarded) Log.Info("A second start was forwarded (" + request.Kind + ").");
+        Route(Services, request);
+    }
+
+    /// <summary>Carries out <see cref="LaunchPolicy.Decide"/> for a command line.</summary>
+    internal static void Route(AppServices services, CommandLineRequest request)
+    {
+        switch (LaunchPolicy.Decide(request))
+        {
+            case LaunchAction.ShowMainWindow:
+                services.Guard("Opening the main window", services.MainWindow.Show);
+                return;
+            case LaunchAction.TrayOnly:
+                return;
+        }
         switch (request.Kind)
         {
             case CommandKind.Action:
-                Services.Execute(request.ActionId!);
+                services.Execute(request.ActionId!);
                 break;
             case CommandKind.Edit:
-                Services.Guard("Opening the image", () => Services.Editor.OpenFile(request.FilePath!));
+                services.Guard("Opening the image", () => services.Editor.OpenFile(request.FilePath!));
                 break;
             case CommandKind.Invalid:
                 Log.Warn("Invalid command line: " + request.Error);
-                Services.Toasts.ShowMessage("Unknown command", request.Error ?? CommandLineParser.Usage, ToastKind.Warning);
-                break;
-            case CommandKind.None when forwarded:
-                Services.Toasts.ShowMessage(AppInfo.Name + " is already running",
-                    "Find it in the notification area of the taskbar.", ToastKind.Info);
+                services.Toasts.ShowMessage("Unknown command", request.Error ?? CommandLineParser.Usage, ToastKind.Warning);
                 break;
         }
     }
@@ -111,23 +130,28 @@ public sealed class AppHost : IDisposable
             Services.Guard("Applying the theme", () => ThemeManager.SetPreference(ToForceDark(s.General.Theme)));
         }
         Services.Guard("Registering hotkeys", Services.SyncHotkeys);
-        if (!Services.IsSelfTest && s.General.StartWithWindows != Autostart.IsEnabled)
+        if (Services.IsSelfTest) return;
+        ApplySystemSetting(s.General.StartWithWindows, Autostart.IsEnabled, Autostart.Set,
+            () => s.General.StartWithWindows = Autostart.IsEnabled, "Start with Windows", "the startup entry");
+        ApplySystemSetting(s.General.ShowInStartMenu, StartMenuShortcut.Exists(StartMenuShortcut.DefaultPath), StartMenuShortcut.Set,
+            () => s.General.ShowInStartMenu = StartMenuShortcut.Exists(StartMenuShortcut.DefaultPath), "Show in Start menu", "the Start menu shortcut");
+    }
+
+    /// <summary>Makes a setting that mirrors something in Windows (the Run value, the Start menu
+    /// shortcut) true. When Windows refuses, the setting goes back to the real state.</summary>
+    private void ApplySystemSetting(bool wanted, bool actual, Func<bool, bool> set, Action revert, string title, string what)
+    {
+        if (wanted == actual || set(wanted)) return;
+        // Put the setting back to the real state and raise Changed (after this handler returns) so
+        // an open settings page corrects its toggle, then tell the user.
+        revert();
+        Dispatcher.CurrentDispatcher.BeginInvoke(new Action(() =>
         {
-            bool wanted = s.General.StartWithWindows;
-            if (!Autostart.Set(wanted))
-            {
-                // Put the setting back to the real registry state and raise Changed (after this handler
-                // returns) so an open settings page corrects its toggle, then tell the user.
-                s.General.StartWithWindows = Autostart.IsEnabled;
-                Dispatcher.CurrentDispatcher.BeginInvoke(new Action(() =>
-                {
-                    Services.Guard("Saving settings", Services.Store.Save);
-                    Services.Guard("Showing a message", () => Services.Toasts.ShowMessage(
-                        wanted ? "Could not turn on Start with Windows" : "Could not turn off Start with Windows",
-                        "Windows did not allow the change to the startup entry. Details are in the log.", ToastKind.Warning));
-                }));
-            }
-        }
+            Services.Guard("Saving settings", Services.Store.Save);
+            Services.Guard("Showing a message", () => Services.Toasts.ShowMessage(
+                (wanted ? "Could not turn on " : "Could not turn off ") + title,
+                "Windows did not allow the change to " + what + ". Details are in the log.", ToastKind.Warning));
+        }));
     }
 
     private static bool? ToForceDark(ThemePreference theme) => theme switch

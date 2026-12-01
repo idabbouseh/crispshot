@@ -102,23 +102,28 @@ public sealed class TrayIcon : IDisposable
     public ContextMenu CreateMenu()
     {
         var menu = new ContextMenu();
-        var groups = _services.Actions.Where(a => a.ShowInTray)
+        // "Open CrispShot" leads the menu, like the main entry of other tray apps.
+        var open = _services.FindAction(ActionIds.OpenMainWindow);
+        if (open != null && open.ShowInTray) AddItem(menu, open);
+        var groups = _services.Actions.Where(a => a.ShowInTray && a.Id != ActionIds.OpenMainWindow)
             .GroupBy(a => a.Group)
             .OrderBy(g => Array.IndexOf(GroupOrder, g.Key) is int i && i >= 0 ? i : GroupOrder.Length);
         foreach (var group in groups)
         {
             if (menu.Items.Count > 0) menu.Items.Add(new Separator());
-            foreach (var action in group.OrderBy(a => a.Order))
-            {
-                var item = new MenuItem { Header = action.CurrentTitle, Icon = action.Glyph, Tag = action.Id };
-                if (_services.GetHotkeyStatus(action.Id) == HotkeyStatus.Registered)
-                    item.InputGestureText = _services.Hotkeys.GetGesture(action.Id)?.ToDisplayString() ?? "";
-                string id = action.Id;
-                item.Click += (_, _) => RunAfterMenuClosed(id);
-                menu.Items.Add(item);
-            }
+            foreach (var action in group.OrderBy(a => a.Order)) AddItem(menu, action);
         }
         return menu;
+    }
+
+    private void AddItem(ContextMenu menu, AppAction action)
+    {
+        var item = new MenuItem { Header = action.CurrentTitle, Icon = action.Glyph, Tag = action.Id };
+        if (_services.GetHotkeyStatus(action.Id) == HotkeyStatus.Registered)
+            item.InputGestureText = _services.Hotkeys.GetGesture(action.Id)?.ToDisplayString() ?? "";
+        string id = action.Id;
+        item.Click += (_, _) => RunAfterMenuClosed(id);
+        menu.Items.Add(item);
     }
 
     /// <summary>Opens the tray menu at the pointer.</summary>

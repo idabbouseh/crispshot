@@ -30,8 +30,10 @@ steps, redact customer data, paste into Word, PowerPoint, Teams or a ticket.
 4. No elevation, drivers, services, code injection, or reading other processes' memory. Standard
    capture APIs only; never try to defeat capture-protected windows.
 5. Writes only to: the captures folder, `%APPDATA%\CrispShot` (settings),
-   `%LOCALAPPDATA%\CrispShot` (logs, temp), and the HKCU `Run` value, and that last one only when
-   the user turns on "Start with Windows".
+   `%LOCALAPPDATA%\CrispShot` (logs, temp), the HKCU `Run` value, only when the user turns on
+   "Start with Windows", and the Start menu shortcut
+   `%APPDATA%\Microsoft\Windows\Start Menu\Programs\CrispShot.lnk`, only when the user turns on
+   "Show in Start menu". (Windows itself stores the app's taskbar jump list.)
 6. Never changes Windows settings on the user's behalf (for example the PrtScn / Snipping Tool
    toggle). Explain, do not modify.
 
@@ -91,11 +93,15 @@ app is in physical pixels (`RectI`). WPF works in DIPs, so position WPF windows 
 with `SetWindowPos` on the HWND instead of `Window.Left/Top`, and size content using the scale of
 the monitor the window is on. An image pixel is always shown as one device pixel at 100% zoom.
 
-**Startup.** `Program.Main` (STA): parse the command line; `--selftest` runs the harness and exits;
+**Startup.** `Program.Main` (STA): set the process AppUserModelID (`AppInfo.AppUserModelId`, before
+any window, so all windows share one taskbar button that can be pinned); parse the command line;
+`--selftest` runs the harness and exits;
 otherwise take the single-instance mutex (a second instance forwards its arguments to the first
 with `WM_COPYDATA` and exits); then run `App`. `App.OnStartup`: load settings,
 `ThemeManager.Initialize`, build `AppServices`, initialise feature modules, register hotkeys, show
-the tray icon, first-run welcome. On exit: unregister hotkeys, dispose the tray icon, flush settings.
+the tray icon, first-run welcome. Then `Core/CommandLine/LaunchPolicy` decides what the command
+line shows: no arguments open the main window (also when forwarded to a running instance),
+`--autostart` (the Start with Windows entry) stays in the tray, verbs run their action. On exit: unregister hotkeys, dispose the tray icon, flush settings.
 
 **Errors.** Every user-triggered action runs inside a guard that turns an exception into a log
 entry plus a toast. Unhandled exceptions are logged and never show the .NET crash dialog. GDI
@@ -165,8 +171,9 @@ interface IToastService  { ShowCapture(CaptureResult); ShowFile(path, PixelBuffe
 interface IEditorService { Open(CaptureResult); OpenFile(string path); }
 interface IPinService    { Pin(PixelBuffer image, PointI? at = null); }
 interface ISettingsUi    { Show(string? page = null); }
+interface IMainWindowService { Show(); }   // fallback: a "running in the tray" message
 sealed class AppServices { static Current; Settings; Store; Hotkeys; Capture; Tray; Actions;
-                           RegionSelector; Toasts; Editor; Pins; SettingsUi;   // settable
+                           RegionSelector; Toasts; Editor; Pins; SettingsUi; MainWindow;   // settable
                            RunOnUi(Action); Guard(string what, Action action); }
 sealed class CaptureCoordinator {
     StartSelection(SelectionMode mode);  // freeze + select, then: Capture -> Complete(); other modes -> handler
@@ -181,7 +188,7 @@ sealed class SelfTestContext { string OutputDir; SaveSnapshot(name, Visual | Bit
 ```
 
 **Feature plug-in model.** `Shell/FeatureCatalog.cs` lists every module once: Overlay, Toast, Pin,
-Editor, Recording, Scrolling, Ocr, Settings. WP0 creates each `Features/<Name>/<Name>Module.cs` as a
+Editor, Recording, Scrolling, Ocr, Settings, Home (the main window, added in 0.2). WP0 creates each `Features/<Name>/<Name>Module.cs` as a
 compiling stub, plus working fallbacks so the app is usable before the features land: toasts fall
 back to a tray balloon, the region selector falls back to "monitor under the cursor", the editor,
 pin and settings fallbacks show a "not available yet" message. A module replaces a fallback in
@@ -202,7 +209,8 @@ them as declared and never edits `Themes/`.
   display text, `Icon` = the glyph string (the Fluent `MenuItem` template renders it in the icon
   font). Call `SetForegroundWindow` on the helper window before opening so the menu closes on an
   outside click. While recording, the icon shows a red dot and a click stops the recording.
-- Menu groups: Capture (region, region and edit, window, full screen, scrolling), Tools (record,
+- Menu: "Open CrispShot" first (opens the main window), then the groups: Capture (region, region
+  and edit, window, full screen, scrolling), Tools (record,
   grab text, pin clipboard image, edit clipboard image, open image in editor), App (open captures
   folder, settings, exit).
 - Default hotkeys. Everything is rebindable; anything not listed is unassigned by default.
@@ -222,7 +230,8 @@ them as declared and never edits `Themes/`.
   as `Conflict` and surfaced in Settings, never as a popup at startup.
 - Single instance: named mutex. Command line (also forwarded to a running instance):
   `capture region|window|fullscreen|scroll`, `record`, `ocr`, `edit <file>`, `settings`,
-  `--selftest <dir> [--filter <text>]`.
+  `--autostart` (sign-in start: tray only), `--selftest <dir> [--filter <text>]`. No arguments
+  opens the main window.
 
 ### 5.2 Region overlay (WP2)
 
@@ -390,8 +399,9 @@ toast, the editor, or "Pin clipboard image".
   (no hooks) and suspends the global hotkeys while recording. PrtScn only produces a key-up event, so
   handle it on key-up. Backspace or Delete clears. If bare PrtScn is assigned and does not register,
   explain the Windows setting that controls it.
-- General: Start with Windows (off by default; shows the real registry state), theme (System, Light,
-  Dark), tray left-click action.
+- General: Start with Windows (off by default; shows the real registry state; the Run value passes
+  `--autostart`), Show in Start menu (off by default; shows whether the shortcut exists), theme
+  (System, Light, Dark), tray left-click action (including "Open main window").
 - First run: a small welcome flyout near the tray with the four default shortcuts, a tip to drag the
   icon out of the tray overflow, and the Start with Windows toggle.
 - About: version and build, "Works fully offline. No network access by design.", open log folder.
@@ -400,7 +410,7 @@ toast, the editor, or "Pin clipboard image".
 
 | Section | Properties (default) |
 |---|---|
-| General | StartWithWindows (false), Theme (System), TrayLeftClick (CaptureRegion), FirstRunDone (false) |
+| General | StartWithWindows (false), ShowInStartMenu (false), Theme (System), TrayLeftClick (CaptureRegion), FirstRunDone (false), CloseToTrayHintShown (false), StartMenuOfferDone (false) |
 | Capture | CopyToClipboard (true), SaveToFile (true), ShowToast (true), OpenEditor (false), IncludeCursor (false), SaveFolder (Pictures\CrispShot), MonthlySubfolders (true), FileNamePattern, ImageFormat (Png), JpegQuality (90), ShowMagnifier (true), DetectWindows (true), AdjustBeforeCapture (false), DelaySeconds (0) |
 | Hotkeys | map of action id to gesture text |
 | Toast | DurationSeconds (5) |

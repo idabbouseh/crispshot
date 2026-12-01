@@ -13,6 +13,7 @@ public static class ActionIds
     public const string PinClipboard = "tools.pin-clipboard";
     public const string EditClipboard = "tools.edit-clipboard";
     public const string OpenImage = "tools.open-image";
+    public const string OpenMainWindow = "app.open";
     public const string OpenCapturesFolder = "app.open-folder";
     public const string Settings = "app.settings";
     public const string Exit = "app.exit";

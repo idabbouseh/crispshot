@@ -19,6 +19,8 @@ internal static class Program
         WinForms.Application.EnableVisualStyles();
         WinForms.Application.SetCompatibleTextRenderingDefault(false);
         ErrorGuard.InstallGlobalHandlers();
+        // Before any window exists, so every window joins the app's one taskbar button.
+        AppIdentity.Apply();
 
         var request = CommandLineParser.Parse(args);
         if (request.Kind == CommandKind.SelfTest) return RunApp(request, null);

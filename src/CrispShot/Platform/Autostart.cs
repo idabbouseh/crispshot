@@ -1,4 +1,5 @@
 using System;
+using CrispShot.Core.CommandLine;
 using Microsoft.Win32;
 
 namespace CrispShot.Platform;
@@ -31,11 +32,22 @@ public static class Autostart
         }
     }
 
-    public static string ExpectedCommand => "\"" + Paths.ExePath + "\"";
+    /// <summary>The quoted exe path plus <c>--autostart</c>, so a sign-in start stays in the tray.</summary>
+    public static string ExpectedCommand => AutostartCommand.Build(Paths.ExePath);
 
     /// <summary>True when the Run value points at this exe.</summary>
-    public static bool PointsToThisExe =>
-        string.Equals(RegisteredCommand?.Trim().Trim('"'), Paths.ExePath, StringComparison.OrdinalIgnoreCase);
+    public static bool PointsToThisExe => AutostartCommand.PointsTo(RegisteredCommand, Paths.ExePath);
+
+    /// <summary>Rewrites a Run value that starts this exe without <c>--autostart</c> (written by
+    /// v0.1), which would otherwise open the main window at every sign-in. An entry for another
+    /// copy is left alone; the settings page explains that one.</summary>
+    public static void RepairIfNeeded()
+    {
+        string? command = RegisteredCommand;
+        if (command == null || !AutostartCommand.PointsTo(command, Paths.ExePath) || AutostartCommand.HasAutostartFlag(command)) return;
+        Log.Info("Adding the sign-in argument to the Start with Windows entry.");
+        Set(true);
+    }
 
     public static bool Set(bool enabled)
     {
