@@ -1,0 +1,51 @@
+<!-- Sizes, radii, spacing and motion. One scale for the whole app: spacing 4/8/12/16/24/32,
+     radius 4 (controls) and 8 (cards, flyouts, menus), controls 32 px high.
+     These never change at runtime, so StaticResource is fine. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Spacing scale (use these for Width/Height of spacers and in code) -->
+    <sys:Double x:Key="Space4">4</sys:Double>
+    <sys:Double x:Key="Space8">8</sys:Double>
+    <sys:Double x:Key="Space12">12</sys:Double>
+    <sys:Double x:Key="Space16">16</sys:Double>
+    <sys:Double x:Key="Space24">24</sys:Double>
+    <sys:Double x:Key="Space32">32</sys:Double>
+
+    <!-- Paddings and margins built from the scale -->
+    <Thickness x:Key="PagePadding">24</Thickness>
+    <Thickness x:Key="CardPadding">16</Thickness>
+    <Thickness x:Key="FlyoutPadding">16</Thickness>
+    <Thickness x:Key="ControlPadding">11,5,11,6</Thickness>
+    <Thickness x:Key="TextControlPadding">10,5,6,6</Thickness>
+    <Thickness x:Key="GapBelowSmall">0,0,0,8</Thickness>
+    <Thickness x:Key="GapBelowMedium">0,0,0,12</Thickness>
+    <Thickness x:Key="GapBelowLarge">0,0,0,24</Thickness>
+    <Thickness x:Key="GapRightSmall">0,0,8,0</Thickness>
+    <Thickness x:Key="GapRightMedium">0,0,12,0</Thickness>
+
+    <!-- Control geometry -->
+    <sys:Double x:Key="ControlHeight">32</sys:Double>
+    <sys:Double x:Key="CompactControlHeight">24</sys:Double>
+    <sys:Double x:Key="ListItemHeight">36</sys:Double>
+    <sys:Double x:Key="MenuItemHeight">32</sys:Double>
+    <sys:Double x:Key="TitleBarHeight">32</sys:Double>
+    <sys:Double x:Key="CaptionButtonWidth">46</sys:Double>
+    <sys:Double x:Key="IconSize">16</sys:Double>
+    <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
+    <CornerRadius x:Key="ControlInnerCornerRadius">3</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
+    <CornerRadius x:Key="OverlayInnerCornerRadius">7</CornerRadius>
+    <CornerRadius x:Key="PillCornerRadius">2</CornerRadius>
+    <Thickness x:Key="HairlineThickness">1</Thickness>
+
+    <!-- Popup shadow room: menus, combo box drop-downs and tooltips draw their own soft shadow
+         inside this margin (their popup window is transparent). -->
+    <Thickness x:Key="PopupShadowMargin">8,4,8,12</Thickness>
+
+    <!-- Motion -->
+    <Duration x:Key="FastDuration">0:0:0.12</Duration>
+    <Duration x:Key="NormalDuration">0:0:0.16</Duration>
+    <CubicEase x:Key="StandardEase" EasingMode="EaseOut" />
+</ResourceDictionary>
