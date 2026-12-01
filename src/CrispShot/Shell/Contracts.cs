@@ -50,6 +50,12 @@ public interface IPinService
     void Pin(PixelBuffer image, PointI? at = null);
 }
 
+public interface IMainWindowService
+{
+    /// <summary>Shows and activates the main window, creating it when needed.</summary>
+    void Show();
+}
+
 public interface ISettingsUi
 {
     /// <summary>Opens (or activates) the settings window, optionally on a page named after a

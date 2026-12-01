@@ -6,8 +6,9 @@ namespace CrispShot.Core.CommandLine;
 
 /// <summary>
 /// Parses: <c>capture region|window|fullscreen|scroll</c>, <c>record</c>, <c>ocr</c>,
-/// <c>settings</c>, <c>edit &lt;file&gt;</c>, <c>--selftest &lt;dir&gt; [--filter &lt;text&gt;]</c>.
-/// Verbs are case-insensitive. Action ids match the built-in actions in Shell/ActionIds.cs.
+/// <c>settings</c>, <c>edit &lt;file&gt;</c>, <c>--selftest &lt;dir&gt; [--filter &lt;text&gt;]</c>,
+/// and <c>--autostart</c> (written into the Start with Windows entry; alone it means "started at
+/// sign-in"). Verbs are case-insensitive. Action ids match the built-in actions in Shell/ActionIds.cs.
 /// </summary>
 public static class CommandLineParser
 {
@@ -23,6 +24,9 @@ public static class CommandLineParser
         new KeyValuePair<string, string>("settings", "app.settings"),
     };
 
+    /// <summary>The argument the Start with Windows entry passes.</summary>
+    public const string AutostartFlag = "--autostart";
+
     public const string Usage =
         "Usage: capture region|window|fullscreen|scroll, record, ocr, settings, edit <file>, --selftest <dir> [--filter <text>]";
 
@@ -31,6 +35,7 @@ public static class CommandLineParser
         if (args == null) return CommandLineRequest.None();
         var a = args.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).ToList();
         if (a.Count == 0) return CommandLineRequest.None();
+        if (a.All(s => Normalize(s) == AutostartFlag)) return CommandLineRequest.None(startedAtSignIn: true);
 
         string first = Normalize(a[0]);
         if (first == "--selftest" || first == "-selftest" || first == "/selftest")

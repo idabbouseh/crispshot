@@ -31,8 +31,10 @@ given so you can check them too. Where something has not been verified, this doc
 - No keyboard or mouse hooks. Global shortcuts use `RegisterHotKey`. A test fails the build if the
   exe imports `SetWindowsHookEx`.
 - Writes only to: the captures folder (default `Pictures\CrispShot`), `%APPDATA%\CrispShot` (or a
-  `settings.json` next to the exe), `%LOCALAPPDATA%\CrispShot`, and one HKCU `Run` value that
-  exists only while the user has turned on Start with Windows.
+  `settings.json` next to the exe), `%LOCALAPPDATA%\CrispShot`, one HKCU `Run` value that
+  exists only while the user has turned on Start with Windows, and one Start menu shortcut that
+  exists only while the user has turned on Show in Start menu. Windows itself also stores the
+  taskbar jump list (four task links) for the app.
 - Synthetic input (`SendInput`) is sent only during a scrolling capture the user started.
 - No third-party runtime libraries. Only .NET Framework 4.8 in-box assemblies and Windows APIs.
 - Test status: built and unit-tested on Linux and on a GitHub-hosted Windows Server 2025 runner.
@@ -89,7 +91,8 @@ pixels and receives text; no other component is involved.
 
 These are all the locations CrispShot writes to in normal use. They come from
 `src/CrispShot/Platform/Paths.cs`, `Platform/SettingsStore.cs`, `Platform/Log.cs`,
-`Platform/ImageCodec.cs`, `Platform/Autostart.cs`, `Shell/CaptureCoordinator.cs`,
+`Platform/ImageCodec.cs`, `Platform/Autostart.cs`, `Platform/StartMenuShortcut.cs`,
+`Features/Home/AppJumpList.cs`, `Shell/CaptureCoordinator.cs`,
 `Features/Recording/RecordingController.cs` and `Features/Toast/ToastService.cs`.
 
 ### Files and folders
@@ -102,6 +105,8 @@ These are all the locations CrispShot writes to in normal use. They come from
 | `settings.json` next to `CrispShot.exe` (portable mode) | Same as above. Used instead of `%APPDATA%` only if this file already exists; CrispShot never creates it. | Same as above. |
 | `%LOCALAPPDATA%\CrispShot\logs\crispshot.log`, `crispshot.1.log`, `crispshot.2.log` | Text log, 1 MB per file, three files kept. | Continuously. Also in portable mode. |
 | `%LOCALAPPDATA%\CrispShot\temp\` | Recordings while they are being encoded (moved into the captures folder when finished); a PNG when a capture is dragged out of the preview before it has been saved. | During recording and drag. Files older than one day are deleted at startup. |
+| `%APPDATA%\Microsoft\Windows\Start Menu\Programs\CrispShot.lnk` | A shortcut to the exe (no arguments) carrying the app's AppUserModelID `CrispShot.CrispShot`, written with the shell's `ShellLink` object. | Created only when the user turns on **Show in Start menu** (off by default; the main window offers it once); deleted when they turn it off. At startup, if the shortcut exists but points to another path (the exe was moved), it is rewritten to point to the running exe. |
+| The taskbar jump list, stored by Windows under the app's AppUserModelID (`%APPDATA%\Microsoft\Windows\Recent\CustomDestinations`) | Four tasks: Capture region, Capture full screen, Record screen, Grab text. Each starts the exe with a command verb. No file names or recent items. | At startup, through WPF's `System.Windows.Shell.JumpList`; Windows writes the file. |
 | A path the user picks in a Save dialog | The image. | On Save as. |
 | Recycle Bin | A recording the user deletes from its preview (`SHFileOperation` with undo). | On Delete in a recording preview. |
 
@@ -109,11 +114,11 @@ These are all the locations CrispShot writes to in normal use. They come from
 
 | Key | Value | Data | Written when |
 |---|---|---|---|
-| `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` | `CrispShot` (REG_SZ) | The quoted full path of the exe, for example `"C:\Users\<user>\Documents\Tools\CrispShot.exe"` | Created only when the user turns on **Start with Windows** (off by default); deleted when they turn it off. |
+| `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` | `CrispShot` (REG_SZ) | The quoted full path of the exe followed by `--autostart`, for example `"C:\Users\<user>\Documents\Tools\CrispShot.exe" --autostart` (the argument keeps a sign-in start in the tray, without the main window) | Created only when the user turns on **Start with Windows** (off by default); deleted when they turn it off. At startup a value that points to this exe without `--autostart` (written by version 0.1) is rewritten with it. |
 
 There are no other registry writes. No HKLM access of any kind. Source:
-`src/CrispShot/Platform/Autostart.cs`; the only call sites are the settings change handler in
-`Shell/AppHost.cs`, which is skipped in self-test mode.
+`src/CrispShot/Platform/Autostart.cs`; the only call sites are the settings change handler and
+the startup repair in `Shell/AppHost.cs`, both skipped in self-test mode.
 
 ### Other system objects
 
@@ -121,7 +126,8 @@ There are no other registry writes. No HKLM access of any kind. Source:
 |---|---|
 | Named mutex `Local\CrispShot.SingleInstance` | One instance per user session. |
 | Message-only windows `CrispShot.Ipc` and `CrispShot.Hotkeys`, and a hidden helper window `CrispShot.TrayHelper` | Receiving forwarded command lines (`WM_COPYDATA`), hotkey messages and the tray menu. |
-| Tray icon (`NotifyIcon`) | The user interface. |
+| Tray icon (`NotifyIcon`) and the main window | The user interface. |
+| Process AppUserModelID `CrispShot.CrispShot` (`SetCurrentProcessExplicitAppUserModelID`) | Groups CrispShot's windows under one taskbar button, which the user can pin; ties the jump list and the Start menu shortcut to the app. Process-wide, not stored. |
 | Global hotkeys (`RegisterHotKey`) | The configured shortcuts, released on exit. Esc is registered as a temporary hotkey only while a scrolling capture runs, and released when it ends. |
 
 ## What it reads from the system
@@ -135,6 +141,8 @@ There are no other registry writes. No HKLM access of any kind. Source:
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` | Follow light or dark mode. | `Themes/ThemeManager.cs` |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent\AccentPalette`, `HKCU\Software\Microsoft\Windows\DWM\AccentColor` | Follow the accent colour. | `Themes/AccentShades.cs` |
 | `HKCU\...\CurrentVersion\Run\CrispShot` | Show the real Start with Windows state. | `Platform/Autostart.cs` |
+| The Start menu shortcut `CrispShot.lnk` (exists, target, AppUserModelID) | Show the real Show in Start menu state; repair it when the exe has moved. | `Platform/StartMenuShortcut.cs` |
+| The captures folder and its first level of subfolders (file names, dates, and small decoded thumbnails of the 8 newest images) | The main window's Recent captures row. Nothing is logged about the files. | `Features/Home/RecentCaptureLoader.cs` |
 | Monitor layout and DPI; free disk space of the recording folders | Placement and scaling; stop recording below 200 MB free. | `Platform/Monitors.cs`, `Features/Recording/RecordingSession.cs` |
 | Installed OCR languages | Text grab. | `Features/Ocr/WindowsOcr.cs` |
 
@@ -161,11 +169,14 @@ made from the CrispShot process on its own behalf; none targets another process 
 | gdi32 | `BitBlt`, `CreateCompatibleDC`, `CreateDIBSection`, `SelectObject`, `DeleteDC`, `DeleteObject`, `GdiFlush` | Screen capture and the overlay surface. |
 | gdi32 | `StretchBlt`, `SetStretchBltMode`, `SetBrushOrgEx` | Scaling recording frames that exceed the encoder limits. |
 | dwmapi | `DwmGetWindowAttribute` | Window frame bounds and cloaked state (read-only). |
-| dwmapi | `DwmSetWindowAttribute`, `DwmExtendFrameIntoClientArea`, `DwmFlush` | Own windows only: dark title bar, rounded corners, backdrop, hiding the overlay without animation, waiting for the next frame. |
+| dwmapi | `DwmSetWindowAttribute`, `DwmExtendFrameIntoClientArea`, `DwmFlush` | Own windows only: dark title bar, rounded corners, backdrop, hiding the overlay and the main window without animation, waiting for the next frame. |
+| user32 | `IsWindowVisible` (in `Features/Home/HomeNative.cs`) | Waiting until the main window is hidden before a tile's capture starts. |
 | shcore | `GetDpiForMonitor` | Monitor scale. |
 | shell32 | `ILCreateFromPath`, `ILFree`, `SHOpenFolderAndSelectItems` | "Open folder" with the file selected in Explorer. |
 | shell32 | `SHCreateItemFromParsingName` | Initial folder of the folder picker. |
 | shell32 | `SHFileOperationW` (`FO_DELETE` with `FOF_ALLOWUNDO`) | Moving a recording to the Recycle Bin from its preview. |
+| shell32 | `SetCurrentProcessExplicitAppUserModelID`, `GetCurrentProcessExplicitAppUserModelID` | Setting the app's AppUserModelID at startup (`Platform/AppIdentity.cs`); reading it back in the self-test. |
+| ole32 | `PropVariantClear` | Freeing the string value read from or written to the Start menu shortcut's property store. |
 | kernel32 | `OpenProcess` (`PROCESS_QUERY_LIMITED_INFORMATION` only), `QueryFullProcessImageName`, `CloseHandle` | The executable name of a window's process. |
 | kernel32 | `GetDiskFreeSpaceEx` | Stopping a recording when the disk is nearly full. |
 | kernel32 | `GetCurrentThreadId` | Self-test only (see above). |
@@ -182,6 +193,7 @@ made from the CrispShot process on its own behalf; none targets another process 
 | `IMFAttributes`, `IMFMediaType`, `IMFSample`, `IMFMediaBuffer`, `IMFSinkWriter` | MP4 encoding with the Media Foundation Sink Writer. | `Features/Recording/MediaFoundation/MfInterop.cs` |
 | `IMFSourceReader` | Self-test only (reading back a test MP4). | same |
 | `IOleWindow` | Self-test only (finding the folder picker's window for a snapshot). | `Features/Settings/SettingsSelfTestSupport.cs` |
+| `IShellLinkW`, `IPersistFile`, `IPropertyStore` (on the Windows `ShellLink` object, CLSID `00021401-0000-0000-C000-000000000046`) | Writing, reading and repairing the opt-in Start menu shortcut and its `PKEY_AppUserModel_ID`. The self-test does the same in its own temporary folder, never in the real Start menu. | `Platform/StartMenuShortcut.cs` |
 
 ### Windows Runtime (OCR)
 
@@ -191,7 +203,7 @@ compile-time WinRT reference and no extra DLL: `Windows.Media.Ocr.OcrEngine`, `O
 `BitmapPixelFormat`, `BitmapAlphaMode`, plus the in-box .NET assembly `System.Runtime.WindowsRuntime`
 for buffer and async helpers. Source: `src/CrispShot/Features/Ocr/WindowsOcr.cs`. These are the
 only types loaded by name; the other reflection uses are `Activator.CreateInstance` on CrispShot's
-own settings classes, the self-test classes, and the File Open dialog CLSID above.
+own settings classes, the self-test classes, and the File Open dialog and ShellLink CLSIDs above.
 
 ### .NET Framework services
 
@@ -199,7 +211,8 @@ Beyond the declarations above, CrispShot uses standard .NET Framework 4.8 classe
 features: `Microsoft.Win32.Registry` (the reads and the one write listed above), the WinForms
 `Clipboard` and `NotifyIcon`, WPF and WinForms windows, `OpenFileDialog` and `SaveFileDialog`,
 OLE drag and drop (dragging a file out of the preview, dropping a file onto the editor),
-`SystemEvents.UserPreferenceChanged` (theme changes) and WPF/WIC image encoders.
+`SystemEvents.UserPreferenceChanged` (theme changes), WPF/WIC image encoders and decoders (also
+for the main window's thumbnails), and WPF's `System.Windows.Shell.JumpList` (the taskbar tasks).
 
 `Process.Start` (shell execute) is used in exactly three ways: to open a folder in Explorer, to open
 a finished recording in its default app from the recording preview, and to open the local Windows
@@ -245,7 +258,7 @@ background colour, then (for windows that do not size to their content) a 1-pixe
 | No elevation. | Manifest `requestedExecutionLevel level="asInvoker" uiAccess="false"` (`src/CrispShot/app.manifest`). No `runas`. | Review. |
 | No drivers, services, scheduled tasks, code injection, or reading other processes' memory. | None of the APIs that would do this are declared (no `WriteProcessMemory`, `CreateRemoteThread`, `ReadProcessMemory`, `LoadLibrary`, service or task APIs). `OpenProcess` asks only for `PROCESS_QUERY_LIMITED_INFORMATION`. | Review of the API list above. |
 | No third-party runtime code. | The app project has one package reference, `Microsoft.NETFramework.ReferenceAssemblies`, which provides compile-time reference assemblies only (`PrivateAssets="all"`, nothing ships). | Guard test: the build output folder contains only `CrispShot.exe`. |
-| Never changes Windows settings. | The only system-wide effect is the HKCU `Run` value the user opts into, and the temporary timer resolution during recording. For bare PrtScn the app explains the Windows setting and opens the Settings page; it does not change it. | Review. |
+| Never changes Windows settings. | The only system-wide effects are the HKCU `Run` value and the Start menu shortcut the user opts into, the jump list Windows keeps for the app, and the temporary timer resolution during recording. For bare PrtScn the app explains the Windows setting and opens the Settings page; it does not change it. | Review. |
 | Never tries to defeat capture protection. | Captures use plain GDI `BitBlt`. Windows that use display affinity or protected video appear black, as in any capture tool. `SetWindowDisplayAffinity` is called only on CrispShot's own windows, and `GetWindowDisplayAffinity` only reads it for CrispShot's own windows. | Review. |
 | No input sent to other apps except during a scrolling capture the user started. | `SendInput` and `SetCursorPos` are declared only in `Features/Scrolling/ScrollNative.cs` and called only by the scroll drivers while a scrolling capture runs; it stops on Esc, at the end of the page or at the configured limits. | Review. |
 
@@ -386,14 +399,16 @@ for tests only `Microsoft.NET.Test.Sdk` 18.12.0, `xunit` 2.9.3 and `xunit.runner
   it; this has not been tested.
 - **Start with Windows** is an opt-in HKCU `Run` value holding the exe path. If the user deletes the
   exe without turning the option off, the value stays behind and points to a missing file.
+- **Show in Start menu** is an opt-in shortcut in the user's own Start menu folder. Like the `Run`
+  value, it stays behind if the exe is deleted while the option is on.
 - **Window titles are read** (for window detection and the optional `{title}` file name token) but
   are not logged or stored by default.
 - **Timer resolution.** While a recording runs, CrispShot requests a 1 ms system timer resolution
   (`timeBeginPeriod`) for accurate frame timing and releases it when the recording ends.
 - **Single-instance messages.** Any process in the same user session can send CrispShot's message
   window a command line, as a second instance does. The accepted commands are limited to starting
-  a capture, recording or text grab, opening Settings, and opening an image file in the editor;
-  self-test mode cannot be triggered this way.
+  a capture, recording or text grab, opening Settings, opening an image file in the editor, and
+  showing the main window; self-test mode cannot be triggered this way.
 - **Not yet tested on real hardware.** Verification so far is unit tests on Linux and Windows and
   the self-test (36 checks, all passing, including MP4 and GIF recording, scrolling capture, OCR,
   the overlay and the editor export) on a GitHub-hosted Windows Server 2025 runner. Behaviour on

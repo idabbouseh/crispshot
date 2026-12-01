@@ -4,8 +4,8 @@ This page covers what CrispShot is, what it does, how to get and build it, and w
 detailed guides. For day-to-day use, read the [user guide](docs/USER-GUIDE.md). For an IT or
 security review, read [SECURITY.md](docs/SECURITY.md).
 
-CrispShot is a screenshot, annotation and screen-recording tool for Windows that lives in the
-notification area of the taskbar. It was built for consultants on managed corporate laptops, where
+CrispShot is a screenshot, annotation and screen-recording tool for Windows with a main window you
+can pin to the taskbar, and an icon in the notification area that keeps your shortcuts ready. It was built for consultants on managed corporate laptops, where
 ShareX is blocked and Snipping Tool is the only approved option but is too limited for
 documentation work. It is a single portable `CrispShot.exe`: no installer, no admin rights, no
 network access.
@@ -34,7 +34,10 @@ network access.
    To pass it on to someone else, share `CrispShot-<version>.zip` from the same page: it holds the
    exe, a quick-start `README.txt` and the checksum file.
 2. Put it in a folder you own, for example `Documents\Tools`, and run it. No installation and no
-   admin rights are needed.
+   admin rights are needed. The main window opens; to keep it handy, right-click its taskbar
+   button and choose **Pin to taskbar**. To add it to the Start menu, turn on Settings, General,
+   **Show in Start menu** (off by default). Closing the window leaves CrispShot running in the
+   notification area.
 3. The exe is not code-signed, so Windows SmartScreen may warn the first time. Select
    **More info**, then **Run anyway**. See the [user guide](docs/USER-GUIDE.md#first-run) for
    details.
@@ -51,15 +54,16 @@ and later.
 | Capture active window | Alt+PrtScn |
 | Capture full screen (monitor under the pointer) | Shift+PrtScn |
 
-Recording, scrolling capture and text grab have no shortcut by default. Start them from the tray
-menu, or press R, S or T while selecting a region. Every shortcut can be changed in Settings,
-Hotkeys.
+Recording, scrolling capture and text grab have no shortcut by default. Start them from the main
+window or the tray menu, or press R, S or T while selecting a region. Every shortcut can be
+changed: select **Change shortcuts** in the main window (Settings, Hotkeys).
 
 ## Is it safe?
 
 CrispShot has no network code: no uploads, no update checks, no telemetry. It uses no keyboard or
 mouse hooks, never asks for elevation, and writes only to your captures folder, its own settings
-and log folders, and (only if you turn on Start with Windows) one registry value under HKCU. Tests
+and log folders, one registry value under HKCU (only if you turn on Start with Windows) and one
+Start menu shortcut (only if you turn on Show in Start menu). Tests
 in this repository check the built exe for networking and hook imports on every build.
 [SECURITY.md](docs/SECURITY.md) lists every file, registry value and Windows API the app uses and
 explains how to verify the claims yourself.

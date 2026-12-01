@@ -50,6 +50,7 @@ internal static class BuiltInActions
         TrayClickAction.GrabText => ActionIds.GrabText,
         TrayClickAction.OpenCapturesFolder => ActionIds.OpenCapturesFolder,
         TrayClickAction.OpenSettings => ActionIds.Settings,
+        TrayClickAction.OpenMainWindow => ActionIds.OpenMainWindow,
         _ => ActionIds.CaptureRegion,
     };
 

@@ -9,7 +9,11 @@ public static class AppInfo
 {
     public const string Name = "CrispShot";
 
-    /// <summary>Informational version of the executing app, for example "0.1.0".</summary>
+    /// <summary>The Windows AppUserModelID of the process, its windows and its Start menu shortcut,
+    /// so they share one taskbar button and "Pin to taskbar" relaunches the exe.</summary>
+    public const string AppUserModelId = Name + "." + Name;
+
+    /// <summary>Informational version of the executing app, for example "0.2.0".</summary>
     public static string Version { get; } = ReadVersion();
 
     private static string ReadVersion()

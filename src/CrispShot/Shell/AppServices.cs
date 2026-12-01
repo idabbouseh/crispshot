@@ -31,6 +31,7 @@ public sealed class AppServices
         Editor = unavailable;
         Pins = unavailable;
         SettingsUi = unavailable;
+        MainWindow = new TrayOnlyMainWindow(this);
         Current = this;
     }
 
@@ -53,6 +54,7 @@ public sealed class AppServices
     public IEditorService Editor { get; set; }
     public IPinService Pins { get; set; }
     public ISettingsUi SettingsUi { get; set; }
+    public IMainWindowService MainWindow { get; set; }
 
     /// <summary>True while the self-test harness runs the app.</summary>
     public bool IsSelfTest { get; internal set; }

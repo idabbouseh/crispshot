@@ -99,12 +99,15 @@ internal sealed class SectionPage : SettingsPage
 
     private bool IsAutostart(SettingInfo s) => IsGeneral && s.Name == nameof(GeneralSettings.StartWithWindows);
 
+    private bool IsStartMenu(SettingInfo s) => IsGeneral && s.Name == nameof(GeneralSettings.ShowInStartMenu);
+
     private object? Read(SettingInfo setting)
     {
         // The registry is the truth for Start with Windows; the stored value can lag behind it
         // (a failed write, or the user removed the Run value elsewhere). The self-test never
         // writes the registry, so it shows the stored value.
         if (IsAutostart(setting) && !_services.IsSelfTest) return Autostart.IsEnabled;
+        if (IsStartMenu(setting) && !_services.IsSelfTest) return StartMenuShortcut.Exists(StartMenuShortcut.DefaultPath);
         return setting.GetValue(_section.GetSection(_services.Settings));
     }
 
@@ -130,7 +133,7 @@ internal sealed class SectionPage : SettingsPage
         bool otherCopy = Autostart.IsEnabled && !Autostart.PointsToThisExe;
         if (otherCopy)
         {
-            _autostartNote.Message = "Windows starts " + (Autostart.RegisteredCommand ?? "another file") +
+            _autostartNote.Message = "Windows starts " + (Core.CommandLine.AutostartCommand.GetPath(Autostart.RegisteredCommand) ?? "another file") +
                                      ". Turn Start with Windows off and on again to start this copy instead.";
         }
         _autostartNote.IsOpen = otherCopy;

@@ -17,6 +17,7 @@ It ends with how to remove CrispShot completely. You do not need to be a develop
 - [Capture a long scrolling page](#capture-a-long-scrolling-page)
 - [Grab text from the screen](#grab-text-from-the-screen)
 - [Pin an image to the screen](#pin-an-image-to-the-screen)
+- [The main window, taskbar and Start menu](#the-main-window-taskbar-and-start-menu)
 - [Change shortcuts](#change-shortcuts)
 - [Where files go and how they are named](#where-files-go-and-how-they-are-named)
 - [Portable mode](#portable-mode)
@@ -35,27 +36,58 @@ such button, right-click the exe, choose **Properties**, tick **Unblock** at the
 General tab, select **OK**, and start it again. If your company blocks the app completely, ask
 your IT team; [SECURITY.md](SECURITY.md) is written for them.
 
-**3. Find the tray icon.** CrispShot has no main window. It runs as an icon in the notification
-area at the right end of the taskbar. If you cannot see it, select the small arrow next to the
-clock to open the hidden icons, then drag the CrispShot icon onto the taskbar so it is always one
-click away.
+**3. The main window opens.** It shows every capture and tool as a button with its shortcut, your
+newest captures, and **Change shortcuts**. See
+[The main window, taskbar and Start menu](#the-main-window-taskbar-and-start-menu). To keep
+CrispShot one click away, right-click its taskbar button and choose **Pin to taskbar**.
+
+**4. Find the tray icon.** CrispShot keeps running as an icon in the notification area at the
+right end of the taskbar, also after you close the main window. If you cannot see it, select the
+small arrow next to the clock to open the hidden icons, then drag the CrispShot icon onto the
+taskbar.
 
 - Left-click the icon: capture a region (you can change this in Settings, General, Tray icon
-  click).
-- Right-click the icon: the menu with every action, grouped as Capture, Tools and the app itself
-  (Open captures folder, Settings, Exit). Each entry shows its shortcut, if it has one.
+  click; one choice is **Open main window**).
+- Right-click the icon: **Open CrispShot** at the top, then every action, grouped as Capture,
+  Tools and the app itself (Open captures folder, Settings, Exit). Each entry shows its shortcut,
+  if it has one.
 
-**4. The welcome flyout.** The first time CrispShot starts, a small window appears near the tray.
+**5. The welcome flyout.** The first time CrispShot starts, a small window appears near the tray.
 It lists the default shortcuts and has a **Start with Windows** switch. Select **Got it** to close
 it, or **Open settings** to look around.
 
-**5. Start with Windows.** Off by default. Turn it on in the welcome flyout or in Settings,
+**6. Start with Windows.** Off by default. Turn it on in the welcome flyout or in Settings,
 General, if you want CrispShot ready every time you sign in. It adds one entry for your user
-account only (see [Remove CrispShot](#remove-crispshot)). If you move the exe to another folder,
-turn the switch off and on again so it points to the new place.
+account only (see [Remove CrispShot](#remove-crispshot)). When Windows starts it at sign-in,
+CrispShot stays in the tray and does not open the main window. If you move the exe to another
+folder, turn the switch off and on again so it points to the new place.
 
-Starting the exe a second time does not open a second copy; it shows a short message that
-CrispShot is already running.
+Starting the exe again while it runs (double-click, the pinned taskbar icon or the Start menu) does
+not open a second copy; it brings up the main window.
+
+## The main window, taskbar and Start menu
+
+Starting `CrispShot.exe` opens the main window:
+
+- **Capture** and **Tools**: one button per action, with its shortcut shown as keys, or "No
+  shortcut". A button hides the window first, so the window is never in your capture.
+- **Recent captures**: the 8 newest pictures in your captures folder. Click one to open it in the
+  editor; right-click for **Copy**, **Pin** and **Show in folder**.
+- **Change shortcuts** opens Settings on the Hotkeys page. **Settings** and **Open captures
+  folder** are next to it.
+
+Closing the window does not exit CrispShot: it keeps running in the tray, so your shortcuts keep
+working (the first time, a message says so). To exit, right-click the tray icon, **Exit**.
+
+**Pin to the taskbar.** While CrispShot runs, right-click its taskbar button and choose **Pin to
+taskbar**. The pinned icon starts CrispShot, or opens the main window if it is already running.
+Right-click the taskbar button for quick tasks: Capture region, Capture full screen, Record screen
+and Grab text.
+
+**Start menu.** Off by default. Turn on Settings, General, **Show in Start menu** (the main window
+also offers it once) to add CrispShot to your Start menu, where you can search for it and pin it to
+Start. It adds one shortcut for your user account only, and turning the switch off removes it. If
+you move the exe, CrispShot updates the shortcut the next time you start it from the new place.
 
 ## Capture a region, a window or the full screen
 
@@ -322,9 +354,11 @@ menu.
 
 ## Change shortcuts
 
-Open Settings (right-click the tray icon, **Settings**) and go to **Hotkeys**. Every action is
+Select **Change shortcuts** in the main window, or open Settings (right-click the tray icon,
+**Settings**) and go to **Hotkeys**. Every action is
 listed, including the ones without a default shortcut (Scrolling capture, Record screen, Grab text,
-Pin clipboard image, Edit clipboard image, Open image in editor, Open captures folder, Settings).
+Pin clipboard image, Edit clipboard image, Open image in editor, Open CrispShot, Open captures
+folder, Settings).
 
 - Click a shortcut box and press the new keys. Most keys need Ctrl, Alt or Win as well; PrtScn,
   Pause, Scroll Lock and F1 to F24 can be used alone.
@@ -430,13 +464,16 @@ paths and error details, not window titles, clipboard text or image content.
 
 1. Turn off Start with Windows: Settings, General, **Start with Windows**. Do this before deleting
    the exe, or an entry pointing to the missing file stays behind.
-2. Exit CrispShot: right-click the tray icon, **Exit**.
-3. Delete `CrispShot.exe` (and `settings.json` next to it, if you used portable mode).
-4. Delete the settings folder: `%APPDATA%\CrispShot`.
-5. Delete the log and temporary files folder: `%LOCALAPPDATA%\CrispShot`.
-6. Keep or delete your captures in `Pictures\CrispShot` (or the folder you chose).
+2. Turn off **Show in Start menu** in the same place, which removes the Start menu shortcut. If you
+   pinned CrispShot to the taskbar or to Start, right-click it and choose **Unpin**.
+3. Exit CrispShot: right-click the tray icon, **Exit**.
+4. Delete `CrispShot.exe` (and `settings.json` next to it, if you used portable mode).
+5. Delete the settings folder: `%APPDATA%\CrispShot`.
+6. Delete the log and temporary files folder: `%LOCALAPPDATA%\CrispShot`.
+7. Keep or delete your captures in `Pictures\CrispShot` (or the folder you chose).
 
 To open those folders, paste the path (for example `%APPDATA%\CrispShot`) into the Explorer address
 bar. If you forgot step 1 and the exe is gone, the leftover entry is the value named `CrispShot`
 under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`; you can also turn it off in
-Task Manager, Startup apps.
+Task Manager, Startup apps. If you forgot step 2, delete `CrispShot.lnk` from
+`%APPDATA%\Microsoft\Windows\Start Menu\Programs`.

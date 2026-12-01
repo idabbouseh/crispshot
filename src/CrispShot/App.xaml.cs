@@ -30,11 +30,10 @@ public partial class App : Application
         _host = AppHost.Start(this);
         var host = _host;
         _instance?.Listen(args => host.HandleCommand(CommandLineParser.Parse(args), forwarded: true));
-        if (_request.Kind != CommandKind.None)
-        {
-            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,
-                new Action(() => host.HandleCommand(_request, forwarded: false)));
-        }
+        // Background runs before the first-run welcome (queued at ApplicationIdle), so on the very
+        // first start the welcome flyout opens on top of the main window.
+        Dispatcher.BeginInvoke(DispatcherPriority.Background,
+            new Action(() => host.HandleCommand(_request, forwarded: false)));
     }
 
     protected override void OnExit(ExitEventArgs e)
