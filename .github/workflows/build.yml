@@ -46,6 +46,10 @@ jobs:
         shell: pwsh
         run: dotnet build src/CrispShot/CrispShot.csproj -c Release --artifacts-path .artifacts
 
+      - name: XAML resource lint
+        shell: pwsh
+        run: python tools/check-xaml-resources.py
+
       - name: Unit tests and guards (net10.0 and net48)
         shell: pwsh
         run: |
