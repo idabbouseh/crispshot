@@ -52,6 +52,8 @@ internal sealed class AnnotationCanvas : FrameworkElement
     private Vector _effectivePan;   // _pan snapped to device pixels
     private Vector _deviceOrigin;
     private bool _viewInitialized;
+    // True until the user zooms or scrolls: size, DPI and crop changes then re-fit the image.
+    private bool _autoFit = true;
 
     public AnnotationCanvas()
     {
@@ -219,6 +221,12 @@ internal sealed class AnnotationCanvas : FrameworkElement
 
     public void ZoomToFit()
     {
+        _autoFit = false;
+        Fit();
+    }
+
+    private void Fit()
+    {
         var ext = Extents;
         var (vw, vh, m) = Viewport();
         if (vw <= 0 || vh <= 0) return;
@@ -231,6 +239,7 @@ internal sealed class AnnotationCanvas : FrameworkElement
     /// <summary>100%, keeping the point under <paramref name="anchor"/> (element coordinates) or the centre.</summary>
     public void ZoomTo(double zoom, Point? anchor = null)
     {
+        _autoFit = false;
         var a = anchor ?? new Point(ActualWidth / 2, ActualHeight / 2);
         var image = ElementToImage(a);
         double dpi = DpiScale;
@@ -256,6 +265,7 @@ internal sealed class AnnotationCanvas : FrameworkElement
 
     public void PanBy(Vector deviceDelta)
     {
+        _autoFit = false;
         _pan += deviceDelta;
         ClampPan();
         UpdateTransform();
@@ -282,7 +292,7 @@ internal sealed class AnnotationCanvas : FrameworkElement
         double fit = Math.Min((vw - 2 * m) / ext.Width, (vh - 2 * m) / ext.Height);
         if (fit >= 1 || ext.Height < ext.Width * 2.5)
         {
-            ZoomToFit();
+            Fit();
             return;
         }
         // Tall scrolling captures: fit the width and start at the top instead of a thin sliver.
@@ -363,7 +373,7 @@ internal sealed class AnnotationCanvas : FrameworkElement
     {
         base.OnRenderSizeChanged(sizeInfo);
         if (_doc == null || ActualWidth <= 0 || ActualHeight <= 0) return;
-        if (!_viewInitialized)
+        if (!_viewInitialized || _autoFit)
         {
             _viewInitialized = true;
             FitInitial();
@@ -379,8 +389,12 @@ internal sealed class AnnotationCanvas : FrameworkElement
     {
         base.OnDpiChanged(oldDpi, newDpi);
         // Zoom is in device pixels, so 100% stays 100% on the new monitor; only the transform changes.
-        ClampPan();
-        UpdateTransform();
+        if (_autoFit && _viewInitialized) FitInitial();
+        else
+        {
+            ClampPan();
+            UpdateTransform();
+        }
     }
 
     // ---------------------------------------------------------------- visuals
@@ -400,6 +414,7 @@ internal sealed class AnnotationCanvas : FrameworkElement
         if (e.CropChanged)
         {
             UpdateClip();
+            if (_autoFit) FitInitial();
             ClampPan(center: true);
             UpdateTransform();
             ViewChanged?.Invoke(this, EventArgs.Empty);

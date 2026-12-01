@@ -15,6 +15,9 @@ internal sealed class ToolStyle
 
     public ToolStyle Copy() => (ToolStyle)MemberwiseClone();
 
+    public bool SameAs(ToolStyle other) =>
+        Color == other.Color && Size == other.Size && FontSize.Equals(other.FontSize) && Filled == other.Filled;
+
     public static ToolStyle Of(Annotation a) => new ToolStyle
     {
         Color = a.Color,

@@ -294,7 +294,10 @@ internal partial class EditorWindow : FluentWindow
     private void ApplyHex()
     {
         if (_updating) return;
-        if (AnnotationMetrics.TryParseHex(HexBox.Text, out uint c)) Controller.SetColor(c);
+        if (AnnotationMetrics.TryParseHex(HexBox.Text, out uint c))
+        {
+            if ((c | 0xFF000000u) != Controller.DisplayStyle.Color) Controller.SetColor(c);
+        }
         else RefreshState();
     }
 

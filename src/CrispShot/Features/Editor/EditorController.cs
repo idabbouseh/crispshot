@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using CrispShot.Core.Annotations;
 using CrispShot.Core.Geometry;
 using CrispShot.Core.Imaging;
@@ -223,6 +224,11 @@ internal sealed class EditorController
         {
             var style = ToolStyle.Of(a);
             change(style);
+            if (style.SameAs(ToolStyle.Of(a)))
+            {
+                RaiseStateChanged();
+                return;
+            }
             var changed = a.Clone();
             Apply(changed, style);
             Stack.Execute(new ModifyCommand(a, changed, "Change style"));
@@ -796,9 +802,13 @@ internal sealed class EditorController
         _textBox = tb;
         _overlay.Children.Add(tb);
         RepositionTextBox();
-        tb.Focus();
-        Keyboard.Focus(tb);
         tb.CaretIndex = tb.Text.Length;
+        tb.Focus();
+        // A box added this instant may not be focusable until it is loaded; try again then.
+        tb.Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+        {
+            if (_textBox == tb && !tb.IsKeyboardFocusWithin) Keyboard.Focus(tb);
+        }));
         RaiseStateChanged();
     }
 
