@@ -12,6 +12,12 @@ public sealed class EditorToolMemory
 
     /// <summary>Size step chosen in the properties strip (0 = S, 1 = M, 2 = L, 3 = XL).</summary>
     public int Size { get; set; } = 1;
+
+    /// <summary>Text tool only: font size in image pixels.</summary>
+    public int FontSize { get; set; } = 20;
+
+    /// <summary>Filled instead of outlined (rectangle, ellipse, text label).</summary>
+    public bool Filled { get; set; }
 }
 
 [SettingsSection("Editor", "\uE70F", 4)]
