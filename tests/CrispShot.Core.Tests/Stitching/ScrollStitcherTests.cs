@@ -6,11 +6,16 @@ using CrispShot.Core.Geometry;
 using CrispShot.Core.Imaging;
 using CrispShot.Core.Stitching;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace CrispShot.Tests.Stitching;
 
 public class ScrollStitcherTests
 {
+    private readonly ITestOutputHelper _output;
+
+    public ScrollStitcherTests(ITestOutputHelper output) => _output = output;
+
     private static (PixelBuffer Result, ScrollStitcher Stitcher, StitchStep Last) Run(SyntheticPage page, Viewport view, IEnumerable<int> steps, StitchOptions? options = null)
     {
         var stitcher = new ScrollStitcher(options);
@@ -185,13 +190,42 @@ public class ScrollStitcherTests
     [Fact]
     public void HashingAWideFrameIsFast()
     {
+        // A 2000 px wide, 1200 px tall frame (a maximised browser at 1080p and more). The capture
+        // loop hashes each frame two or three times while settling, so this must stay well under
+        // the 50 ms budget even on a slow CI VM and on .NET Framework's JIT. Best of several runs
+        // filters out scheduling noise on shared runners.
         var frame = new PixelBuffer(2000, 1200);
-        var rng = new Random(1);
-        rng.NextBytes(frame.Data);
+        new Random(1).NextBytes(frame.Data);
         RowHasher.HashRows(frame, 24);
-        var sw = Stopwatch.StartNew();
-        const int runs = 5;
-        for (int i = 0; i < runs; i++) RowHasher.HashRows(frame, 24);
-        Assert.True(sw.ElapsedMilliseconds / runs < 50, "hashing took " + sw.ElapsedMilliseconds / runs + " ms per frame");
+        long best = long.MaxValue;
+        for (int i = 0; i < 7; i++)
+        {
+            var sw = Stopwatch.StartNew();
+            RowHasher.HashRows(frame, 24);
+            best = Math.Min(best, sw.ElapsedTicks);
+        }
+        double ms = best * 1000.0 / Stopwatch.Frequency;
+        _output.WriteLine("Hashing 2000x1200: best " + ms.ToString("0.00") + " ms.");
+        Assert.True(ms < 25, "hashing a 2000x1200 frame took " + ms.ToString("0.00") + " ms (best of 7); the limit is 25 ms");
+    }
+
+    [Fact]
+    public void HashesDependOnEveryPixelButNotAlpha()
+    {
+        var a = new PixelBuffer(37, 2);
+        new Random(5).NextBytes(a.Data);
+        var b = a.Clone();
+        for (int i = 3; i < b.Data.Length; i += 4) b.Data[i] ^= 0x5A;
+        foreach (bool wide in new[] { true, false })
+        {
+            Assert.Equal(RowHasher.HashColumns(a, 0, 37, wide), RowHasher.HashColumns(b, 0, 37, wide));
+            for (int x = 0; x < 37; x++)
+            {
+                var c = a.Clone();
+                c.SetPixel(x, 1, c.GetPixel(x, 1) ^ 0x00000100u);
+                Assert.NotEqual(RowHasher.HashColumns(a, 0, 37, wide)[1], RowHasher.HashColumns(c, 0, 37, wide)[1]);
+                Assert.Equal(RowHasher.HashColumns(a, 0, 37, wide)[0], RowHasher.HashColumns(c, 0, 37, wide)[0]);
+            }
+        }
     }
 }

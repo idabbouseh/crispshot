@@ -1,5 +1,6 @@
 using System;
 using CrispShot.Core.Geometry;
+using CrispShot.Core.Hotkeys;
 using CrispShot.Core.Imaging;
 using CrispShot.Platform;
 using CrispShot.Shell;
@@ -19,14 +20,14 @@ internal static class ScrollingFlow
         if (finished == null) throw new ArgumentNullException(nameof(finished));
         var busy = services.Capture.EnterBusy("scrolling");
         ScrollHud? hud = null;
-        EscapeHotkey? esc = null;
+        TemporaryHotkey? esc = null;
         try
         {
-            var capture = new ScrollingCapture(region, services.Settings.Scrolling, driver, r => CaptureFrame(services, r));
+            var capture = new ScrollingCapture(region, services.Settings.Scrolling, driver, r => services.Capture.CaptureScreen(r, includeCursor: false));
             hud = new ScrollHud();
             var shownHud = hud;
             hud.StopRequested += capture.Stop;
-            esc = EscapeHotkey.TryRegister(() =>
+            esc = RegisterEsc(services, () =>
             {
                 shownHud.SetFinishing();
                 capture.Stop();
@@ -57,12 +58,19 @@ internal static class ScrollingFlow
         }
     }
 
-    // The cursor is parked over the page, so it is never drawn into frames, whatever the
-    // IncludeCursor setting says (it would be stitched in over and over).
-    private static PixelBuffer CaptureFrame(AppServices services, RectI rect)
+    // Esc only while the capture runs; the HUD's Stop button is the fallback when it is taken.
+    private static TemporaryHotkey? RegisterEsc(AppServices services, Action stop)
     {
-        if (!services.Settings.Capture.IncludeCursor) return services.Capture.CaptureScreen(rect);
-        using (CaptureExclusion.HideFallbackWindows())
-            return ScreenCapturer.Capture(rect, includeCursor: false);
+        try
+        {
+            var esc = services.Hotkeys.RegisterTemporary("scrolling.stop", new HotkeyGesture(HotkeyModifiers.None, ScrollNative.VK_ESCAPE), stop);
+            if (!esc.IsRegistered) Log.Warn("Esc could not be registered to stop the scrolling capture; the Stop button still works.");
+            return esc;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Could not set up Esc for the scrolling capture.", ex);
+            return null;
+        }
     }
 }
