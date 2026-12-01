@@ -135,12 +135,20 @@ public sealed class SelfTestContext
             element.UpdateLayout();
             DoEvents(DispatcherPriority.Render);
         }
+        // Descendant bounds leave out empty margins and effects (a popup's drawn shadow lives in its
+        // margin), so an element is rendered at least at its own layout size.
         var bounds = VisualTreeHelper.GetDescendantBounds(visual);
+        double right = bounds.IsEmpty ? 1 : bounds.Right, bottom = bounds.IsEmpty ? 1 : bounds.Bottom;
+        if (visual is UIElement laidOut)
+        {
+            right = Math.Max(right, laidOut.RenderSize.Width);
+            bottom = Math.Max(bottom, laidOut.RenderSize.Height);
+        }
         double scale = 1.0;
         var source = PresentationSource.FromVisual(visual);
         if (source?.CompositionTarget != null) scale = source.CompositionTarget.TransformToDevice.M11;
-        int w = Math.Max(1, (int)Math.Ceiling((bounds.IsEmpty ? 1 : bounds.Right) * scale));
-        int h = Math.Max(1, (int)Math.Ceiling((bounds.IsEmpty ? 1 : bounds.Bottom) * scale));
+        int w = Math.Max(1, (int)Math.Ceiling(right * scale));
+        int h = Math.Max(1, (int)Math.Ceiling(bottom * scale));
         var rtb = new RenderTargetBitmap(w, h, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         rtb.Render(visual);
         rtb.Freeze();

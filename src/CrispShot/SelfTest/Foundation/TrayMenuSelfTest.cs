@@ -3,6 +3,10 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
+using System.Windows.Media;
+using CrispShot.Core.Geometry;
+using CrispShot.Platform;
 using CrispShot.Core.Settings;
 using CrispShot.Shell;
 using CrispShot.Themes;
@@ -11,6 +15,9 @@ namespace CrispShot.SelfTest.Foundation;
 
 internal sealed class TrayMenuSelfTest : ISelfTest
 {
+    private const double MenuAt = 100;
+    private static readonly Color Backdrop = Color.FromRgb(0x9A, 0xB4, 0xC8);
+
     public string Name => "Foundation.TrayMenu";
 
     public void Run(SelfTestContext ctx)
@@ -32,7 +39,12 @@ internal sealed class TrayMenuSelfTest : ISelfTest
         var region = items.First(i => (string)i.Tag == ActionIds.CaptureRegion);
         ctx.Note("Capture region shows hotkey text \"" + region.InputGestureText + "\".");
 
-        // Snapshot the opened menu in both themes for the visual review.
+        // Snapshot the opened menu in both themes for the visual review: rendered, and as it really
+        // appears on screen over a known colour (transparent shadow margin, no black corners).
+        var scale = Monitors.Primary.Scale;
+        var backdropRect = new RectI(WindowUtil.ToPhysical(MenuAt - 40, scale), WindowUtil.ToPhysical(MenuAt - 40, scale),
+            WindowUtil.ToPhysical(480, scale), WindowUtil.ToPhysical(620, scale));
+        var backdrop = TestWindows.ShowSolid(ctx, backdropRect, Backdrop, topmost: false);
         try
         {
             foreach (bool dark in new[] { true, false })
@@ -44,6 +56,7 @@ internal sealed class TrayMenuSelfTest : ISelfTest
         }
         finally
         {
+            backdrop.Close();
             var theme = services.Settings.General.Theme;
             ThemeManager.SetPreference(theme == ThemePreference.System ? (bool?)null : theme == ThemePreference.Dark);
         }
@@ -65,8 +78,8 @@ internal sealed class TrayMenuSelfTest : ISelfTest
     private static void SnapshotOpenMenu(SelfTestContext ctx, ContextMenu menu, string name)
     {
         menu.Placement = PlacementMode.AbsolutePoint;
-        menu.HorizontalOffset = 100;
-        menu.VerticalOffset = 100;
+        menu.HorizontalOffset = MenuAt;
+        menu.VerticalOffset = MenuAt;
         try
         {
             // Inside the try: if the template throws while opening, the half-open popup must still be closed.
@@ -77,6 +90,18 @@ internal sealed class TrayMenuSelfTest : ISelfTest
             var root = PresentationSource.FromVisual(menu)?.RootVisual;
             ctx.Require(root != null, "the opened menu has a presentation source");
             ctx.SaveSnapshot(name, root!);
+
+            if (PresentationSource.FromVisual(menu) is HwndSource popup)
+            {
+                var bounds = WindowFinder.GetBounds(popup.Handle);
+                var shot = ScreenCapturer.Capture(bounds.Inflate(8, 8));
+                ctx.SaveSnapshot(name + "-screen", shot);
+                // The popup's top-left pixel lies in the transparent shadow margin.
+                uint corner = shot.GetPixel(8, 8);
+                ctx.Check(TestWindows.Near(corner, Backdrop, 24),
+                    name + ": the menu's shadow margin is transparent on screen (got #" + (corner & 0xFFFFFF).ToString("X6") + ")");
+            }
+            else ctx.Check(false, name + ": the opened menu has an HWND");
         }
         finally
         {

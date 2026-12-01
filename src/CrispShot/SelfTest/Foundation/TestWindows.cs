@@ -8,15 +8,15 @@ namespace CrispShot.SelfTest.Foundation;
 /// <summary>Helpers shared by the foundation self-tests.</summary>
 internal static class TestWindows
 {
-    /// <summary>A borderless, topmost window filled with one colour, placed in physical pixels.</summary>
-    public static Window ShowSolid(SelfTestContext ctx, RectI bounds, Color color)
+    /// <summary>A borderless window filled with one colour, placed in physical pixels.</summary>
+    public static Window ShowSolid(SelfTestContext ctx, RectI bounds, Color color, bool topmost = true)
     {
         var window = new Window
         {
             WindowStyle = WindowStyle.None,
             ResizeMode = ResizeMode.NoResize,
             ShowInTaskbar = false,
-            Topmost = true,
+            Topmost = topmost,
             AllowsTransparency = false,
             Background = new SolidColorBrush(color),
             Width = 10,
@@ -24,9 +24,9 @@ internal static class TestWindows
             Left = 0,
             Top = 0,
         };
-        WindowUtil.SetBoundsPhysical(window, bounds, topmost: true);
+        WindowUtil.SetBoundsPhysical(window, bounds, topmost);
         window.Show();
-        WindowUtil.SetBoundsPhysical(window, bounds, topmost: true);
+        WindowUtil.SetBoundsPhysical(window, bounds, topmost);
         ctx.DoEvents();
         // Give DWM a few frames to compose the window before it is captured.
         ctx.PumpFor(System.TimeSpan.FromMilliseconds(300));

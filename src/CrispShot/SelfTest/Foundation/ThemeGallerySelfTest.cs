@@ -10,8 +10,10 @@ internal sealed class ThemeGallerySelfTest : ISelfTest
     public void Run(SelfTestContext ctx)
     {
         ThemeGallery.SaveSnapshots(ctx.SnapshotDir);
-        foreach (var name in new[] { "theme-gallery-dark.png", "theme-gallery-light.png" })
+        foreach (var theme in new[] { "dark", "light" })
+        foreach (var part in new[] { "gallery", "window", "combo", "menu", "tooltip" })
         {
+            string name = "theme-" + part + "-" + theme + ".png";
             string path = Path.Combine(ctx.SnapshotDir, name);
             bool ok = File.Exists(path) && new FileInfo(path).Length > 1000;
             ctx.Check(ok, name + " was written");

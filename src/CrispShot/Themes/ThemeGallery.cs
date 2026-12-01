@@ -22,7 +22,7 @@ namespace CrispShot.Themes;
 /// </summary>
 public static class ThemeGallery
 {
-    private const double SheetWidth = 1480;
+    private const double SheetWidth = 1800;
 
     /// <summary>Writes theme-gallery-dark.png and theme-gallery-light.png into the directory, plus
     /// theme-window-*, theme-menu-*, theme-tooltip-* and theme-combo-* snapshots of real windows and
@@ -519,7 +519,7 @@ public static class ThemeGallery
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
-        foreach (var _ in states) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
+        foreach (var _ in states) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 160 });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         for (int i = 0; i < states.Length; i++)
         {
