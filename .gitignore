@@ -1,0 +1,7 @@
+.artifacts/
+bin/
+obj/
+*.user
+.vs/
+*_wpftmp.csproj
+selftest-out/
