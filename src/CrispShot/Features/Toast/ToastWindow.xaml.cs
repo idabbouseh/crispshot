@@ -45,6 +45,12 @@ public partial class ToastWindow : Window
         };
         MouseEnter += (_, _) => SetHover(true);
         MouseLeave += (_, _) => SetHover(false);
+        // ClipToBounds clips square: round the thumbnail's corners to match the preview's radius.
+        Preview.SizeChanged += (_, e) =>
+        {
+            double r = Preview.CornerRadius.TopLeft;
+            Preview.Clip = new RectangleGeometry(new Rect(e.NewSize), r, r);
+        };
         Preview.MouseLeftButtonDown += OnPreviewDown;
         Preview.MouseMove += OnPreviewMove;
         Preview.MouseLeftButtonUp += OnPreviewUp;

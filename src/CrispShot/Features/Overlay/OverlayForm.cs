@@ -27,6 +27,7 @@ internal sealed class OverlayForm : WinForms.Form
     private OverlayFrame? _frame;
     private OverlayState? _state;
     private bool _cloaked;
+    private int _paints;
 
     public OverlayForm(SelectionMachine machine, OverlaySurface surface, OverlayRenderer renderer, bool magnifier, OverlayColors colors, Stopwatch sinceTrigger)
     {
@@ -163,6 +164,8 @@ internal sealed class OverlayForm : WinForms.Form
 
     protected override void OnShown(EventArgs e)
     {
+        ShownEnterMs = _sinceTrigger.ElapsedMilliseconds;
+        PaintsBeforeShown = _paints;
         try
         {
             var actual = WindowFinder.GetBounds(Handle);
@@ -172,7 +175,9 @@ internal sealed class OverlayForm : WinForms.Form
                 PlaceOnVirtualScreen();
             }
             if (_state == null) UpdateView();
-            Refresh();
+            if (_cloaked) PaintDirect();
+            else Refresh();
+            PaintedMs = _sinceTrigger.ElapsedMilliseconds;
         }
         finally
         {
@@ -182,10 +187,37 @@ internal sealed class OverlayForm : WinForms.Form
         ShownAfterMs = _sinceTrigger.ElapsedMilliseconds;
         Activate();
         if (!User32.SetForegroundWindow(Handle)) Log.Info("The overlay could not take the foreground; keys may not reach it.");
+        ActivatedMs = _sinceTrigger.ElapsedMilliseconds;
         // Raise Shown only now, so handlers see the measured time.
         base.OnShown(e);
         WhenShown?.Invoke(this);
     }
+
+    // While the window is cloaked nobody can see a half-drawn frame, so the first full paint goes
+    // straight to the window instead of through a screen-sized back buffer (one full-screen blit
+    // and allocation fewer); the pending update region is then validated so it is not painted twice.
+    private void PaintDirect()
+    {
+        try
+        {
+            using (var g = CreateGraphics())
+                _renderer.Render(g, _state!, _frame!, _surface, _bounds, _bounds.Location);
+            Validate();
+            _paints++;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Painting the overlay failed; repainting normally.", ex);
+            Refresh();
+        }
+    }
+
+    /// <summary>Milestones of the show, in ms since the trigger (self-test breakdown).</summary>
+    public long ShownEnterMs { get; private set; } = -1;
+    public long PaintedMs { get; private set; } = -1;
+    public long ActivatedMs { get; private set; } = -1;
+    /// <summary>Full paints that happened before Shown (expected 0: Shown is posted ahead of WM_PAINT).</summary>
+    public int PaintsBeforeShown { get; private set; }
 
     private void PlaceOnVirtualScreen()
     {
@@ -229,6 +261,7 @@ internal sealed class OverlayForm : WinForms.Form
         if (_state == null || _frame == null) UpdateView();
         var c = e.ClipRectangle;
         var clip = new RectI(c.X + _bounds.X, c.Y + _bounds.Y, c.Width, c.Height);
+        if (clip == _bounds) _paints++;
         try
         {
             _renderer.Render(e.Graphics, _state!, _frame!, _surface, clip, _bounds.Location);

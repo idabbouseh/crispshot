@@ -277,7 +277,7 @@ internal sealed class OverlayLiveSelfTest : ISelfTest
             DragSelection(ctx, selector, target);
             Cancel(ctx, selector);
             EnterTakesMonitor(ctx, selector);
-            ClickTakesHoverTarget(ctx, selector, target);
+            ClickSelectsOwnWindow(ctx, selector, target, window);
         }
         finally
         {
@@ -382,26 +382,30 @@ internal sealed class OverlayLiveSelfTest : ISelfTest
         ctx.Check(result.Mode == SelectionMode.CaptureAndEdit, "the requested mode is kept");
     }
 
-    private static void ClickTakesHoverTarget(SelfTestContext ctx, OverlayRegionSelector selector, RectI target)
+    private static void ClickSelectsOwnWindow(SelfTestContext ctx, OverlayRegionSelector selector, RectI target, System.Windows.Window window)
     {
-        // Our own test window is not offered for hover (the overlay skips the app's windows), so
-        // the click takes whatever is under it: another app's window or the monitor.
+        // The test window belongs to CrispShot, like a pinned image or an editor: the overlay must
+        // offer it for hover and return it on a click.
         var point = target.Center;
         RectI hovered = default;
+        bool hoveredWindow = false;
         var result = Drive(ctx, selector, new SelectionRequest(SelectionMode.Capture), form =>
         {
             form.HandlePointerMove(point);
             hovered = form.Machine.Hover.Bounds;
+            hoveredWindow = form.Machine.Hover.IsWindow;
             form.HandleKeyDown(OverlayKey.R, false);
             form.HandleKeyDown(OverlayKey.R, false);
             form.HandlePointerDown(point, PointerButton.Left);
             form.HandlePointerMove(point.Offset(2, 1));
             form.HandlePointerUp(point.Offset(2, 1), PointerButton.Left);
         });
+        var actual = WindowUtil.GetBoundsPhysical(window);
+        ctx.Check(hoveredWindow && hovered == actual, "hovering CrispShot's own window highlights it (" + hovered + ", window " + actual + ")");
         ctx.Require(result != null, "a click returned a selection");
-        ctx.Check(result!.Rect == hovered, "a click takes the hovered window or monitor");
-        ctx.Check(result.Window == null || result.Window.Bounds.Intersect(result.FrozenBounds) == result.Rect,
-            "a clicked window is returned with its bounds");
+        ctx.Check(result!.Rect == actual, "a click takes the own window's bounds (" + result.Rect + ")");
+        ctx.Check(result.Window != null && result.Window.Handle == WindowUtil.EnsureHandle(window),
+            "the clicked own window is returned as the selection's window");
         ctx.Check(result.Mode == SelectionMode.Capture, "pressing R twice returns to Capture");
     }
 }
