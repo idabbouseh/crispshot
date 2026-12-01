@@ -4,6 +4,13 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:t="clr-namespace:CrispShot.Themes">
 
+    <!-- WPF resolves a StaticResource only in this dictionary and the ones it merges (not in
+         sibling dictionaries of Theme.xaml), so every dependency is merged here. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Metrics.xaml" />
+        <ResourceDictionary Source="Typography.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
     <!-- Caption buttons inherit Foreground from the title bar, so no theme style may set it. -->
     <Style x:Key="CaptionButtonStyle" TargetType="Button">
         <Setter Property="OverridesDefaultStyle" Value="True" />

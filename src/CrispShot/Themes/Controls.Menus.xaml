@@ -6,6 +6,12 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
+    <!-- WPF resolves a StaticResource only in this dictionary and the ones it merges (not in
+         sibling dictionaries of Theme.xaml), so every dependency is merged here. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Controls.Base.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
     <!-- ===== Submenu and drop-down items (Role SubmenuItem / SubmenuHeader) ===== -->
     <ControlTemplate x:Key="SubmenuItemTemplate" TargetType="MenuItem">
         <Border x:Name="Root" Margin="4,1" MinHeight="{StaticResource MenuItemHeight}"

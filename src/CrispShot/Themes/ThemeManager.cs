@@ -227,23 +227,39 @@ public static class ThemeManager
     /// font that lacks named instances (it would fake bold). Fall back to Segoe UI in either case.</summary>
     private static FontFamily ApplyFontFallback(ResourceDictionary structure)
     {
-        var typography = FindDictionaryWithKey(structure, "UiFontFamily");
+        // Every control dictionary merges its own copy of Typography.xaml (StaticResource only sees
+        // merged dictionaries), so the fallback is written into each copy before anything is realised.
+        var typographies = DictionariesDefining(structure, "UiFontFamily");
         var plain = new FontFamily("Segoe UI");
-        if (typography is null) return plain;
-        if (!HasRealSemibold("Segoe UI Variable Text")) typography["UiFontFamily"] = plain;
-        if (!HasRealSemibold("Segoe UI Variable Display")) typography["DisplayFontFamily"] = plain;
-        return typography["UiFontFamily"] as FontFamily ?? plain;
+        if (typographies.Count == 0) return plain;
+        bool textOk = HasRealSemibold("Segoe UI Variable Text");
+        bool displayOk = HasRealSemibold("Segoe UI Variable Display");
+        foreach (var typography in typographies)
+        {
+            if (!textOk) typography["UiFontFamily"] = plain;
+            if (!displayOk) typography["DisplayFontFamily"] = plain;
+        }
+        return typographies[0]["UiFontFamily"] as FontFamily ?? plain;
     }
 
-    private static ResourceDictionary? FindDictionaryWithKey(ResourceDictionary root, string key)
+    /// <summary>Every dictionary in the tree (root included) that defines the key itself.</summary>
+    private static List<ResourceDictionary> DictionariesDefining(ResourceDictionary root, string key)
     {
-        foreach (var child in root.MergedDictionaries)
+        var found = new List<ResourceDictionary>();
+        void Visit(ResourceDictionary d)
         {
-            if (child.Contains(key)) return child;
-            var nested = FindDictionaryWithKey(child, key);
-            if (nested != null) return nested;
+            foreach (var k in d.Keys)
+            {
+                if (Equals(k, key))
+                {
+                    found.Add(d);
+                    break;
+                }
+            }
+            foreach (var child in d.MergedDictionaries) Visit(child);
         }
-        return null;
+        Visit(root);
+        return found;
     }
 
     private static bool HasRealSemibold(string family)

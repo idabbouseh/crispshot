@@ -98,6 +98,7 @@ jobs:
           name: test-results
           path: .artifacts/**/*.trx
           if-no-files-found: ignore
+          include-hidden-files: true
 
   # Publishes the self-test report and UI snapshots of the latest run to the ci-results branch
   # (one force-pushed commit, no history), so they can be reviewed with plain git. It is a

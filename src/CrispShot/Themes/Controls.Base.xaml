@@ -3,6 +3,13 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+    <!-- WPF resolves a StaticResource only in this dictionary and the ones it merges (not in
+         sibling dictionaries of Theme.xaml), so every dependency is merged here. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Metrics.xaml" />
+        <ResourceDictionary Source="Typography.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
     <!-- Keyboard focus ring: 2 px outer + 1 px inner stroke drawn 3 px outside the control. WPF only
          shows FocusVisualStyle after keyboard navigation, never after a mouse click. -->
     <Style x:Key="FocusVisualStyle">

@@ -1,7 +1,8 @@
-<!-- Everything in the design system except colours, in merge order. ThemeManager.Initialize merges the
-     colour dictionary (Colors.Dark.xaml or Colors.Light.xaml) first and this dictionary second, so
-     StaticResource lookups only ever point backwards: metrics, then typography, then control styles.
-     tools/check-xaml-resources.py reads this list to check that order. -->
+<!-- Everything in the design system except colours. ThemeManager.Initialize merges the colour
+     dictionary (Colors.Dark.xaml or Colors.Light.xaml) first and this dictionary second.
+     A StaticResource inside one of these files is resolved only within that file and the
+     dictionaries it merges itself, never in its siblings here, so each file merges what it uses
+     (Controls.Base.xaml brings Metrics and Typography). tools/check-xaml-resources.py checks that. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ResourceDictionary.MergedDictionaries>

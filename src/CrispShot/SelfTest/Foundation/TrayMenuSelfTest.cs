@@ -67,9 +67,10 @@ internal sealed class TrayMenuSelfTest : ISelfTest
         menu.Placement = PlacementMode.AbsolutePoint;
         menu.HorizontalOffset = 100;
         menu.VerticalOffset = 100;
-        menu.IsOpen = true;
         try
         {
+            // Inside the try: if the template throws while opening, the half-open popup must still be closed.
+            menu.IsOpen = true;
             ctx.WaitUntil(() => PresentationSource.FromVisual(menu) != null, TimeSpan.FromSeconds(2));
             ctx.DoEvents();
             ctx.PumpFor(TimeSpan.FromMilliseconds(300));

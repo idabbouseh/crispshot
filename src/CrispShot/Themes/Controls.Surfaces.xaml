@@ -3,6 +3,12 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:t="clr-namespace:CrispShot.Themes">
 
+    <!-- WPF resolves a StaticResource only in this dictionary and the ones it merges (not in
+         sibling dictionaries of Theme.xaml), so every dependency is merged here. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Controls.Buttons.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
     <!-- ===== Card: <Border Style="{StaticResource CardStyle}"> ... </Border> ===== -->
     <Style x:Key="CardStyle" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />

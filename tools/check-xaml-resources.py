@@ -4,8 +4,9 @@
 Fails (exit 1) when:
   * a {StaticResource X} / {DynamicResource X} key is defined neither in the theme dictionaries
     nor in the same file (or a dictionary that file merges by Source);
-  * a StaticResource is used before its definition: later in the same file, or in a theme
-    dictionary that comes later in merge order (colours, then Themes/Theme.xaml's list);
+  * a StaticResource is used before its definition in the same file, or a theme dictionary uses
+    a StaticResource from a dictionary it does not merge itself (WPF does not look in sibling
+    merged dictionaries, so each theme file merges what it uses);
   * a colour token (anything in Themes/Colors.*.xaml) is referenced with StaticResource
     (colours must be DynamicResource so the theme can switch live);
   * a file defines the same x:Key twice in one dictionary;
@@ -132,11 +133,8 @@ def main():
         diff = sorted(colour_keys ^ files[light].keys)
         errors.append("Colors.Dark.xaml and Colors.Light.xaml differ in keys: %s" % ", ".join(diff))
 
-    # Keys available (for StaticResource) before each theme dictionary loads.
-    available_before = {}
     acc = set()
     for p in order:
-        available_before[p] = set(acc)
         acc |= files[p].keys
     theme_keys = acc | (files[light].keys if light in files else set())
     position = {p: i for i, p in enumerate(order)}
@@ -147,12 +145,7 @@ def main():
 
     for p, f in sorted(files.items()):
         is_theme = p in position or p == light
-        merged = set()
-        for source in f.sources:
-            sp = os.path.normpath(os.path.join(os.path.dirname(p), source.split(";component/")[-1].lstrip("/")
-                                               if ";component/" in source else source))
-            if sp in files:
-                merged |= files[sp].keys
+        merged = merged_keys(files, p)
         defined_here = set()
         later_here = f.keys
         for ev in f.events:
@@ -174,12 +167,12 @@ def main():
             if key in defined_here or key in merged:
                 continue
             if is_theme:
-                if p in position and key in available_before[p]:
-                    continue
+                # WPF resolves a StaticResource in a dictionary file only against that file and
+                # the dictionaries it merges, not against its siblings in Theme.xaml.
                 if key in later_here:
                     errors.append("%s: StaticResource %s is used before its definition in this file" % (where, key))
                 elif key in theme_keys:
-                    errors.append("%s: StaticResource %s comes from a dictionary merged later" % (where, key))
+                    errors.append("%s: StaticResource %s comes from a dictionary this file does not merge" % (where, key))
                 else:
                     errors.append("%s: StaticResource %s is not defined" % (where, key))
             else:
@@ -221,6 +214,19 @@ def main():
         return 1
     print("check-xaml-resources: OK (%d XAML files, %d theme keys)" % (len(files), len(theme_keys)))
     return 0
+
+
+def merged_keys(files, path, seen=None):
+    """Keys of every dictionary the file merges by Source, transitively."""
+    seen = set() if seen is None else seen
+    keys = set()
+    for source in files[path].sources:
+        sp = os.path.normpath(os.path.join(os.path.dirname(path), source.split(";component/")[-1].lstrip("/")
+                                           if ";component/" in source else source))
+        if sp in files and sp not in seen:
+            seen.add(sp)
+            keys |= files[sp].keys | merged_keys(files, sp, seen)
+    return keys
 
 
 def split_args(args):

@@ -3,6 +3,12 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:t="clr-namespace:CrispShot.Themes">
 
+    <!-- WPF resolves a StaticResource only in this dictionary and the ones it merges (not in
+         sibling dictionaries of Theme.xaml), so every dependency is merged here. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Controls.Base.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
     <!-- Placeholder: <TextBox t:TextBoxHelper.Placeholder="File name pattern" /> -->
     <ControlTemplate x:Key="TextBoxTemplate" TargetType="TextBox">
         <Grid SnapsToDevicePixels="True">

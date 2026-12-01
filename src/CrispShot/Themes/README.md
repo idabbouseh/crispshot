@@ -24,8 +24,9 @@ states, a visible keyboard focus ring.
    every control template. Use the keyed text styles.
 6. **Glyphs come from `Glyphs`** (`Themes/Glyphs.cs`), shown in `IconFontFamily`.
 7. Run `python3 tools/check-xaml-resources.py` after touching XAML. It checks every
-   `StaticResource`/`DynamicResource` key, merge order, StaticResource colour use, duplicate keys,
-   and string keys passed to `FindResource`/`TryFindResource`/`SetResourceReference` in C#.
+   `StaticResource`/`DynamicResource` key, that theme files merge what they use, StaticResource
+   colour use, duplicate keys, and string keys passed to `FindResource`/`TryFindResource`/
+   `SetResourceReference` in C#.
 
 Namespaces used in the snippets:
 
@@ -42,6 +43,11 @@ xmlns:t="clr-namespace:CrispShot.Themes"
 2. `Theme.xaml`, which merges in order: `Metrics`, `Typography`, `Controls.Base`,
    `Controls.Buttons`, `Controls.Toggles`, `Controls.Text`, `Controls.ComboBox`,
    `Controls.Slider`, `Controls.Menus`, `Controls.Lists`, `Controls.Surfaces`, `FluentWindow`.
+
+Inside a resource dictionary file WPF resolves `StaticResource` only against that file and the
+dictionaries it merges itself, never against sibling dictionaries, so each theme file merges what
+it uses (`Controls.Base` brings `Metrics` and `Typography`). A feature's own `ResourceDictionary`
+file that uses theme keys with `StaticResource` must do the same, or use `DynamicResource`.
 
 Your own window or user-control XAML can use any key below without merging anything.
 
