@@ -56,6 +56,10 @@ public enum SelectionMode { Capture, CaptureAndEdit, Ocr, Record, Scroll }
 
 public sealed class SelectionRequest
 {
+    public SelectionRequest()
+    {
+    }
+
     public SelectionRequest(SelectionMode mode) => Mode = mode;
 
     public SelectionMode Mode { get; set; }

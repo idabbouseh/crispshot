@@ -3,7 +3,9 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using CrispShot.Core.Settings;
 using CrispShot.Shell;
+using CrispShot.Themes;
 
 namespace CrispShot.SelfTest.Foundation;
 
@@ -30,22 +32,20 @@ internal sealed class TrayMenuSelfTest : ISelfTest
         var region = items.First(i => (string)i.Tag == ActionIds.CaptureRegion);
         ctx.Note("Capture region shows hotkey text \"" + region.InputGestureText + "\".");
 
-        menu.Placement = PlacementMode.AbsolutePoint;
-        menu.HorizontalOffset = 100;
-        menu.VerticalOffset = 100;
-        menu.IsOpen = true;
+        // Snapshot the opened menu in both themes for the visual review.
         try
         {
-            ctx.WaitUntil(() => PresentationSource.FromVisual(menu) != null, TimeSpan.FromSeconds(2));
-            ctx.DoEvents();
-            ctx.PumpFor(TimeSpan.FromMilliseconds(300));
-            var root = PresentationSource.FromVisual(menu)?.RootVisual;
-            ctx.Require(root != null, "the opened menu has a presentation source");
-            ctx.SaveSnapshot("tray-menu-" + Themes.ThemeManager.Current.ToString().ToLowerInvariant(), root!);
+            foreach (bool dark in new[] { true, false })
+            {
+                ThemeManager.SetPreference(dark);
+                ctx.DoEvents();
+                SnapshotOpenMenu(ctx, services.Tray.CreateMenu(), "tray-menu-" + (dark ? "dark" : "light"));
+            }
         }
         finally
         {
-            menu.IsOpen = false;
+            var theme = services.Settings.General.Theme;
+            ThemeManager.SetPreference(theme == ThemePreference.System ? (bool?)null : theme == ThemePreference.Dark);
         }
 
         foreach (int size in new[] { 16, 20, 24, 32, 48 })
@@ -60,5 +60,27 @@ internal sealed class TrayMenuSelfTest : ISelfTest
         ctx.Check(services.Tray.IsRecording, "SetRecording(true) shows the recording state");
         services.Tray.SetRecording(false, null);
         ctx.Check(!services.Tray.IsRecording && !stopped, "SetRecording(false) restores the icon");
+    }
+
+    private static void SnapshotOpenMenu(SelfTestContext ctx, ContextMenu menu, string name)
+    {
+        menu.Placement = PlacementMode.AbsolutePoint;
+        menu.HorizontalOffset = 100;
+        menu.VerticalOffset = 100;
+        menu.IsOpen = true;
+        try
+        {
+            ctx.WaitUntil(() => PresentationSource.FromVisual(menu) != null, TimeSpan.FromSeconds(2));
+            ctx.DoEvents();
+            ctx.PumpFor(TimeSpan.FromMilliseconds(300));
+            var root = PresentationSource.FromVisual(menu)?.RootVisual;
+            ctx.Require(root != null, "the opened menu has a presentation source");
+            ctx.SaveSnapshot(name, root!);
+        }
+        finally
+        {
+            menu.IsOpen = false;
+            ctx.DoEvents();
+        }
     }
 }

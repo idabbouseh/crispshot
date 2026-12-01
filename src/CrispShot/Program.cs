@@ -22,7 +22,18 @@ internal static class Program
 
         var request = CommandLineParser.Parse(args);
         if (request.Kind == CommandKind.SelfTest) return RunApp(request, null);
-        if (request.Kind == CommandKind.Edit) request = CommandLineRequest.ForEdit(Path.GetFullPath(request.FilePath!));
+        if (request.Kind == CommandKind.Edit)
+        {
+            // Resolve relative paths here: the running instance has a different working folder.
+            try
+            {
+                request = CommandLineRequest.ForEdit(Path.GetFullPath(request.FilePath!));
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            {
+                request = CommandLineRequest.Invalid("Not a valid file path: " + request.FilePath);
+            }
+        }
 
         var instance = SingleInstance.TryAcquire();
         if (instance == null)
