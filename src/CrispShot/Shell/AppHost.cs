@@ -15,6 +15,7 @@ namespace CrispShot.Shell;
 public sealed class AppHost : IDisposable
 {
     private readonly List<IFeatureModule> _modules = new List<IFeatureModule>();
+    private ThemePreference _appliedTheme;
     private bool _disposed;
 
     private AppHost(AppServices services) => Services = services;
@@ -39,7 +40,7 @@ public sealed class AppHost : IDisposable
         ThemeManager.Initialize(app, ToForceDark(store.Current.General.Theme));
 
         var services = new AppServices(Dispatcher.CurrentDispatcher, store) { IsSelfTest = isSelfTest };
-        var host = new AppHost(services);
+        var host = new AppHost(services) { _appliedTheme = store.Current.General.Theme };
         foreach (var module in FeatureCatalog.CreateAll())
         {
             if (ErrorGuard.Run("Starting the " + module.Name + " feature", () => module.Initialize(services)))
@@ -104,7 +105,11 @@ public sealed class AppHost : IDisposable
     private void OnSettingsChanged(object? sender, EventArgs e)
     {
         var s = Services.Settings;
-        Services.Guard("Applying the theme", () => ThemeManager.SetPreference(ToForceDark(s.General.Theme)));
+        if (s.General.Theme != _appliedTheme)
+        {
+            _appliedTheme = s.General.Theme;
+            Services.Guard("Applying the theme", () => ThemeManager.SetPreference(ToForceDark(s.General.Theme)));
+        }
         Services.Guard("Registering hotkeys", Services.SyncHotkeys);
         if (!Services.IsSelfTest && s.General.StartWithWindows != Autostart.IsEnabled)
         {

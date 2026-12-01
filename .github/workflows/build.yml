@@ -1,0 +1,103 @@
+name: build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Prepare display and optional Windows features
+        shell: powershell
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force; Write-Host "Display set to 1920x1080" }
+          catch { Write-Warning "Set-DisplayResolution failed: $_" }
+          try { Install-WindowsFeature Server-Media-Foundation -ErrorAction Stop | Out-Host }
+          catch { Write-Warning "Media Foundation not installed: $_" }
+          try { Add-WindowsCapability -Online -Name "Language.OCR~~~en-US~0.0.1.0" -ErrorAction Stop | Out-Host }
+          catch { Write-Warning "OCR language not installed: $_" }
+          exit 0
+
+      - name: Build
+        shell: pwsh
+        run: dotnet build src/CrispShot/CrispShot.csproj -c Release --artifacts-path .artifacts
+
+      - name: Unit tests and guards (net10.0 and net48)
+        shell: pwsh
+        run: |
+          $env:CRISPSHOT_EXE = (Resolve-Path .artifacts/bin/CrispShot/release/CrispShot.exe).Path
+          dotnet test tests/CrispShot.Core.Tests/CrispShot.Core.Tests.csproj -c Release --artifacts-path .artifacts --logger "trx;LogFilePrefix=tests"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Self-test
+        id: selftest
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "selftest"
+          $exe = (Resolve-Path .artifacts/bin/CrispShot/release/CrispShot.exe).Path
+          $p = Start-Process -FilePath $exe -ArgumentList @("--selftest", "`"$out`"") -Wait -PassThru
+          Write-Host "Self-test exit code: $($p.ExitCode)"
+          if (Test-Path "$out/report.md") { Get-Content "$out/report.md" | Add-Content $env:GITHUB_STEP_SUMMARY }
+          else { "Self-test wrote no report (exit code $($p.ExitCode))." | Add-Content $env:GITHUB_STEP_SUMMARY }
+          "dir=$out" | Add-Content $env:GITHUB_OUTPUT
+          exit $p.ExitCode
+
+      - name: Upload exe
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: CrispShot-exe
+          path: .artifacts/bin/CrispShot/release/CrispShot.exe
+          if-no-files-found: warn
+
+      - name: Upload self-test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: selftest
+          path: ${{ runner.temp }}/selftest
+          if-no-files-found: warn
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: .artifacts/**/*.trx
+          if-no-files-found: ignore
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: CrispShot-exe
+          path: dist
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$env:GITHUB_REF_NAME" dist/CrispShot.exe --repo "$env:GITHUB_REPOSITORY" --title "$env:GITHUB_REF_NAME" --generate-notes
