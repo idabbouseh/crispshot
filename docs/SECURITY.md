@@ -1,0 +1,360 @@
+# CrispShot security review notes
+
+This document is for an IT or security reviewer deciding whether CrispShot may be used on managed
+Windows laptops. It describes what the tool does and does not do, where data goes, every location
+it writes to, every Windows API it calls and why, what it never does, how those claims are
+enforced and how to check them independently, how the release is built, and the known limitations.
+Every statement here was checked against the source code at the time of writing; file paths are
+given so you can check them too. Where something has not been verified, this document says so.
+
+## Contents
+
+- [Summary](#summary)
+- [What CrispShot does](#what-crispshot-does)
+- [Data flows](#data-flows)
+- [Where it writes](#where-it-writes)
+- [What it reads from the system](#what-it-reads-from-the-system)
+- [Windows APIs used](#windows-apis-used)
+- [What it never does](#what-it-never-does)
+- [How the claims are enforced](#how-the-claims-are-enforced)
+- [How to verify independently](#how-to-verify-independently)
+- [Build and release](#build-and-release)
+- [Known limitations and caveats](#known-limitations-and-caveats)
+
+## Summary
+
+- One unsigned, portable `CrispShot.exe` (about 1 MB), a .NET Framework 4.8 WPF/WinForms app.
+  No installer, no services, no drivers, no other files. It runs as the signed-in user with the
+  manifest level `asInvoker`.
+- No network code. No uploads, update checks or telemetry. A test fails the build if the exe
+  references networking types, assemblies or DLLs.
+- No keyboard or mouse hooks. Global shortcuts use `RegisterHotKey`. A test fails the build if the
+  exe imports `SetWindowsHookEx`.
+- Writes only to: the captures folder (default `Pictures\CrispShot`), `%APPDATA%\CrispShot` (or a
+  `settings.json` next to the exe), `%LOCALAPPDATA%\CrispShot`, and one HKCU `Run` value that
+  exists only while the user has turned on Start with Windows.
+- Synthetic input (`SendInput`) is sent only during a scrolling capture the user started.
+- No third-party runtime libraries. Only .NET Framework 4.8 in-box assemblies and Windows APIs.
+- Test status: built and unit-tested on Linux and on a GitHub-hosted Windows Server 2025 runner,
+  where the app's built-in self-test runs on a real desktop. Not yet confirmed on a physical
+  laptop, on mixed-DPI multi-monitor setups, or under corporate endpoint protection.
+
+## What CrispShot does
+
+CrispShot runs as a tray icon. On a global shortcut or a tray menu choice it can:
+
+- take a screenshot of a region, a window or one monitor, using GDI `BitBlt` from the screen;
+- copy it to the clipboard, save it to the captures folder, and show a preview window;
+- open an image in its own annotation editor and save the flattened result as PNG or JPG;
+- record a screen region to MP4 (Windows Media Foundation H.264 encoder) or GIF (its own encoder),
+  video only, no audio;
+- capture a long page by scrolling the window under the selection and stitching the frames;
+- recognise text in a region with the Windows built-in OCR engine (`Windows.Media.Ocr`) and copy
+  it to the clipboard;
+- show an image as an always-on-top "pinned" window.
+
+Nothing is captured unless the user starts a capture with a shortcut, the tray icon or the command
+line.
+
+Command line (also forwarded to an already running instance): `capture region|window|fullscreen|scroll`,
+`record`, `ocr`, `settings`, `edit <file>`, and `--selftest <dir> [--filter <text>]` (see
+[Self-test mode](#self-test-mode)). Source: `src/CrispShot/Core/CommandLine/CommandLineParser.cs`.
+
+## Data flows
+
+Nothing leaves the machine through CrispShot. All processing (capture, annotation, encoding,
+stitching, text recognition) happens in the process, on the local machine.
+
+Captured content goes only where the user's action or settings send it:
+
+| Destination | When | Notes |
+|---|---|---|
+| Clipboard | After each screenshot (setting **Copy to clipboard**, on by default); on Copy in the preview, editor or pin; after text grab (setting **Copy text automatically**, on by default); "Copy file" for recordings (as a file drop); the overlay's colour picker (a `#RRGGBB` string). | Standard clipboard. If the user has turned on Windows clipboard history or cloud clipboard, Windows handles that copy; CrispShot does not set the clipboard formats that opt out of clipboard history. |
+| Captures folder | After each screenshot (setting **Save to file**, on by default); every finished recording. | Default `Pictures\CrispShot\<yyyy>-<MM>`. See the OneDrive caveat in [Known limitations](#known-limitations-and-caveats). |
+| A file the user chooses | Save as in the preview, editor or pin window. | Standard Save dialog. |
+| Another app | Only when the user drags the preview into it, or pastes. | The drag provides a PNG file path (the saved capture, or a copy in the temp folder). |
+| Log file | Always, for events and errors. | Contains timings, sizes, counts, error messages and file paths. By design it does not contain window titles, clipboard contents, recognised text or image content (`src/CrispShot/Platform/Log.cs`). File paths include the Windows user name and, if the user put `{title}` in the file name pattern, a window title. |
+
+Window titles and process names are read for two purposes only: to highlight and outline the
+window under the pointer during selection, and to fill the `{title}` and `{process}` tokens of the
+file name pattern. The default pattern uses neither.
+
+Text recognition uses `Windows.Media.Ocr`, the on-device engine that ships with Windows, called
+through reflection (see [Windows Runtime](#windows-runtime-ocr)). CrispShot passes it the selected
+pixels and receives text; no other component is involved.
+
+## Where it writes
+
+These are all the locations CrispShot writes to in normal use. They come from
+`src/CrispShot/Platform/Paths.cs`, `Platform/SettingsStore.cs`, `Platform/Log.cs`,
+`Platform/ImageCodec.cs`, `Platform/Autostart.cs`, `Shell/CaptureCoordinator.cs`,
+`Features/Recording/RecordingController.cs` and `Features/Toast/ToastService.cs`.
+
+### Files and folders
+
+| Location | Contents | Written when |
+|---|---|---|
+| Captures folder: setting `Capture.SaveFolder`; empty (default) means `Pictures\CrispShot`, following a redirected Pictures folder. Monthly subfolder `<yyyy>-<MM>` unless `Capture.MonthlySubfolders` is off. A relative path is resolved against the exe's folder; environment variables are expanded. | Screenshots (`Screenshot <date> <time>.png` or `.jpg` by default) and recordings (`Recording <date> <time>.mp4` or `.gif`). Images are written to a hidden `.<guid>.tmp` file in the same folder and then renamed. | Every screenshot when **Save to file** is on; every finished recording; editor Save, which overwrites the capture's file. |
+| `%APPDATA%\CrispShot\settings.json` | Preferences only: switches, numbers, hotkey bindings, the last colour and size per editor tool, the OCR language tag, the captures folder path. No captured content. | Shortly after a setting changes, and on exit. Written to `settings.json.<ticks>.tmp` and then swapped in (`File.Replace`). |
+| `%APPDATA%\CrispShot\settings.json.bad` | A copy of a settings file that could not be parsed. | Only when the settings file is corrupt. |
+| `settings.json` next to `CrispShot.exe` (portable mode) | Same as above. Used instead of `%APPDATA%` only if this file already exists; CrispShot never creates it. | Same as above. |
+| `%LOCALAPPDATA%\CrispShot\logs\crispshot.log`, `crispshot.1.log`, `crispshot.2.log` | Text log, 1 MB per file, three files kept. | Continuously. Also in portable mode. |
+| `%LOCALAPPDATA%\CrispShot\temp\` | Recordings while they are being encoded (moved into the captures folder when finished); a PNG when a capture is dragged out of the preview before it has been saved. | During recording and drag. Files older than one day are deleted at startup. |
+| A path the user picks in a Save dialog | The image. | On Save as. |
+| Recycle Bin | A recording the user deletes from its preview (`SHFileOperation` with undo). | On Delete in a recording preview. |
+
+### Registry
+
+| Key | Value | Data | Written when |
+|---|---|---|---|
+| `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` | `CrispShot` (REG_SZ) | The quoted full path of the exe, for example `"C:\Users\<user>\Documents\Tools\CrispShot.exe"` | Created only when the user turns on **Start with Windows** (off by default); deleted when they turn it off. |
+
+There are no other registry writes. No HKLM access of any kind. Source:
+`src/CrispShot/Platform/Autostart.cs`; the only call sites are the settings change handler in
+`Shell/AppHost.cs`, which is skipped in self-test mode.
+
+### Other system objects
+
+| Object | Purpose |
+|---|---|
+| Named mutex `Local\CrispShot.SingleInstance` | One instance per user session. |
+| Message-only windows `CrispShot.Ipc`, `CrispShot.Hotkeys`, `CrispShot.ScrollEsc`, and a hidden helper window `CrispShot.TrayHelper` | Receiving forwarded command lines (`WM_COPYDATA`), hotkey messages and the tray menu. |
+| Tray icon (`NotifyIcon`) | The user interface. |
+| Global hotkeys (`RegisterHotKey`) | The configured shortcuts, released on exit. Esc is registered only while a scrolling capture runs. |
+
+## What it reads from the system
+
+| What | Why | Source |
+|---|---|---|
+| Screen pixels (`BitBlt` from the screen DC) | Screenshots, recording frames, scrolling capture frames. | `Platform/ScreenCapturer.cs`, `Features/Recording/FrameGrabber.cs` |
+| Top-level window list, titles, class names, bounds, styles, cloaked state | Window detection in the overlay; active-window capture; `{title}` token. | `Platform/WindowFinder.cs` |
+| Process image name of a window's process (`OpenProcess` with `PROCESS_QUERY_LIMITED_INFORMATION`, then `QueryFullProcessImageName`) | The `{process}` file name token. No memory of other processes is read. | `Platform/WindowFinder.cs` |
+| Clipboard image | Only for "Pin clipboard image" and "Edit clipboard image". | `Platform/ClipboardService.cs` |
+| `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` | Follow light or dark mode. | `Themes/ThemeManager.cs` |
+| `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent\AccentPalette`, `HKCU\Software\Microsoft\Windows\DWM\AccentColor` | Follow the accent colour. | `Themes/AccentShades.cs` |
+| `HKCU\...\CurrentVersion\Run\CrispShot` | Show the real Start with Windows state. | `Platform/Autostart.cs` |
+| Monitor layout and DPI; free disk space of the recording folders | Placement and scaling; stop recording below 200 MB free. | `Platform/Monitors.cs`, `Features/Recording/RecordingSession.cs` |
+| Installed OCR languages | Text grab. | `Features/Ocr/WindowsOcr.cs` |
+
+## Windows APIs used
+
+This list was generated from every `[DllImport]` and `[ComImport]` declaration in `src/` (86
+`DllImport` declarations). To regenerate it: `grep -rn "DllImport\|ComImport" src`. All calls are
+made from the CrispShot process on its own behalf; none targets another process except where noted.
+
+### P/Invoke
+
+| DLL | Functions | Used for |
+|---|---|---|
+| user32 | `RegisterHotKey`, `UnregisterHotKey` | Global shortcuts; Esc during a scrolling capture. |
+| user32 | `EnumWindows`, `GetWindowText`, `GetWindowTextLength`, `GetClassName`, `GetWindowThreadProcessId`, `GetWindowLong`, `GetWindowRect`, `GetLayeredWindowAttributes`, `IsWindow`, `IsWindowVisible`, `IsIconic`, `GetAncestor`, `GetForegroundWindow`, `WindowFromPoint` | Finding and describing windows for window detection and active-window capture (read-only). |
+| user32 | `EnumDisplayMonitors`, `GetMonitorInfo`, `MonitorFromPoint`, `MonitorFromRect`, `MonitorFromWindow`, `GetDpiForWindow`, `GetSystemMetrics` | Monitor layout and DPI. |
+| user32 | `GetDC`, `ReleaseDC`, `GetCursorInfo`, `GetCursorPos`, `GetIconInfo`, `DrawIconEx`, `DestroyIcon` | Screen device context for capture; drawing the pointer into a capture when enabled; tray icon handles. |
+| user32 | `SetWindowPos`, `SetWindowLong`, `ShowWindow`, `SetWindowDisplayAffinity`, `PostMessage` | CrispShot's own windows only: placement in physical pixels, no-activate style, hiding, excluding its own transient windows from capture (`WDA_EXCLUDEFROMCAPTURE`), closing the tray menu. |
+| user32 | `SetForegroundWindow` | Bringing the overlay and tray menu forward; giving focus back to the previously active window after the overlay closes; in the Page Down / Down arrow scrolling method, refocusing the window being captured. |
+| user32 | `FindWindowEx`, `SendMessageTimeout`, `AllowSetForegroundWindow` | A second instance forwarding its command line to the first (`WM_COPYDATA` to CrispShot's own message window). |
+| user32 | `SendInput`, `SetCursorPos`, `MapVirtualKey` | Scrolling capture only: mouse-wheel or Page Down / Down arrow input, pointer parked in the capture area and restored afterwards. `Features/Scrolling/ScrollDrivers.cs`. |
+| user32 | `EnumThreadWindows`, `GetClassName`, `PostMessage` (in `Features/Settings/SettingsSelfTestSupport.cs`) | Self-test only: closing a dialog of CrispShot's own UI thread if a test leaves one open. |
+| gdi32 | `BitBlt`, `CreateCompatibleDC`, `CreateDIBSection`, `SelectObject`, `DeleteDC`, `DeleteObject`, `GdiFlush` | Screen capture and the overlay surface. |
+| gdi32 | `StretchBlt`, `SetStretchBltMode`, `SetBrushOrgEx` | Scaling recording frames that exceed the encoder limits. |
+| dwmapi | `DwmGetWindowAttribute` | Window frame bounds and cloaked state (read-only). |
+| dwmapi | `DwmSetWindowAttribute`, `DwmExtendFrameIntoClientArea`, `DwmFlush` | Own windows only: dark title bar, rounded corners, backdrop, hiding the overlay without animation, waiting for the next frame. |
+| shcore | `GetDpiForMonitor` | Monitor scale. |
+| shell32 | `ILCreateFromPath`, `ILFree`, `SHOpenFolderAndSelectItems` | "Open folder" with the file selected in Explorer. |
+| shell32 | `SHCreateItemFromParsingName` | Initial folder of the folder picker. |
+| shell32 | `SHFileOperationW` (`FO_DELETE` with `FOF_ALLOWUNDO`) | Moving a recording to the Recycle Bin from its preview. |
+| kernel32 | `OpenProcess` (`PROCESS_QUERY_LIMITED_INFORMATION` only), `QueryFullProcessImageName`, `CloseHandle` | The executable name of a window's process. |
+| kernel32 | `GetDiskFreeSpaceEx` | Stopping a recording when the disk is nearly full. |
+| kernel32 | `GetCurrentThreadId` | Self-test only (see above). |
+| winmm | `timeBeginPeriod(1)`, `timeEndPeriod(1)` | Accurate frame timing while a recording runs; released when it ends. |
+| mfplat | `MFStartup` (with `MFSTARTUP_NOSOCKET`, which skips Media Foundation's network stack), `MFShutdown`, `MFCreateAttributes`, `MFCreateMediaType`, `MFCreateSample`, `MFCreateMemoryBuffer` | MP4 recording. |
+| mfreadwrite | `MFCreateSinkWriterFromURL` | MP4 recording. The "URL" is a local file path in `%LOCALAPPDATA%\CrispShot\temp`. |
+| mfreadwrite | `MFCreateSourceReaderFromURL` | Self-test only: reading back a test MP4 (`Features/Recording/MediaFoundation/Mp4Reader.cs`). |
+
+### COM
+
+| Interface | Used for | Source |
+|---|---|---|
+| `IFileOpenDialog`, `IShellItem` (created from CLSID `DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7`, the Windows File Open dialog) | The folder picker for the captures folder setting. | `Features/Settings/FolderPicker.cs` |
+| `IMFAttributes`, `IMFMediaType`, `IMFSample`, `IMFMediaBuffer`, `IMFSinkWriter` | MP4 encoding with the Media Foundation Sink Writer. | `Features/Recording/MediaFoundation/MfInterop.cs` |
+| `IMFSourceReader` | Self-test only (reading back a test MP4). | same |
+| `IOleWindow` | Self-test only (finding the folder picker's window for a snapshot). | `Features/Settings/SettingsSelfTestSupport.cs` |
+
+### Windows Runtime (OCR)
+
+Text grab loads these Windows Runtime types by name through reflection, so there is no
+compile-time WinRT reference and no extra DLL: `Windows.Media.Ocr.OcrEngine`, `OcrResult`,
+`OcrLine`, `OcrWord`, `Windows.Globalization.Language`, `Windows.Graphics.Imaging.SoftwareBitmap`,
+`BitmapPixelFormat`, `BitmapAlphaMode`, plus the in-box .NET assembly `System.Runtime.WindowsRuntime`
+for buffer and async helpers. Source: `src/CrispShot/Features/Ocr/WindowsOcr.cs`. These are the
+only types loaded by name; the other reflection uses are `Activator.CreateInstance` on CrispShot's
+own settings classes, the self-test classes, and the File Open dialog CLSID above.
+
+### .NET Framework services
+
+Beyond the declarations above, CrispShot uses standard .NET Framework 4.8 classes that wrap Windows
+features: `Microsoft.Win32.Registry` (the reads and the one write listed above), the WinForms
+`Clipboard` and `NotifyIcon`, WPF and WinForms windows, `OpenFileDialog` and `SaveFileDialog`,
+OLE drag and drop (dragging a file out of the preview, dropping a file onto the editor),
+`SystemEvents.UserPreferenceChanged` (theme changes) and WPF/WIC image encoders.
+
+`Process.Start` (shell execute) is used in exactly three ways: to open a folder in Explorer, to open
+a finished recording in its default app from the recording preview, and to open the local Windows
+Settings page `ms-settings:easeofaccess-keyboard` when the user selects **Open keyboard settings**.
+No other process is started.
+
+## What it never does
+
+| Claim | How it is achieved | Enforced by |
+|---|---|---|
+| No network access of any kind: no HTTP, sockets, uploads, update checks or telemetry. | No networking code is written; no networking assembly is referenced. Media Foundation starts with `MFSTARTUP_NOSOCKET`. | Guard tests on the built exe (below). |
+| No keyboard or mouse hooks. | Global shortcuts use `RegisterHotKey`; the shortcut editor in Settings records keys from normal key events of its own focused window. The word "hook" in the source refers to WPF `HwndSource.AddHook`, which is a window procedure for CrispShot's own windows. | Guard test (no `SetWindowsHookEx` import). |
+| No elevation. | Manifest `requestedExecutionLevel level="asInvoker" uiAccess="false"` (`src/CrispShot/app.manifest`). No `runas`. | Review. |
+| No drivers, services, scheduled tasks, code injection, or reading other processes' memory. | None of the APIs that would do this are declared (no `WriteProcessMemory`, `CreateRemoteThread`, `ReadProcessMemory`, `LoadLibrary`, service or task APIs). `OpenProcess` asks only for `PROCESS_QUERY_LIMITED_INFORMATION`. | Review of the API list above. |
+| No third-party runtime code. | The app project has one package reference, `Microsoft.NETFramework.ReferenceAssemblies`, which provides compile-time reference assemblies only (`PrivateAssets="all"`, nothing ships). | Guard test: the build output folder contains only `CrispShot.exe`. |
+| Never changes Windows settings. | The only system-wide effect is the HKCU `Run` value the user opts into, and the temporary timer resolution during recording. For bare PrtScn the app explains the Windows setting and opens the Settings page; it does not change it. | Review. |
+| Never tries to defeat capture protection. | Captures use plain GDI `BitBlt`. Windows that use display affinity or protected video appear black, as in any capture tool. `SetWindowDisplayAffinity` is called only on CrispShot's own windows. | Review. |
+| No input sent to other apps except during a scrolling capture the user started. | `SendInput` and `SetCursorPos` are declared only in `Features/Scrolling/ScrollNative.cs` and called only by the scroll drivers while a scrolling capture runs; it stops on Esc, at the end of the page or at the configured limits. | Review. |
+
+## How the claims are enforced
+
+The repository's test project `tests/CrispShot.Core.Tests` contains two guard classes:
+
+- `Guards/ExeGuardTests.cs` reads the metadata of the built exe (path in the environment variable
+  `CRISPSHOT_EXE`) with `System.Reflection.Metadata` and fails if:
+  - any type reference is in the namespaces `System.Net`, `System.Web`, `Windows.Networking` or
+    `Windows.Web` (or below them);
+  - any referenced assembly has such a name;
+  - any P/Invoke module is `ws2_32`, `winhttp`, `wininet` or `urlmon`;
+  - any P/Invoke function name starts with `SetWindowsHookEx`;
+  - the exe's folder contains any file other than the exe.
+- `Guards/CoreSourceGuardTests.cs` scans `src/CrispShot/Core` (the platform-neutral code) and fails
+  if it uses `System.Windows`, `System.Drawing`, `Microsoft.Win32`, `DllImport`, `System.Net` and a
+  few runtime types unavailable on .NET Framework 4.8.
+
+Run them:
+
+```sh
+# Linux (builds the exe first and sets CRISPSHOT_EXE)
+./build.sh
+
+# Windows (PowerShell)
+dotnet build src/CrispShot/CrispShot.csproj -c Release --artifacts-path .artifacts
+$env:CRISPSHOT_EXE = (Resolve-Path .artifacts/bin/CrispShot/release/CrispShot.exe).Path
+dotnet test tests/CrispShot.Core.Tests/CrispShot.Core.Tests.csproj -c Release --artifacts-path .artifacts
+```
+
+CI runs the same tests on every pull request, every push to `main` and every release tag. A
+release is published only if the build job, including these tests and the self-test, succeeds.
+
+What the guards do not cover, so that a reviewer can weigh them correctly:
+
+- When `CRISPSHOT_EXE` is not set, the exe guard tests return without checking anything and are
+  reported as passed. CI and `build.sh` always set it.
+- They inspect static metadata. Code that loads types by name at run time would not be seen. The
+  only such loading in the source is the OCR code listed under
+  [Windows Runtime](#windows-runtime-ocr).
+- They do not check file or registry writes, elevation, or `SendInput` usage. Those rely on the
+  manifest and on source review, for which this document gives the file paths.
+
+## How to verify independently
+
+1. **Read the API surface.** `grep -rn "DllImport\|ComImport\|Process.Start\|Registry\." src`
+   lists every native import, COM interface, process launch and registry access. The tables above
+   should match.
+2. **Run the guards against the released exe.** Put the downloaded `CrispShot.exe` alone in an
+   empty folder, set `CRISPSHOT_EXE` to its path and run
+   `dotnet test tests/CrispShot.Core.Tests/CrispShot.Core.Tests.csproj` from a checkout of the
+   matching tag. This checks the binary you will deploy, not just the source.
+3. **Inspect the binary with your own tools.** P/Invoke imports of a .NET exe are stored in its
+   metadata (ImplMap and ModuleRef tables), not the native import table, so use a .NET disassembler
+   such as `ildasm` from the Windows SDK or ILSpy to list them and the referenced assemblies. The
+   exe has an embedded PDB, so decompiled code maps back to the source files.
+4. **Observe it running.** Process Monitor (filter on `CrispShot.exe`) shows file and registry
+   activity; a firewall rule or network monitor shows that the process opens no connections.
+5. **Compare the release with CI.** The release job publishes exactly the exe produced and tested
+   by the build job of the same workflow run (it downloads that run's artifact). You can download
+   the `CrispShot-exe` artifact from the Actions run of the tag and compare file hashes, for example
+   with `Get-FileHash CrispShot.exe`. The build is configured as deterministic
+   (`Deterministic=true`), but byte-for-byte reproduction of a local build has not been verified.
+
+### Self-test mode
+
+`CrispShot.exe --selftest <dir> [--filter <text>]` starts the app, runs the built-in checks on the
+real desktop and exits with code 0 only if none failed. It writes `report.md`, `report.json` and
+`snapshots\*.png` into `<dir>` and redirects settings, logs and captures into subfolders of `<dir>`,
+so it does not touch the user's settings, captures folder or the `Run` value. It does, however,
+show windows, register hotkeys, use the clipboard, and send synthetic scroll input to its own test
+window, so run it on a test machine or when nobody is working on the machine.
+
+## Build and release
+
+The workflow is `.github/workflows/build.yml`. It has read-only repository permissions by default
+and three jobs.
+
+**build** (runs on `windows-latest`, currently Windows Server 2025, for pull requests, pushes to
+`main`, `v*` tags and manual runs):
+
+1. `actions/checkout@v7`, then `actions/setup-dotnet@v6` with the SDK version from `global.json`
+   (10.0.100, rolling forward to the latest feature band).
+2. Tries to set the display to 1920 × 1080 and to add Media Foundation and the en-US OCR language
+   to the runner; failures are ignored.
+3. `dotnet build` of `src/CrispShot/CrispShot.csproj` in Release.
+4. A Python lint of the XAML resource keys (`tools/check-xaml-resources.py`).
+5. `dotnet test` of the unit and guard tests on net10.0 and net48, with `CRISPSHOT_EXE` set.
+6. The self-test; its exit code decides the job result, and `report.md` goes to the job summary.
+7. Uploads the exe, the self-test output and the test results as artifacts
+   (`actions/upload-artifact@v7`).
+
+**publish-results** (on `ubuntu-latest`, with `contents: write`) downloads the self-test artifact
+(`actions/download-artifact@v8`) and force-pushes it as a single commit to the `ci-results` branch
+of the repository, for review of the UI snapshots. It does not touch the exe.
+
+**release** (on `ubuntu-latest`, only for `v*` tags, after a successful build job, with
+`contents: write`) downloads the `CrispShot-exe` artifact and runs
+`gh release create <tag> dist/CrispShot.exe --generate-notes`. The release therefore contains
+`CrispShot.exe` and generated release notes, plus the source archives GitHub adds to every release.
+No checksum file or signature is published.
+
+The actions are referenced by major version tag (for example `@v7`), not pinned to a commit hash.
+Build-time NuGet packages: `Microsoft.NETFramework.ReferenceAssemblies` 1.0.3 (app and tests), and
+for tests only `Microsoft.NET.Test.Sdk` 18.12.0, `xunit` 2.9.3 and `xunit.runner.visualstudio`
+3.1.5. None of them ships in the exe. The Linux helper `tools/setup-linux-dotnet.sh` downloads the
+.NET SDK from `packages.microsoft.com` when `dotnet` is missing; it is not used by CI.
+
+## Known limitations and caveats
+
+- **The exe is not code-signed.** SmartScreen may warn on first run, and allow-listing must be by
+  hash or path rather than publisher. Each release has a different hash.
+- **It captures whatever is on screen**, like any screenshot tool, including other people's data
+  in open windows, notifications and chat pop-ups. Users are responsible for what they capture and
+  share. The user guide explains safe redaction (solid fill first) and that the unredacted original
+  is already on the clipboard and on disk until it is replaced.
+- **Captures may be synced.** The default captures folder is inside the user's Pictures folder and
+  follows its redirection. If Pictures is redirected to OneDrive or a network share, captures are
+  synced or stored there by Windows, not by CrispShot. Set **Captures folder** to a local path if
+  that is not wanted, or pre-configure it with a portable `settings.json`.
+- **Clipboard history.** If Windows clipboard history or cross-device clipboard is enabled by the
+  user or by policy, copied screenshots and recognised text can be kept or synced by Windows.
+- **Synthetic input.** During a scrolling capture the user started, CrispShot moves the pointer to
+  the middle of the selected area and sends mouse-wheel input there, or sends Page Down / Down
+  arrow key presses to the window that was active, after bringing it to the foreground. Windows
+  running elevated ignore this input. Endpoint protection that watches for `SendInput` may notice
+  it; this has not been tested.
+- **Start with Windows** is an opt-in HKCU `Run` value holding the exe path. If the user deletes the
+  exe without turning the option off, the value stays behind and points to a missing file.
+- **Window titles are read** (for window detection and the optional `{title}` file name token) but
+  are not logged or stored by default.
+- **Timer resolution.** While a recording runs, CrispShot requests a 1 ms system timer resolution
+  (`timeBeginPeriod`) for accurate frame timing and releases it when the recording ends.
+- **Single-instance messages.** Any process in the same user session can send CrispShot's message
+  window a command line, as a second instance does. The accepted commands are limited to starting
+  a capture, recording or text grab, opening Settings, and opening an image file in the editor;
+  self-test mode cannot be triggered this way.
+- **Not yet tested on real hardware.** Verification so far is unit tests on Linux and Windows and
+  the self-test on a GitHub-hosted Windows Server 2025 runner. Behaviour on physical laptops,
+  mixed-DPI multi-monitor setups, ARM64 devices, Windows 10, and under corporate endpoint protection
+  or application control has not been confirmed.
+- **Media Foundation.** MP4 recording needs the H.264 encoder that ships with Windows client
+  editions. Where it is missing, CrispShot records GIF instead and says so.
+- **HDR displays** can produce washed-out captures, because capture uses GDI.
