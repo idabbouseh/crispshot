@@ -32,12 +32,13 @@ internal static class HomeTestKit
         return ui!;
     }
 
-    /// <summary>Opens the main window at <paramref name="bounds"/> and waits for its first frame.</summary>
-    public static HomeWindow Open(SelfTestContext ctx, HomeUi ui, RectI bounds)
+    /// <summary>Opens the main window at its default size with its top-left corner at
+    /// <paramref name="at"/> and waits for its first frame.</summary>
+    public static HomeWindow Open(SelfTestContext ctx, HomeUi ui, PointI at)
     {
         ui.Show();
         var window = ui.Window!;
-        WindowUtil.SetBoundsPhysical(window, bounds);
+        WindowUtil.MovePhysical(window, at);
         window.Activate();
         ctx.DoEvents();
         var actual = WindowUtil.GetBoundsPhysical(window);
@@ -89,14 +90,14 @@ internal sealed class HomeWindowSelfTest : ISelfTest
         string captures = Path.Combine(ctx.WorkDir, "captures");
         Directory.CreateDirectory(empty);
         var expectedRecent = MakeCaptures(captures, 11);
-        var area = TestWindows.CentredRect(860, 640);
+        var area = TestWindows.CentredRect(900, 680);
         Window? backdrop = null;
         try
         {
             backdrop = TestWindows.ShowSolid(ctx, area, HomeTestKit.Backdrop, topmost: false);
             using (HomeTestKit.UseCapturesFolder(ctx, empty))
             {
-                var window = HomeTestKit.Open(ctx, ui, new RectI(area.X + 70, area.Y + 60, 720, 520));
+                var window = HomeTestKit.Open(ctx, ui, new PointI(area.X + 70, area.Y + 70));
                 ctx.Check(window.Title == AppInfo.Name, "the window is titled with the app name");
                 ctx.Check(window.ShowInTaskbar, "the main window has a taskbar button");
                 ctx.Check(window.MinWidth >= 500 && window.MinHeight >= 400 && window.ResizeMode == ResizeMode.CanResize, "resizable with a minimum size");
@@ -117,6 +118,10 @@ internal sealed class HomeWindowSelfTest : ISelfTest
                 ctx.WaitUntil(() => window.RecentLoads > 0, TimeSpan.FromSeconds(5));
                 ctx.Check(window.RecentEmptyShown && window.RecentItems.Count == 0, "an empty captures folder shows the empty state");
                 Snapshots(ctx, window, "empty");
+
+                window.DismissStartMenuOffer();
+                ctx.DoEvents();
+                ctx.Check(services.Settings.General.StartMenuOfferDone && !window.StartMenuOffer.IsOpen, "dismissing the Start menu offer closes it for good");
 
                 services.Settings.Capture.SaveFolder = captures;
                 int loads = window.RecentLoads;
@@ -200,12 +205,12 @@ internal sealed class HomeTileHidesSelfTest : ISelfTest
     public void Run(SelfTestContext ctx)
     {
         var ui = HomeTestKit.Ui(ctx);
-        var area = TestWindows.CentredRect(800, 600);
+        var area = TestWindows.CentredRect(820, 600);
         Window? backdrop = null;
         try
         {
             backdrop = TestWindows.ShowSolid(ctx, area, HomeTestKit.Backdrop, topmost: false);
-            var window = HomeTestKit.Open(ctx, ui, new RectI(area.X + 40, area.Y + 40, 720, 520));
+            var window = HomeTestKit.Open(ctx, ui, new PointI(area.X + 20, area.Y + 20));
             var bounds = WindowUtil.GetBoundsPhysical(window);
             IntPtr hwnd = new WindowInteropHelper(window).Handle;
             string? ran = null;

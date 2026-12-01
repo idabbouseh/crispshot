@@ -41,10 +41,12 @@ internal sealed class HomeWindow : FluentWindow
     {
         _services = services;
         Title = AppInfo.Name;
-        Width = 720;
-        Height = 520;
-        MinWidth = 600;
-        MinHeight = 420;
+        // Wide enough for the longest title beside three key caps; tall enough for the tiles and
+        // the recent captures without scrolling.
+        Width = 760;
+        Height = 540;
+        MinWidth = 680;
+        MinHeight = 440;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         ActionRunner = id => _services.Execute(id);
@@ -302,7 +304,8 @@ internal sealed class HomeWindow : FluentWindow
         {
             Content = grid,
             Tag = action.Id,
-            Height = 40,
+            Height = 36,
+            ToolTip = action.CurrentTitle,
             Padding = new Thickness(12, 0, 8, 0),
             Margin = new Thickness(0, 0, 0, 4),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -420,7 +423,7 @@ internal sealed class HomeWindow : FluentWindow
         Log.Info("Start menu offer accepted.");
     }
 
-    private void DismissStartMenuOffer()
+    internal void DismissStartMenuOffer()
     {
         if (_services.Settings.General.StartMenuOfferDone) return;
         _services.Store.Update(s => s.General.StartMenuOfferDone = true);
