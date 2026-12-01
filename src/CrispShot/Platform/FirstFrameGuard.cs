@@ -39,12 +39,13 @@ public static class FirstFrameGuard
     private const int Supersample = 4;
     // Below this client width or height the inner grid cells are too small to judge.
     private const int MinJudgedSize = Grid * 3;
-    // First look shortly after WPF's first frame (the present follows within a frame), a re-look one
-    // frame later before acting, and a second look later in case the first was too early to judge.
-    private const int FirstLookMs = 45;
+    // Looks are timed from the moment the window became visible: the first when a normal window has
+    // presented (measured 17 to 61 ms after Show), a re-look one frame later before acting, and a late
+    // look in case the first was too early to judge.
+    private const int FirstLookMs = 60;
     private const int ReLookMs = 25;
     private const int AfterRecoveryMs = 30;
-    private const int LateLookMs = 180;
+    private const int LateLookMs = 200;
     private static readonly ConditionalWeakTable<Window, State> States = new ConditionalWeakTable<Window, State>();
 
     /// <summary>Counts for the self-test report.</summary>
@@ -57,10 +58,11 @@ public static class FirstFrameGuard
         if (States.TryGetValue(window, out _)) return;
         var state = new State(window);
         States.Add(window, state);
-        window.ContentRendered += state.OnContentRendered;
+        // Every time the window becomes visible (first Show, or Show again after Hide: toasts and the
+        // recording bar are reused). ContentRendered is not used: a window without Content never raises it.
+        window.IsVisibleChanged += state.OnIsVisibleChanged;
         window.Closed += state.OnClosed;
-        // Attached after the first frame: check now.
-        if (window.IsVisible && window.IsLoaded) state.Start();
+        if (window.IsVisible) state.Begin();
     }
 
     /// <summary>Self-test only: leave this window alone (to observe the fault without the guard).</summary>
@@ -99,7 +101,7 @@ public static class FirstFrameGuard
             $"{Windows} windows guarded, {Checks} checks, {Unpainted} found unpainted, {Repaired} repaired " +
             $"({Redraws} RedrawWindow, {BackgroundToggles} background toggles, {Resizes} resizes), {GaveUp} gave up, " +
             $"{Unverifiable} could not be read back, {BlindRedraws} blind redraws for windows excluded from capture, {SmallBlindRedraws} for windows too small to judge; " +
-            $"slowest repair {WorstRepairMs} ms after the first frame";
+            $"slowest repair {WorstRepairMs} ms after the window became visible";
     }
 
     private sealed class State
@@ -118,7 +120,16 @@ public static class FirstFrameGuard
 
         public bool Suppressed { get; set; }
 
-        public void OnContentRendered(object? sender, EventArgs e) => Start();
+        public void OnIsVisibleChanged(object? sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (e.NewValue is true) Begin();
+            else
+            {
+                // Hidden: stop; the next Show starts a fresh round of looks.
+                _timer?.Stop();
+                _started = false;
+            }
+        }
 
         public void OnClosed(object? sender, EventArgs e)
         {
@@ -126,12 +137,17 @@ public static class FirstFrameGuard
             _timer?.Stop();
         }
 
-        public void Start()
+        /// <summary>The window has just become visible: look at it from now on.</summary>
+        public void Begin()
         {
             if (_started || Suppressed || _closed) return;
             _started = true;
+            _pendingConfirm = false;
+            _recoveries = 0;
+            _lateLookDone = false;
+            _unknowns = 0;
             Stats.Windows++;
-            _since.Start();
+            _since.Restart();
             Schedule(FirstLookMs);
         }
 
@@ -193,7 +209,7 @@ public static class FirstFrameGuard
                         Stats.Repaired++;
                         long ms = _since.ElapsedMilliseconds;
                         Stats.WorstRepairMs = Math.Max(Stats.WorstRepairMs, ms);
-                        Log.Info($"First frame repaired with {_recoveries} step(s), {ms} ms after the first frame.");
+                        Log.Info($"First frame repaired with {_recoveries} step(s), {ms} ms after the window became visible.");
                         _recoveries = 0;
                     }
                     if (!_lateLookDone)
