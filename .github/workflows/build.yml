@@ -61,7 +61,12 @@ jobs:
           $exe = (Resolve-Path .artifacts/bin/CrispShot/release/CrispShot.exe).Path
           $p = Start-Process -FilePath $exe -ArgumentList @("--selftest", "`"$out`"") -Wait -PassThru
           Write-Host "Self-test exit code: $($p.ExitCode)"
-          if (Test-Path "$out/report.md") { Get-Content "$out/report.md" | Add-Content $env:GITHUB_STEP_SUMMARY }
+          if (Test-Path "$out/report.md") {
+            Get-Content "$out/report.md" | Add-Content $env:GITHUB_STEP_SUMMARY
+            Write-Host "::group::Self-test report"
+            Get-Content "$out/report.md" | Write-Host
+            Write-Host "::endgroup::"
+          }
           else { "Self-test wrote no report (exit code $($p.ExitCode))." | Add-Content $env:GITHUB_STEP_SUMMARY }
           "dir=$out" | Add-Content $env:GITHUB_OUTPUT
           exit $p.ExitCode
@@ -89,6 +94,36 @@ jobs:
           name: test-results
           path: .artifacts/**/*.trx
           if-no-files-found: ignore
+
+  # Publishes the self-test report and UI snapshots of the latest run to the ci-results branch
+  # (one force-pushed commit, no history), so they can be reviewed with plain git. It is a
+  # separate job so the job that builds and runs the code keeps a read-only token.
+  publish-results:
+    if: always() && needs.build.result != 'cancelled' && needs.build.result != 'skipped'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: selftest
+          path: results
+
+      - name: Push to ci-results
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cd results
+          printf 'commit=%s\nrun=%s\nref=%s\n' "$HEAD_SHA" "$GITHUB_RUN_ID" "$GITHUB_REF" > RUN.txt
+          git init -q -b ci-results
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Self-test results for $HEAD_SHA (run $GITHUB_RUN_ID)"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-results
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
