@@ -29,7 +29,8 @@ network access.
 
 ## Get it
 
-1. Download `CrispShot.exe` from this repository's Releases page.
+1. Download `CrispShot.exe` from this repository's Releases page. Each release also lists the
+   file's SHA-256 hash; see [Publishing a release](#publishing-a-release) for how to check it.
 2. Put it in a folder you own, for example `Documents\Tools`, and run it. No installation and no
    admin rights are needed.
 3. The exe is not code-signed, so Windows SmartScreen may warn the first time. Select
@@ -62,9 +63,10 @@ in this repository check the built exe for networking and hook imports on every 
 explains how to verify the claims yourself.
 
 Current test status: the app is built and unit-tested on Linux and on a GitHub-hosted Windows
-Server 2025 runner, where a built-in self-test exercises it on a real desktop. It has not yet been
-confirmed on a physical laptop, on mixed-DPI multi-monitor setups, or under corporate endpoint
-protection.
+Server 2025 runner. On that runner the built-in self-test (36 checks) passes on a real desktop,
+including MP4 and GIF recording, scrolling capture, text recognition, the selection overlay and
+the editor's exported image. It has not yet been confirmed on a physical laptop, on mixed-DPI
+multi-monitor setups, under corporate endpoint protection, on Windows 10, or on ARM64.
 
 ## Build from source
 
@@ -79,6 +81,26 @@ You need the .NET SDK 10 (pinned in `global.json`).
   checks on the real desktop and writes `report.md`, `report.json` and `snapshots\*.png` to
   `<dir>`. It uses its own settings and captures folder inside `<dir>`.
 
+## Publishing a release
+
+Releases are published by the repository owner; no automation creates tags or releases.
+
+1. On GitHub, open **Releases**, then **Draft a new release**.
+2. Under **Choose a tag**, type a new tag starting with `v` (for example `v0.1.0`) and create it on
+   publish. Add a title and notes, then select **Publish release**.
+3. The new tag starts the `build` workflow. It builds the exe, runs the unit tests, guards and the
+   self-test, and only if all of them pass attaches `CrispShot.exe` and `CrispShot.exe.sha256` to
+   the release and adds the SHA-256 hash to its notes. If the files do not appear, the run in the
+   **Actions** tab shows which step failed.
+
+To check a download, a recipient runs this in PowerShell in the download folder and compares the
+result with the hash in the release notes or in `CrispShot.exe.sha256` (letter case does not
+matter):
+
+```powershell
+Get-FileHash CrispShot.exe -Algorithm SHA256
+```
+
 ## Repository layout
 
 ```
@@ -89,6 +111,6 @@ src/CrispShot/          the app (C#, .NET Framework 4.8, WPF and WinForms)
   Features/             Overlay, Toast, Pin, Editor, Recording, Scrolling, Ocr, Settings
   SelfTest/             the --selftest harness
 tests/CrispShot.Core.Tests/   unit tests and guard tests (xunit)
-docs/                   PLAN.md (spec), USER-GUIDE.md, SECURITY.md
+docs/                   PLAN.md (spec), USER-GUIDE.md, SECURITY.md, QUICK-START.txt
 .github/workflows/build.yml   CI: build, tests, self-test, release on a v* tag
 ```

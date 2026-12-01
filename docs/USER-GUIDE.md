@@ -69,7 +69,8 @@ CrispShot is already running.
 **Region capture.** When the screen freezes, move the mouse: the window under the pointer lights
 up with an outline. Click to capture that window, or press and drag to capture any rectangle. A
 label above the rectangle shows its size in pixels. The capture is taken when you release the
-mouse button. You can drag across several monitors.
+mouse button. You can drag across several monitors. CrispShot's own pinned images and editor
+windows can be click-selected too, like any other window.
 
 **Active window.** Alt+PrtScn takes the area of the screen where the active window is, exactly as
 it looks, including anything lying on top of it. If a CrispShot window is in front, it captures
@@ -87,7 +88,8 @@ the menu.
 
 ## Keys while selecting
 
-While the screen is frozen, a bar at the bottom of the screen shows the keys you can press.
+While the screen is frozen, a bar at the bottom of the monitor shows the keys you can press. It
+moves to the top when the pointer or the magnifier comes near it.
 
 | Key | What it does |
 |---|---|
@@ -112,7 +114,7 @@ Turn it off in Settings, Capture, **Show magnifier**.
 **Adjust before capture.** If you prefer to fine-tune the rectangle before it is taken, turn on
 Settings, Capture, **Adjust before capture**. The selection then stays on screen with handles: drag
 the handles or the middle, use the arrow keys to move it, and press Enter (or double-click inside
-it) to capture.
+it) to capture. The bar then shows Enter as **Confirm**.
 
 **Window detection.** If the window outlines get in your way, turn off Settings, Capture,
 **Detect windows**. A click then captures the whole monitor.
@@ -174,7 +176,9 @@ The bar under the toolbar changes with the tool: eight colour swatches plus a bo
 remembers the last colour and size for each tool.
 
 Everything you draw stays editable. With the Select tool you can move and resize shapes by their
-handles. Double-click a text note to change it.
+handles. Double-click a text note to change it; while you type, a dashed frame shows the text
+box. A thin line around the picture marks the edge of the image; it is not part of the copied or
+saved image.
 
 | Shortcut | What it does |
 |---|---|
@@ -188,7 +192,8 @@ handles. Double-click a text note to change it.
 | Arrow keys | Move the selected shape by 1 pixel; with Shift, by 10. |
 | Ctrl+mouse wheel, Ctrl+plus, Ctrl+minus | Zoom. |
 | Ctrl+0, Ctrl+1 | Fit to the window, actual size. |
-| Mouse wheel, Shift+mouse wheel, Space+drag | Scroll up and down, scroll sideways, pan. |
+| Mouse wheel, Shift+mouse wheel | Scroll up and down, scroll sideways. |
+| Middle-button drag, or Space+drag | Pan. |
 | Esc | Close. If there are unsaved changes, a bar asks whether to copy and close, close without saving, or keep editing. Pressing Esc again closes without saving. |
 
 The toolbar also has a **Pin** button. The copied and saved image is exactly what you see,
@@ -225,8 +230,9 @@ Things to watch:
 3. A thin border appears around the area and a small control bar next to it, showing the time.
    Neither appears in the recording.
 4. Use the bar to **Pause** and resume, **Stop and save**, or **Discard**. You can also stop by
-   clicking the tray icon (it shows a red dot while recording) or with the Record screen shortcut,
-   if you assigned one.
+   clicking the tray icon (it shows a red dot while recording), with the Record screen shortcut if
+   you assigned one, or from the tray menu: while recording, its entry reads **Stop recording**
+   with the elapsed time, and during the countdown **Cancel recording**.
 
 When it is done, a preview offers **Open**, **Open folder**, **Copy file** (paste it into a chat,
 an e-mail or a folder) and **Delete** (moves the file to the Recycle Bin).
@@ -258,7 +264,9 @@ Use this for a web page, a document or a list that is longer than the screen.
 2. Select the part of the window that scrolls (click a window to take all of it). Leave out fixed
    bars if you can.
 3. CrispShot moves the mouse pointer to the middle of the area and scrolls down step by step,
-   taking a picture each time. A small panel shows progress. Do not touch the mouse or keyboard
+   taking a picture each time. The first step uses Settings, Scrolling capture, **Wheel notches to
+   start with** (default 3); later steps adjust themselves and grow towards about half the height
+   of the area, and get smaller again if the pictures become hard to match. A small panel shows progress. Do not touch the mouse or keyboard
    while it runs.
 4. It stops by itself at the end of the page. Press **Esc** or select **Stop** to stop earlier; you
    keep what was captured so far.
@@ -273,8 +281,12 @@ Limits:
   while scrolling can stitch imperfectly. Sticky headers and footers are usually kept once.
 - It stops at Settings, Scrolling capture, **Maximum height** (default 30,000 pixels) or
   **Maximum frames** (default 200). You can raise both.
-- If the page does not move, set **Scroll with** to **Page down** (or **Down arrow**) and try
-  again. Those send key presses to the window that was active instead of the mouse wheel.
+- If a step seems to do nothing, CrispShot tries once more with a slightly bigger step before it
+  decides it has reached the end.
+- If the page does not move at all, set **Scroll with** to **Page down** (or **Down arrow**) and
+  try again. Those send key presses to the window that was active instead of the mouse wheel.
+  Page down always moves one page per step; Down arrow adjusts its step like the mouse wheel.
+- If the first scroll jumps too far, lower **Wheel notches to start with**.
 - Windows that run as administrator ignore scrolling from normal apps, so they cannot be captured
   this way.
 - The selected area must be at least 16 pixels wide and 64 pixels tall.
@@ -288,8 +300,9 @@ Limits:
 
 This uses the text recognition built into Windows; nothing is sent anywhere. It works with the
 languages installed in Windows. When more than one is installed, a language list appears in the
-result window; the language you pick is remembered. Settings, Text has **Copy text
-automatically** and **Enlarge small text** (both on), which helps with small fonts.
+result window; the language you pick there is remembered (there is no language setting in the
+Settings window). Settings, Text has **Copy text automatically** and **Enlarge small text** (both
+on), which helps with small fonts.
 
 ## Pin an image to the screen
 
@@ -357,14 +370,15 @@ names. If a name is already taken, CrispShot adds " (2)", " (3)" and so on. Choo
 Recordings use the same folder and monthly subfolders, but are always named
 `Recording 2026-12-01 143005.mp4` (or `.gif`).
 
-Settings, About shows the exact settings file in use and has an **Open log folder** button.
+Settings, About shows the exact settings file in use with a **Show file** button, and has an
+**Open log folder** button.
 
 ## Portable mode
 
 To keep the settings with the exe (for example on a USB stick, or to hand a teammate a
 pre-configured folder), put a file named `settings.json` in the same folder as `CrispShot.exe`. If
 you are starting fresh, the file can contain just `{}`. CrispShot then reads and saves its settings
-there instead of in `%APPDATA%`. Settings, About shows "(portable mode)" next to the settings file.
+there instead of in `%APPDATA%`. Settings, About then labels the settings file "Settings file (portable mode)".
 
 In portable mode a relative captures folder, such as `Captures`, is taken relative to the exe's
 folder. Log and temporary files still go to `%LOCALAPPDATA%\CrispShot`.
@@ -375,6 +389,10 @@ folder. Log and temporary files still go to `%LOCALAPPDATA%\CrispShot`.
 that key combination (some laptop utilities and other screenshot tools do this). Close that
 program and select **Try again** on the Hotkeys page, or choose different keys. Windows gives a
 global shortcut to whichever app asks first.
+
+**Start with Windows switches itself off again.** If Windows refuses the change to the startup
+entry, CrispShot shows "Could not turn on Start with Windows", puts the switch back to the real
+state and writes the details to the log.
 
 **Bare PrtScn opens Snipping Tool.** That is a Windows setting. If you assign PrtScn alone to a
 CrispShot action and it does not work, turn off "Use the Print screen key to open screen capture"
