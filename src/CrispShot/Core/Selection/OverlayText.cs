@@ -82,7 +82,7 @@ public static class HintBar
         {
             items.Add(new HintItem("", LabelFor(active), true, active));
         }
-        if (phase == SelectionPhase.Adjusting) items.Add(new HintItem("Enter", "Capture", false, null));
+        if (phase == SelectionPhase.Adjusting) items.Add(new HintItem("Enter", "Confirm", false, null));
         items.Add(new HintItem("Esc", "Cancel", false, null));
         return items;
     }

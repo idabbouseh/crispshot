@@ -1,9 +1,13 @@
 using System;
+using System.Collections.Generic;
+using System.Windows;
 using CrispShot.Core.Geometry;
 using CrispShot.Core.Imaging;
 using CrispShot.Features.Overlay;
 using CrispShot.Platform;
 using CrispShot.SelfTest;
+using CrispShot.SelfTest.Foundation;
+using CrispShot.Features.Toast;
 using CrispShot.Themes;
 
 namespace CrispShot.Features.Pin;
@@ -29,6 +33,7 @@ internal sealed class PinSelfTest : ISelfTest
                 image.SetPixel(x, y, ((x + y) & 1) == 0 ? 0xFF000000 : 0xFFFFFFFF);
 
         var previous = ThemeManager.Preference;
+        var backdrops = new List<Window>();
         bool first = true;
         try
         {
@@ -39,8 +44,11 @@ internal sealed class PinSelfTest : ISelfTest
                 string theme = dark ? "dark" : "light";
                 var work = Monitors.Primary.WorkArea;
                 var at = new PointI(work.X + 120, work.Y + 120);
+                var backdrop = TestWindows.ShowSolid(ctx, new RectI(work.X + 40, work.Y + 40, image.Width + 160, image.Height + 160),
+                    ScreenShots.Backdrop, topmost: false);
+                backdrops.Add(backdrop);
                 var pin = service.PinWindow(image, at);
-                ctx.PumpFor(TimeSpan.FromMilliseconds(400));
+                ScreenShots.Capture(ctx, "pin-screen-" + theme, false, pin);
                 ctx.Check(pin.ImageBounds == new RectI(at.X, at.Y, image.Width, image.Height),
                     "the image sits where it was pinned at its pixel size (" + pin.ImageBounds + ")");
                 var onScreen = ctx.Services.Capture.CaptureScreen(pin.ImageBounds);
@@ -50,11 +58,17 @@ internal sealed class PinSelfTest : ISelfTest
                 ctx.SaveSnapshot("pin-" + theme, pin.Card);
 
                 var menu = pin.ContextMenu;
-                menu.PlacementTarget = pin;
-                menu.IsOpen = true;
-                ctx.PumpFor(TimeSpan.FromMilliseconds(250));
-                ctx.SaveSnapshot("pin-menu-" + theme, menu);
-                menu.IsOpen = false;
+                try
+                {
+                    menu.PlacementTarget = pin;
+                    menu.IsOpen = true;
+                    ctx.PumpFor(TimeSpan.FromMilliseconds(250));
+                    ctx.SaveSnapshot("pin-menu-" + theme, menu);
+                }
+                finally
+                {
+                    menu.IsOpen = false;
+                }
 
                 pin.ZoomAt(1.25, pin.ImageBounds.Center);
                 ctx.DoEvents();
@@ -71,6 +85,8 @@ internal sealed class PinSelfTest : ISelfTest
                     first = false;
                 }
                 pin.Close();
+                backdrop.Close();
+                backdrops.Remove(backdrop);
                 ctx.DoEvents();
                 ctx.Check(service.Open.Count == 0, "closing removes the pin");
             }
@@ -79,6 +95,7 @@ internal sealed class PinSelfTest : ISelfTest
         {
             ThemeManager.SetPreference(previous);
             service.CloseAll();
+            foreach (var b in backdrops) b.Close();
         }
     }
 }

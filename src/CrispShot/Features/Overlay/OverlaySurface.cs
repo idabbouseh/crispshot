@@ -21,7 +21,11 @@ internal sealed class OverlaySurface : IDisposable
 
     private IntPtr _brightBitmap, _dimBitmap, _brightOld, _dimOld;
 
-    public OverlaySurface(PixelBuffer frozen, RectI bounds)
+    private Task? _fill;
+
+    /// <param name="fillInBackground">Copy and dim on the thread pool, so the caller can create
+    /// the overlay window meanwhile; call <see cref="WaitReady"/> before the first paint.</param>
+    public OverlaySurface(PixelBuffer frozen, RectI bounds, bool fillInBackground = false)
     {
         Frozen = frozen ?? throw new ArgumentNullException(nameof(frozen));
         if (frozen.Width != bounds.Width || frozen.Height != bounds.Height)
@@ -31,12 +35,29 @@ internal sealed class OverlaySurface : IDisposable
         {
             BrightDc = CreateDib(frozen.Width, frozen.Height, out _brightBitmap, out _brightOld, out IntPtr brightBits);
             DimDc = CreateDib(frozen.Width, frozen.Height, out _dimBitmap, out _dimOld, out IntPtr dimBits);
-            Fill(frozen, brightBits, dimBits);
+            if (fillInBackground) _fill = Task.Run(() => Fill(frozen, brightBits, dimBits));
+            else Fill(frozen, brightBits, dimBits);
         }
         catch
         {
             Dispose();
             throw;
+        }
+    }
+
+    /// <summary>Blocks until a background fill has finished (rethrows its failure).</summary>
+    public void WaitReady()
+    {
+        var fill = _fill;
+        if (fill == null) return;
+        _fill = null;
+        try
+        {
+            fill.Wait();
+        }
+        catch (AggregateException ex) when (ex.InnerExceptions.Count == 1)
+        {
+            throw ex.InnerExceptions[0];
         }
     }
 
@@ -56,6 +77,15 @@ internal sealed class OverlaySurface : IDisposable
 
     public void Dispose()
     {
+        // Never free the bitmaps while the fill may still write into them.
+        try
+        {
+            WaitReady();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Preparing the overlay image failed.", ex);
+        }
         Release(BrightDc, _brightOld, _brightBitmap);
         Release(DimDc, _dimOld, _dimBitmap);
         BrightDc = DimDc = IntPtr.Zero;

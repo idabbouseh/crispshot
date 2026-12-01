@@ -243,6 +243,7 @@ internal sealed class OverlaySnapshotSelfTest : ISelfTest
             "the hint bar follows the monitor under the cursor");
         ctx.Check(Math.Abs(rightFrame.HintBar.Height - 2 * leftFrame.HintBar.Height) <= 2,
             "the hint bar on the 200% monitor is twice as tall as on the 100% one");
+        ctx.Check(!rightFrame.HintBar.IntersectsWith(rightFrame.Magnifier), "the hint bar moves away from the magnifier");
         ctx.Check(Math.Abs(rightFrame.MagnifierCell - 2 * leftFrame.MagnifierCell) <= 1, "the magnifier scales with its monitor");
         ctx.Check(m.Selection == RectI.FromLTRB(-600, 500, 701, 641), "a drag across monitors keeps negative coordinates");
         int lx = -1000 - layout.VirtualBounds.X, ly = 820 - layout.VirtualBounds.Y;
@@ -346,6 +347,7 @@ internal sealed class OverlayLiveSelfTest : ISelfTest
             form.HandlePointerUp(end, PointerButton.Left);
         });
         ctx.Note("Overlay visible " + shownMs + " ms after the trigger (includes window enumeration and the screen freeze).");
+        if (selector.LastTimings != null) ctx.Note("Breakdown: " + selector.LastTimings + ".");
         ctx.Require(result != null, "the drag returned a selection");
         ctx.Check(result!.Rect == expected, "the selection is " + expected + " (got " + result.Rect + ")");
         ctx.Check(result.Mode == SelectionMode.Capture, "the mode is Capture");

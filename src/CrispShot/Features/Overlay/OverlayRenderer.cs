@@ -386,7 +386,7 @@ internal sealed class OverlayRenderer : IDisposable
             total += item;
         }
         total += spacing * Math.Max(0, state.Hints.Count - 1);
-        var bar = OverlayPlacement.HintBar(new SizeI(total, itemHeight + 2 * pad), monitor.Bounds, monitor.Px(24), state.Cursor);
+        var bar = OverlayPlacement.HintBar(new SizeI(total, itemHeight + 2 * pad), monitor.Bounds, monitor.Px(24), state.Cursor, frame.Magnifier);
         frame.HintBar = bar;
         int x = bar.X + pad;
         for (int i = 0; i < state.Hints.Count; i++)

@@ -96,6 +96,10 @@ public class SelectionGeometryTests
         var expected = new RectI(1920 + 760, 1080 - 24 - 40, 400, 40);
         Assert.Equal(expected, OverlayPlacement.HintBar(size, monitor, 24, new PointI(2000, 100)));
         Assert.Equal(new RectI(1920 + 760, 24, 400, 40), OverlayPlacement.HintBar(size, monitor, 24, new PointI(2880, 1030)));
+        // The magnifier hanging over the bar's place pushes it to the top as well.
+        var magnifier = new RectI(2600, 900, 150, 170);
+        Assert.Equal(new RectI(1920 + 760, 24, 400, 40), OverlayPlacement.HintBar(size, monitor, 24, new PointI(2580, 880), magnifier));
+        Assert.Equal(expected, OverlayPlacement.HintBar(size, monitor, 24, new PointI(2000, 100), new RectI(2000, 100, 150, 170)));
     }
 
     [Fact]

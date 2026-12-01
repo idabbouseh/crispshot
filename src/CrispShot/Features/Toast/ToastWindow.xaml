@@ -21,8 +21,8 @@
                     <Image x:Name="Thumbnail" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center"
                            RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock x:Name="PreviewGlyph" Style="{StaticResource IconTextStyle}" FontSize="{StaticResource TitleFontSize}"
-                               Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Visibility="Collapsed" />
+                               Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Top"
+                               Margin="0,24,0,0" Visibility="Collapsed" />
                     <Border x:Name="ActionBar" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="{StaticResource GapBelowSmall}"
                             Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrongStrokeBrush}" BorderThickness="1"
                             CornerRadius="{StaticResource ControlCornerRadius}" Padding="2" Visibility="Collapsed" Cursor="Arrow">
