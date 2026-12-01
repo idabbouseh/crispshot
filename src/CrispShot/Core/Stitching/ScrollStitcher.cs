@@ -73,7 +73,10 @@ public sealed class ScrollStitcher
     /// <summary>Height the result has right now.</summary>
     public int Height => _rows == null ? FrameHeight : _rows.Height + _bands.Bottom;
 
-    public StitchStep Add(PixelBuffer frame)
+    /// <summary>Adds the next frame. <paramref name="expectedStep"/> is how far the caller expects
+    /// the content moved (from the scroll it sent); 0 means "about as far as last time". It only
+    /// breaks ties between offsets that fit equally well (repeated content).</summary>
+    public StitchStep Add(PixelBuffer frame, int expectedStep = 0)
     {
         if (frame == null) throw new ArgumentNullException(nameof(frame));
         if (_first == null)
@@ -101,8 +104,8 @@ public sealed class ScrollStitcher
             // Mostly identical frames leave too little to align on; search the whole frame then.
             bool usable = h - raw.Top - raw.Bottom >= h / 4;
             alignment = usable
-                ? FrameAligner.FindOffset(prevHashes, hashes, raw.Top, h - raw.Bottom, 0, _options, NoiseFrom(h), NoiseTo(h))
-                : FrameAligner.FindOffset(prevHashes, hashes, 0, h, 0, _options, NoiseFrom(h), NoiseTo(h));
+                ? FrameAligner.FindOffset(prevHashes, hashes, raw.Top, h - raw.Bottom, expectedStep, _options, NoiseFrom(h), NoiseTo(h))
+                : FrameAligner.FindOffset(prevHashes, hashes, 0, h, expectedStep, _options, NoiseFrom(h), NoiseTo(h));
             if (alignment.Status != AlignStatus.Aligned) return Final(alignment);
             var bands = FrameAligner.TrimBands(prevHashes, hashes, raw, alignment.Offset);
             if (h - bands.Top - bands.Bottom < alignment.Offset + _options.MinOverlapRows) bands = new StaticBands(0, 0);
@@ -113,7 +116,7 @@ public sealed class ScrollStitcher
         }
         else
         {
-            int expected = _steps.Count > 0 ? _steps[_steps.Count - 1] : 0;
+            int expected = expectedStep > 0 ? expectedStep : (_steps.Count > 0 ? _steps[_steps.Count - 1] : 0);
             alignment = FrameAligner.FindOffset(prevHashes, hashes, _bands.Top, h - _bands.Bottom, expected, _options, NoiseFrom(h), NoiseTo(h));
             if (alignment.Status != AlignStatus.Aligned) return Final(alignment);
         }
@@ -137,19 +140,27 @@ public sealed class ScrollStitcher
         return new StitchStep(StitchStatus.Appended, alignment, take);
     }
 
-    /// <summary>Columns cropped from the right because they hold a scroll bar (0 when none was seen).</summary>
+    /// <summary>
+    /// Columns cropped from the right because they hold a scroll bar (0 when none was seen): the
+    /// strip columns that disagreed with the content on rows where the content agreed, provided
+    /// they reach the right edge (scroll bars hug it; a static badge further in does not count).
+    /// Content that merely sits in the strip moves with the page and is never cropped.
+    /// </summary>
     public int CroppedColumns
     {
         get
         {
             int strip = _stripMismatch.Length;
             if (strip == 0 || _stripCompared == 0) return 0;
+            int first = -1, last = -1;
             for (int c = 0; c < strip; c++)
             {
                 int n = _stripMismatch[c];
-                if (n >= 3 && n > _stripCompared * 0.02) return strip - c;
+                if (n < 3 || n <= _stripCompared * 0.02) continue;
+                if (first < 0) first = c;
+                last = c;
             }
-            return 0;
+            return first >= 0 && last >= strip - 4 ? strip - first : 0;
         }
     }
 

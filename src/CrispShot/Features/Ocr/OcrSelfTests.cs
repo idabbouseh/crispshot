@@ -125,6 +125,7 @@ internal sealed class OcrResultWindowSnapshotSelfTest : ISelfTest
             {
                 ThemeManager.SetPreference(dark);
                 ctx.DoEvents();
+                var backdrop = FlyoutScreenshots.ShowBackdrop(ctx, selection.Inflate(selection.Width / 4, selection.Height * 2), dark);
                 var window = new OcrResultWindow();
                 try
                 {
@@ -132,16 +133,17 @@ internal sealed class OcrResultWindowSnapshotSelfTest : ISelfTest
                     window.SetLanguages(languages, "en-US");
                     window.ShowNear(selection);
                     ctx.DoEvents();
-                    ctx.PumpFor(TimeSpan.FromMilliseconds(200));
                     var placed = WindowUtil.GetBoundsPhysical(window);
                     string theme = dark ? "dark" : "light";
                     ctx.Check(!placed.IntersectsWith(selection), "the result window sits outside the selection (" + theme + ")");
                     ctx.Check(work.Contains(placed), "the result window stays in the work area (" + theme + ")");
+                    FlyoutScreenshots.CaptureShown(ctx, window, "ocr-result-" + theme + "-screen");
                     ctx.SaveSnapshot("ocr-result-" + theme, window.Card);
                 }
                 finally
                 {
                     window.Close();
+                    backdrop.Close();
                 }
             }
         }

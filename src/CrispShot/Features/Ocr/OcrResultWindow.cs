@@ -40,7 +40,7 @@ internal sealed class OcrResultWindow : Window
         var title = new TextBlock { Text = "Grabbed text", VerticalAlignment = VerticalAlignment.Center };
         title.Style = (Style)FindResource("BodyStrongTextStyle");
 
-        _languages = new ComboBox { Width = 170, Visibility = Visibility.Collapsed, Margin = new Thickness(8, 0, 4, 0), ToolTip = "Recognition language" };
+        _languages = new ComboBox { Width = 224, Visibility = Visibility.Collapsed, Margin = new Thickness(8, 0, 4, 0), ToolTip = "Recognition language" };
         System.Windows.Automation.AutomationProperties.SetName(_languages, "Recognition language");
         _languages.SelectionChanged += (_, _) =>
         {
