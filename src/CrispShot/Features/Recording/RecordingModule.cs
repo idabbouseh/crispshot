@@ -23,7 +23,10 @@ public sealed class RecordingModule : IFeatureModule
 
     public IEnumerable<AppAction> Actions => new[]
     {
-        new AppAction(ActionIds.Record, "Record screen", Glyphs.Record, ActionGroups.Tools, 0, () => _controller?.Toggle()),
+        new AppAction(ActionIds.Record, "Record screen", Glyphs.Record, ActionGroups.Tools, 0, () => _controller?.Toggle())
+        {
+            TitleProvider = () => _controller?.TrayTitle,
+        },
     };
 
     public IEnumerable<ISelectionHandler> SelectionHandlers => new ISelectionHandler[] { new RecordHandler(this) };

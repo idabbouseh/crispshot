@@ -313,6 +313,8 @@ internal sealed class RecordingEndToEndSelfTest : ISelfTest
         ctx.Require(ctx.WaitUntil(() => controller.Session?.IsCapturing == true, TimeSpan.FromSeconds(15)), ext + ": recording started through the action");
         ctx.Check(services.Tray.IsRecording, ext + ": tray shows the recording state");
         ctx.Check(services.Capture.IsBusy && services.Capture.BusyReason == "recording", ext + ": coordinator is busy with the recording");
+        string liveTitle = services.FindAction(ActionIds.Record)!.CurrentTitle;
+        ctx.Check(liveTitle.StartsWith("Stop recording (", StringComparison.Ordinal), ext + ": tray menu offers to stop the recording (\"" + liveTitle + "\")");
         var overlay = controller.Overlay!;
         ctx.Check(!overlay.BarBounds.IntersectsWith(rect), ext + ": control bar is outside the region (" + overlay.BarBounds + ")");
         var barActual = WindowUtil.GetBoundsPhysical(overlay.Bar);
@@ -338,6 +340,7 @@ internal sealed class RecordingEndToEndSelfTest : ISelfTest
         ctx.Require(o.Error == null, ext + ": no error" + (o.Error != null ? ": " + o.Error.Message : ""));
         ctx.Check(o.Format == format, ext + ": recorded in the requested format (got " + o.Format + ")");
         ctx.Check(!services.Tray.IsRecording && !services.Capture.IsBusy, ext + ": tray and coordinator are back to idle");
+        ctx.Check(services.FindAction(ActionIds.Record)!.CurrentTitle == "Record screen", ext + ": tray menu says Record screen again");
         ctx.Check(o.Duration.TotalSeconds > 1.8 && o.Duration.TotalSeconds < 2.6, ext + ": paused time is excluded (recorded " + o.Duration.TotalSeconds.ToString("0.00") + " s)");
         ctx.Require(result.SavedPath != null && File.Exists(result.SavedPath), ext + ": the file was saved in the captures folder");
         string saved = result.SavedPath!;
@@ -485,16 +488,28 @@ internal sealed class RecordingOverlayOnScreenSelfTest : ISelfTest
         {
             overlay.Bar.SetState(RecordingBarState.Recording, TimeSpan.FromSeconds(42));
             overlay.Show();
-            var borderProbe = new RectI(region.Center.X, region.Y - 1, 1, 1);
+            // One probe per edge of the frame (each edge is its own window and presents on its
+            // own), plus the bar. The snapshot is taken only once all of them are on screen.
+            var edges = new[]
+            {
+                ("top", new RectI(region.Center.X, region.Y - 1, 1, 1)),
+                ("bottom", new RectI(region.Center.X, region.Bottom, 1, 1)),
+                ("left", new RectI(region.X - 1, region.Center.Y, 1, 1)),
+                ("right", new RectI(region.Right, region.Center.Y, 1, 1)),
+            };
             var barProbe = new RectI(overlay.BarBounds.X + 4, overlay.BarBounds.Center.Y, 1, 1);
-            bool shown = ctx.WaitUntil(() => !Near(Pixel(borderProbe), Backdrop) && !Near(Pixel(barProbe), Backdrop), TimeSpan.FromSeconds(5));
-            ctx.Check(shown, theme + ": frame and bar appear on screen");
             var accent = ThemeManager.GetColor("AccentBrush");
-            uint border = Pixel(borderProbe);
-            ctx.Check(Near(border, accent, 24), theme + ": the frame just outside the region is the accent colour (#" + (border & 0xFFFFFF).ToString("X6") + ")");
+            bool shown = ctx.WaitUntil(() => edges.All(e => Near(Pixel(e.Item2), accent, 24)) && !Near(Pixel(barProbe), Backdrop), TimeSpan.FromSeconds(5));
+            ctx.Check(shown, theme + ": all four frame edges and the bar appear on screen");
+            foreach (var (edge, probe) in edges)
+            {
+                uint px = Pixel(probe);
+                ctx.Check(Near(px, accent, 24), theme + ": the " + edge + " edge just outside the region is the accent colour (#" + (px & 0xFFFFFF).ToString("X6") + ")");
+            }
             ctx.Check(Near(Pixel(new RectI(region.X + 1, region.Y + 1, 1, 1)), Backdrop), theme + ": nothing covers the region's corner");
             ctx.Check(!overlay.BarBounds.IntersectsWith(region.Inflate(overlay.Thickness, overlay.Thickness)), theme + ": bar is clear of the frame");
-            var shotArea = region.Union(overlay.BarBounds).Inflate(24, 24);
+            // The whole region, all four edges and the bar, with some backdrop around them.
+            var shotArea = region.Inflate(overlay.Thickness, overlay.Thickness).Union(overlay.BarBounds).Inflate(24, 24);
             ctx.SaveSnapshot("recording-overlay-screen-" + theme, ScreenCapturer.Capture(shotArea));
             ctx.SaveSnapshot("recording-bar-screen-" + theme, ScreenCapturer.Capture(overlay.BarBounds.Inflate(12, 12)));
             overlay.Bar.SetState(RecordingBarState.Countdown, TimeSpan.FromSeconds(3));
