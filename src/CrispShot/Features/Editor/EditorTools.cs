@@ -62,7 +62,8 @@ internal sealed class ToolInfo
             "M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M6.5,6 L8.5,4.5 L8.5,11.5 M6.5,11.5 L10.5,11.5", AnnotationKind.Step),
         new ToolInfo(EditorTool.Highlight, "Highlighter", Key.H, Glyphs.Highlight, null, AnnotationKind.Highlight,
             usesSize: false, usesShadow: false),
-        new ToolInfo(EditorTool.Pen, "Pen", Key.P, Glyphs.Pen, null, AnnotationKind.Pen),
+        // The Pen glyph reads as a marker next to the highlighter; a freehand stroke is clearer.
+        new ToolInfo(EditorTool.Pen, "Pen", Key.P, null, "M2.5,12.5 C3.5,6.5 5.5,3.5 7,6.5 C8.5,9.5 9,12.5 11,9.5 C12,8 12.8,6 13.5,3.5", AnnotationKind.Pen),
         new ToolInfo(EditorTool.Redact, "Blur or redact", Key.B, null,
             "M1.5,1.5 L14.5,1.5 L14.5,14.5 L1.5,14.5 Z M5.5,1.5 L5.5,14.5 M10.5,1.5 L10.5,14.5 M1.5,5.5 L14.5,5.5 M1.5,10.5 L14.5,10.5",
             AnnotationKind.Redact, usesSize: false, usesShadow: false),

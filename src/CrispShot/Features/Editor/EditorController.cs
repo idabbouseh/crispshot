@@ -34,6 +34,8 @@ internal sealed class EditorController
     private PointD _downImage;
     private Point _downElement;
     private Point _lastElement;
+    private MouseButton _panButton;
+    private System.Windows.Shapes.Rectangle? _textFrame;
     private bool _moved;
     private Annotation? _original;
     private Annotation? _working;
@@ -283,8 +285,11 @@ internal sealed class EditorController
         CommitText();
         _canvas.Focus();
         var pos = e.GetPosition(_canvas);
-        if (e.ChangedButton == MouseButton.Middle || (e.ChangedButton == MouseButton.Left && _spaceDown))
+        // Middle-drag (or Space + left-drag) pans. Only from idle, so a middle click during a
+        // drag cannot strand the shape being drawn.
+        if (_mode == Mode.None && (e.ChangedButton == MouseButton.Middle || (e.ChangedButton == MouseButton.Left && _spaceDown)))
         {
+            _panButton = e.ChangedButton;
             BeginCapture(Mode.Panning, pos);
             e.Handled = true;
             return;
@@ -421,7 +426,7 @@ internal sealed class EditorController
     private void OnMouseUp(object sender, MouseButtonEventArgs e)
     {
         if (_mode == Mode.None) return;
-        if (_mode == Mode.Panning && e.ChangedButton != MouseButton.Middle && e.ChangedButton != MouseButton.Left) return;
+        if (_mode == Mode.Panning && e.ChangedButton != _panButton) return;
         var mode = _mode;
         _mode = Mode.None;
         _canvas.ReleaseMouseCapture();
@@ -800,6 +805,16 @@ internal sealed class EditorController
         };
         tb.LostKeyboardFocus += (_, _) => CommitText();
         _textBox = tb;
+        _textFrame = new System.Windows.Shapes.Rectangle
+        {
+            StrokeThickness = 1,
+            StrokeDashArray = new DoubleCollection { 3, 2 },
+            IsHitTestVisible = false,
+            SnapsToDevicePixels = true,
+        };
+        _textFrame.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "AccentBrush");
+        _overlay.Children.Add(_textFrame);
+        tb.SizeChanged += (_, _) => RepositionTextBox();
         _overlay.Children.Add(tb);
         RepositionTextBox();
         tb.CaretIndex = tb.Text.Length;
@@ -821,10 +836,26 @@ internal sealed class EditorController
         Canvas.SetTop(_textBox, origin.Y);
         double s = _canvas.ElementScale;
         _textBox.RenderTransform = new ScaleTransform(s, s);
+        if (_textFrame != null)
+        {
+            // A dashed frame like Paint's text box, so an empty or white label can be found.
+            Canvas.SetLeft(_textFrame, Math.Round(origin.X) - 2.5);
+            Canvas.SetTop(_textFrame, Math.Round(origin.Y) - 2.5);
+            _textFrame.Width = Math.Max(8, Math.Ceiling(_textBox.ActualWidth * s) + 5);
+            _textFrame.Height = Math.Max(8, Math.Ceiling(_textBox.ActualHeight * s) + 5);
+        }
     }
+
+    /// <summary>True while a pan (middle-drag or Space-drag) is in progress.</summary>
+    public bool IsPanning => _mode == Mode.Panning;
 
     private void RemoveTextBox()
     {
+        if (_textFrame != null)
+        {
+            _overlay.Children.Remove(_textFrame);
+            _textFrame = null;
+        }
         if (_textBox == null) return;
         var tb = _textBox;
         _textBox = null;
