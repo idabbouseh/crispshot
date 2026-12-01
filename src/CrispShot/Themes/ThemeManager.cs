@@ -301,6 +301,15 @@ public static class ThemeManager
 
     // ----- DWM -----
 
+    /// <summary>Without a DWM backdrop, a non-layered window with a transparent background shows
+    /// black wherever nothing is drawn, such as outside the rounded FlyoutStyle border (Windows 10).
+    /// Paint the window itself with the flyout colour instead.</summary>
+    private static void UseOpaqueFlyoutBackground(Window window)
+    {
+        if (window.Background is null || (window.Background is SolidColorBrush b && b.Color.A == 0))
+            window.SetResourceReference(Control.BackgroundProperty, "FlyoutBackgroundBrush");
+    }
+
     private sealed class TrackedWindow
     {
         public TrackedWindow(Window window, IntPtr hwnd, bool isFlyout)
@@ -369,17 +378,26 @@ public static class ThemeManager
         if (!tracked.BackdropActive)
         {
             if (!ThemeNative.TrySetAttribute(hwnd, ThemeNative.DWMWA_SYSTEMBACKDROP_TYPE, ThemeNative.DWMSBT_TRANSIENTWINDOW))
-                return; // Before Windows 11 22H2: keep the opaque FlyoutBackgroundBrush.
+            {
+                // Before Windows 11 22H2: keep the opaque FlyoutBackgroundBrush.
+                UseOpaqueFlyoutBackground(window);
+                return;
+            }
             try
             {
                 var margins = new ThemeNative.MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-                if (ThemeNative.DwmExtendFrameIntoClientArea(hwnd, ref margins) != 0) return;
+                if (ThemeNative.DwmExtendFrameIntoClientArea(hwnd, ref margins) != 0)
+                {
+                    UseOpaqueFlyoutBackground(window);
+                    return;
+                }
                 var source = HwndSource.FromHwnd(hwnd);
                 if (source?.CompositionTarget != null) source.CompositionTarget.BackgroundColor = Colors.Transparent;
             }
             catch (Exception ex)
             {
                 Trace.WriteLine("ThemeManager: backdrop setup failed: " + ex.Message);
+                UseOpaqueFlyoutBackground(window);
                 return;
             }
             tracked.BackdropActive = true;
