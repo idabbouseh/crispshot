@@ -31,6 +31,8 @@ network access.
 
 1. Download `CrispShot.exe` from this repository's Releases page. Each release also lists the
    file's SHA-256 hash; see [Publishing a release](#publishing-a-release) for how to check it.
+   To pass it on to someone else, share `CrispShot-<version>.zip` from the same page: it holds the
+   exe, a quick-start `README.txt` and the checksum file.
 2. Put it in a folder you own, for example `Documents\Tools`, and run it. No installation and no
    admin rights are needed.
 3. The exe is not code-signed, so Windows SmartScreen may warn the first time. Select
@@ -89,8 +91,8 @@ Releases are published by the repository owner; no automation creates tags or re
 2. Under **Choose a tag**, type a new tag starting with `v` (for example `v0.1.0`) and create it on
    publish. Add a title and notes, then select **Publish release**.
 3. The new tag starts the `build` workflow. It builds the exe, runs the unit tests, guards and the
-   self-test, and only if all of them pass attaches `CrispShot.exe` and `CrispShot.exe.sha256` to
-   the release and adds the SHA-256 hash to its notes. If the files do not appear, the run in the
+   self-test, and only if all of them pass attaches `CrispShot-<version>.zip`, `CrispShot.exe` and
+   `CrispShot.exe.sha256` to the release and adds the SHA-256 hash to its notes. If the files do not appear, the run in the
    **Actions** tab shows which step failed.
 
 To check a download, a recipient runs this in PowerShell in the download folder and compares the

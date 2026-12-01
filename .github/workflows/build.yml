@@ -24,6 +24,8 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 45
+    outputs:
+      bundle: ${{ steps.bundle.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -54,6 +56,20 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLowerInvariant()
           "**CrispShot.exe SHA-256:** ``$hash`` ($((Get-Item $exe).Length) bytes)" | Add-Content $env:GITHUB_STEP_SUMMARY
           Write-Host "CrispShot.exe SHA-256: $hash"
+
+      # The bundle is what gets shared with other people: downloading this artifact gives
+      # CrispShot-<version>.zip holding the exe, a quick-start README and the checksum.
+      - name: Assemble the shareable bundle
+        id: bundle
+        shell: pwsh
+        run: |
+          $version = (Select-Xml -Path Directory.Build.props -XPath '//Version').Node.InnerText
+          New-Item -ItemType Directory -Force bundle | Out-Null
+          Copy-Item .artifacts/bin/CrispShot/release/CrispShot.exe bundle/CrispShot.exe
+          Copy-Item docs/QUICK-START.txt bundle/README.txt
+          $hash = (Get-FileHash -Algorithm SHA256 bundle/CrispShot.exe).Hash.ToLowerInvariant()
+          "$hash  CrispShot.exe" | Set-Content -Encoding ascii bundle/CrispShot.exe.sha256
+          "name=CrispShot-$version" | Add-Content $env:GITHUB_OUTPUT
 
       - name: XAML resource lint
         shell: pwsh
@@ -92,6 +108,14 @@ jobs:
         with:
           name: CrispShot-exe
           path: .artifacts/bin/CrispShot/release/CrispShot.exe
+          if-no-files-found: warn
+
+      - name: Upload shareable bundle
+        if: ${{ always() && steps.bundle.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.bundle.outputs.name }}
+          path: bundle/
           if-no-files-found: warn
 
       - name: Upload self-test results
@@ -167,6 +191,11 @@ jobs:
           name: CrispShot-exe
           path: dist
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.bundle }}
+          path: bundle
+
       - name: Publish GitHub release
         shell: bash
         env:
@@ -176,9 +205,12 @@ jobs:
           hash=$(sha256sum dist/CrispShot.exe | cut -d' ' -f1)
           echo "$hash  CrispShot.exe" > dist/CrispShot.exe.sha256
           printf 'SHA-256 of CrispShot.exe: `%s`\n\nVerify with `Get-FileHash CrispShot.exe -Algorithm SHA256`.\n' "$hash" > notes.md
+          # The zip is the thing to share: exe, quick-start README and checksum, named after the tag.
+          zip_name="CrispShot-${GITHUB_REF_NAME#v}.zip"
+          (cd bundle && zip -q -r "../dist/$zip_name" .)
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # The owner published this release in the GitHub UI: attach the build and add the hash to its notes.
-            gh release upload "$GITHUB_REF_NAME" dist/CrispShot.exe dist/CrispShot.exe.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$GITHUB_REF_NAME" "dist/$zip_name" dist/CrispShot.exe dist/CrispShot.exe.sha256 --repo "$GITHUB_REPOSITORY" --clobber
             gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq .body > body.md
             printf '\n\n' >> body.md
             cat notes.md >> body.md
@@ -187,6 +219,6 @@ jobs:
             # A hyphen in the tag (v0.1.0-beta.1) marks a pre-release.
             pre=""
             case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
-            gh release create "$GITHUB_REF_NAME" dist/CrispShot.exe dist/CrispShot.exe.sha256 --repo "$GITHUB_REPOSITORY" \
+            gh release create "$GITHUB_REF_NAME" "dist/$zip_name" dist/CrispShot.exe dist/CrispShot.exe.sha256 --repo "$GITHUB_REPOSITORY" \
               --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes $pre
           fi
