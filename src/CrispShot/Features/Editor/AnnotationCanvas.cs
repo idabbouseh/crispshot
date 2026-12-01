@@ -148,8 +148,12 @@ internal sealed class AnnotationCanvas : FrameworkElement
             if (modeChanged)
             {
                 UpdateClip();
-                ClampPan();
-                UpdateTransform();
+                if (_autoFit && _viewInitialized) FitInitial();
+                else
+                {
+                    ClampPan();
+                    UpdateTransform();
+                }
             }
             else RedrawAdorner();
         }
@@ -229,7 +233,7 @@ internal sealed class AnnotationCanvas : FrameworkElement
     {
         var ext = Extents;
         var (vw, vh, m) = Viewport();
-        if (vw <= 0 || vh <= 0) return;
+        if (vw <= 2 * m || vh <= 2 * m) return;
         _zoom = Clamp(Math.Min(1, Math.Min((vw - 2 * m) / ext.Width, (vh - 2 * m) / ext.Height)), MinZoom, MaxZoom);
         _pan = default;
         ClampPan(center: true);
@@ -289,6 +293,7 @@ internal sealed class AnnotationCanvas : FrameworkElement
     {
         var ext = Extents;
         var (vw, vh, m) = Viewport();
+        if (vw <= 2 * m || vh <= 2 * m) return;
         double fit = Math.Min((vw - 2 * m) / ext.Width, (vh - 2 * m) / ext.Height);
         if (fit >= 1 || ext.Height < ext.Width * 2.5)
         {
@@ -415,8 +420,11 @@ internal sealed class AnnotationCanvas : FrameworkElement
         {
             UpdateClip();
             if (_autoFit) FitInitial();
-            ClampPan(center: true);
-            UpdateTransform();
+            else
+            {
+                ClampPan(center: true);
+                UpdateTransform();
+            }
             ViewChanged?.Invoke(this, EventArgs.Empty);
         }
         SyncAll();
