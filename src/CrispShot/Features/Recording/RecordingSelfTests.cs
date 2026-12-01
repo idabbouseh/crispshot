@@ -356,14 +356,17 @@ internal sealed class RecordingEndToEndSelfTest : ISelfTest
             ctx.Note("mp4: decoded " + read.FrameCount + " frames " + read.Width + "x" + read.Height + ", last at " + read.LastTimestamp.TotalMilliseconds.ToString("0") + " ms.");
             ctx.Check(read.Width == rect.Width && read.Height == rect.Height, "mp4: decoded size matches the region");
             ctx.Check(read.FrameCount >= 20, "mp4: at least 20 frames in about 2 s at 30 fps (" + read.FrameCount + ")");
-            // The Windows H.264 encoder emits a constant frame rate: where a late grab skipped a
-            // 30 fps slot it repeats the previous frame, so the file holds the written samples
-            // plus one per missed slot, and its length still matches the recorded time.
-            ctx.Note("mp4: " + read.FrameCount + " frames in the file = " + o.FramesWritten + " written + " + o.SlotsMissed
-                + " repeated by the constant-rate encoder for slots missed at "
-                + (o.SlotsMissedAt.Count == 0 ? "no time" : string.Join(", ", o.SlotsMissedAt.Select(t => t.TotalMilliseconds.ToString("0") + " ms"))) + ".");
-            ctx.Check(read.FrameCount >= o.FramesWritten && read.FrameCount <= o.FramesWritten + o.SlotsMissed + 2,
-                "mp4: decoded frames are the written frames plus at most the missed slots");
+            // The Windows H.264 encoder emits a constant frame rate: every 30 fps slot without a
+            // sample of its own repeats the previous frame. Slots go empty two ways: a late grab
+            // skips slots (missed), and a grab with no free queue buffer is dropped because the
+            // encoder is behind. So the file holds written + dropped + missed frames, give or take
+            // one for where the encoder's grid ends against the recorded end time.
+            long expected = o.FramesWritten + o.FramesDropped + o.SlotsMissed;
+            ctx.Note("mp4: " + read.FrameCount + " frames in the file; expected " + expected + " = " + o.FramesWritten + " written + "
+                + o.FramesDropped + " dropped (encoder behind, at " + Times(o.FramesDroppedAt) + ") + " + o.SlotsMissed
+                + " missed slots (late grabs, at " + Times(o.SlotsMissedAt) + "), the last two repeated by the constant-rate encoder.");
+            ctx.Check(read.FrameCount >= o.FramesWritten && Math.Abs(read.FrameCount - expected) <= 1,
+                "mp4: decoded frames are the written frames plus one repeat per dropped frame and missed slot (" + read.FrameCount + " vs " + expected + ")");
             ctx.Check(Math.Abs(read.LastTimestamp.TotalMilliseconds + 1000.0 / 30 - o.Duration.TotalMilliseconds) <= 70,
                 "mp4: the file length matches the recorded time");
             if (read.Frames.Count > 0)
@@ -374,7 +377,8 @@ internal sealed class RecordingEndToEndSelfTest : ISelfTest
         }
         else
         {
-            if (o.SlotsMissed > 0) ctx.Note("gif: slots missed at " + string.Join(", ", o.SlotsMissedAt.Select(t => t.TotalMilliseconds.ToString("0") + " ms")) + "; the previous frame's delay covers them.");
+            if (o.SlotsMissed + o.FramesDropped > 0)
+                ctx.Note("gif: " + o.FramesDropped + " dropped at " + Times(o.FramesDroppedAt) + ", " + o.SlotsMissed + " slots missed at " + Times(o.SlotsMissedAt) + "; the previous frame's delay covers them.");
             var info = GifReader.Read(copy);
             ctx.Check(info.Version == "GIF89a" && info.Width == rect.Width && info.Height == rect.Height, "gif: header and size match the region");
             ctx.Check(info.LoopCount == 0 && info.HasTrailer, "gif: loops forever and is complete");
@@ -385,6 +389,9 @@ internal sealed class RecordingEndToEndSelfTest : ISelfTest
             RecordingTestKit.CheckPattern(ctx, first, "gif: recorded frame 0");
         }
     }
+
+    private static string Times(System.Collections.Generic.IReadOnlyCollection<TimeSpan> times) =>
+        times.Count == 0 ? "no time" : string.Join(", ", times.Select(t => t.TotalMilliseconds.ToString("0") + " ms"));
 
     private sealed class FixedRegionSelector : IRegionSelector
     {
