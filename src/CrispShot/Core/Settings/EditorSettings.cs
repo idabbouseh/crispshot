@@ -26,7 +26,7 @@ public sealed class EditorSettings
     [Setting("Close after copy", "Enter copies the image and closes the editor.", Order = 0)]
     public bool CloseAfterCopy { get; set; } = true;
 
-    [Setting("Redaction style", Order = 1)]
+    [Setting("Redaction style", "How the redact tool hides content. Solid fill is the safest choice for sensitive data; pixelate and blur keep the layout recognisable.", Order = 1)]
     public RedactMode RedactMode { get; set; } = RedactMode.Pixelate;
 
     [Setting("Shadow", "Draw a soft shadow under shapes and arrows.", Order = 2)]
