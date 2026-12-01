@@ -43,6 +43,7 @@ jobs:
           exit 0
 
       - name: Build
+        id: build
         shell: pwsh
         run: dotnet build src/CrispShot/CrispShot.csproj -c Release --artifacts-path .artifacts
 
@@ -57,8 +58,10 @@ jobs:
           dotnet test tests/CrispShot.Core.Tests/CrispShot.Core.Tests.csproj -c Release --artifacts-path .artifacts --logger "trx;LogFilePrefix=tests"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # Runs whenever the build succeeded, even if a unit test failed, so every run reports both.
       - name: Self-test
         id: selftest
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP "selftest"
