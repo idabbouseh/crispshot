@@ -1,0 +1,424 @@
+# CrispShot user guide
+
+This guide explains how to use CrispShot day to day: starting it the first time, taking
+screenshots, marking them up, hiding customer data, recording the screen, capturing long pages,
+copying text from the screen, changing shortcuts, finding your files, and fixing common problems.
+It ends with how to remove CrispShot completely. You do not need to be a developer to follow it.
+
+## Contents
+
+- [First run](#first-run)
+- [Capture a region, a window or the full screen](#capture-a-region-a-window-or-the-full-screen)
+- [Keys while selecting](#keys-while-selecting)
+- [After a capture: the preview](#after-a-capture-the-preview)
+- [Annotate a screenshot](#annotate-a-screenshot)
+- [Hide customer data safely](#hide-customer-data-safely)
+- [Record the screen](#record-the-screen)
+- [Capture a long scrolling page](#capture-a-long-scrolling-page)
+- [Grab text from the screen](#grab-text-from-the-screen)
+- [Pin an image to the screen](#pin-an-image-to-the-screen)
+- [Change shortcuts](#change-shortcuts)
+- [Where files go and how they are named](#where-files-go-and-how-they-are-named)
+- [Portable mode](#portable-mode)
+- [Troubleshooting](#troubleshooting)
+- [Remove CrispShot](#remove-crispshot)
+
+## First run
+
+**1. Start the exe.** CrispShot is one file, `CrispShot.exe`. Put it in a folder you own (for
+example `Documents\Tools`) and double-click it. There is no installer and you do not need admin
+rights.
+
+**2. If Windows warns you.** The exe is not code-signed, so Windows may show "Windows protected
+your PC" (SmartScreen) the first time. Select **More info**, then **Run anyway**. If there is no
+such button, right-click the exe, choose **Properties**, tick **Unblock** at the bottom of the
+General tab, select **OK**, and start it again. If your company blocks the app completely, ask
+your IT team; [SECURITY.md](SECURITY.md) is written for them.
+
+**3. Find the tray icon.** CrispShot has no main window. It runs as an icon in the notification
+area at the right end of the taskbar. If you cannot see it, select the small arrow next to the
+clock to open the hidden icons, then drag the CrispShot icon onto the taskbar so it is always one
+click away.
+
+- Left-click the icon: capture a region (you can change this in Settings, General, Tray icon
+  click).
+- Right-click the icon: the menu with every action, grouped as Capture, Tools and the app itself
+  (Open captures folder, Settings, Exit). Each entry shows its shortcut, if it has one.
+
+**4. The welcome flyout.** The first time CrispShot starts, a small window appears near the tray.
+It lists the default shortcuts and has a **Start with Windows** switch. Select **Got it** to close
+it, or **Open settings** to look around.
+
+**5. Start with Windows.** Off by default. Turn it on in the welcome flyout or in Settings,
+General, if you want CrispShot ready every time you sign in. It adds one entry for your user
+account only (see [Remove CrispShot](#remove-crispshot)). If you move the exe to another folder,
+turn the switch off and on again so it points to the new place.
+
+Starting the exe a second time does not open a second copy; it shows a short message that
+CrispShot is already running.
+
+## Capture a region, a window or the full screen
+
+| To capture | Press | What happens |
+|---|---|---|
+| A region or a window | Ctrl+PrtScn | The screen freezes and dims. Drag a rectangle, or click a highlighted window. |
+| A region, then edit it | Ctrl+Shift+PrtScn | The same, but the capture opens straight in the editor. |
+| The active window | Alt+PrtScn | Captures the window you are working in, straight away. |
+| The full screen | Shift+PrtScn | Captures the whole monitor the mouse pointer is on, straight away. |
+
+**Region capture.** When the screen freezes, move the mouse: the window under the pointer lights
+up with an outline. Click to capture that window, or press and drag to capture any rectangle. A
+label above the rectangle shows its size in pixels. The capture is taken when you release the
+mouse button. You can drag across several monitors.
+
+**Active window.** Alt+PrtScn takes the area of the screen where the active window is, exactly as
+it looks, including anything lying on top of it. If a CrispShot window is in front, it captures
+the topmost window of another app instead.
+
+**Full screen.** Shift+PrtScn captures one monitor: the one the mouse pointer is on. To capture
+all monitors at once, use Ctrl+PrtScn and drag across them.
+
+**Delay.** To capture an open menu or a tooltip, set Settings, Capture, **Delay** (0 to 10
+seconds). CrispShot then waits that long before it freezes the screen, so you have time to open
+the menu.
+
+**Mouse pointer.** Screenshots do not include the pointer unless you turn on Settings, Capture,
+**Include the mouse pointer**.
+
+## Keys while selecting
+
+While the screen is frozen, a bar at the bottom of the screen shows the keys you can press.
+
+| Key | What it does |
+|---|---|
+| Drag | Select a rectangle. |
+| Click | Capture the highlighted window (or the whole monitor, if no window is under the pointer). |
+| Space (hold while dragging) | Move the whole rectangle instead of resizing it. |
+| Arrow keys | Move the pointer by 1 pixel. Hold Shift to move by 10 pixels. |
+| Enter | Capture the current rectangle. With nothing selected, capture the monitor under the pointer. |
+| Esc | Cancel. |
+| Right-click | While dragging: start the selection again. Otherwise: cancel. |
+| C | Copy the colour under the pointer as `#RRGGBB` and close. |
+| E | Switch to "capture, then edit". |
+| T | Switch to "grab text". |
+| R | Switch to "record the screen". |
+| S | Switch to "scrolling capture". |
+| Tab, Shift+Tab | Cycle through these modes. Pressing the key of the active mode again returns to a plain capture. |
+
+**The magnifier.** Next to the pointer, a zoomed grid of the pixels around it helps you start and
+end a selection on exactly the right pixel. It shows the position and the colour code underneath.
+Turn it off in Settings, Capture, **Show magnifier**.
+
+**Adjust before capture.** If you prefer to fine-tune the rectangle before it is taken, turn on
+Settings, Capture, **Adjust before capture**. The selection then stays on screen with handles: drag
+the handles or the middle, use the arrow keys to move it, and press Enter (or double-click inside
+it) to capture.
+
+**Window detection.** If the window outlines get in your way, turn off Settings, Capture,
+**Detect windows**. A click then captures the whole monitor.
+
+## After a capture: the preview
+
+By default every screenshot is:
+
+1. copied to the clipboard, so you can paste it straight into Word, PowerPoint, Teams, Outlook or a
+   ticket;
+2. saved as a PNG file in your captures folder (see
+   [Where files go](#where-files-go-and-how-they-are-named));
+3. shown in a small preview at the bottom-right corner of the screen.
+
+The preview disappears after 5 seconds. Move the mouse over it to keep it open and show its
+buttons:
+
+| Button | What it does |
+|---|---|
+| Copy | Copy the image to the clipboard again. |
+| Edit | Open the image in the editor. Clicking the picture does the same. |
+| Pin | Keep the image on screen as a small always-on-top window. |
+| Save as | Save a copy somewhere else, as PNG or JPG. |
+| Open folder | Open the captures folder with the file selected. |
+| Close | Close the preview. |
+
+You can also drag the picture out of the preview and drop it into Teams, Outlook, a browser upload
+box or an Explorer folder; it arrives as a PNG file. Up to three previews stack on top of each
+other.
+
+Each step can be turned off in Settings, Capture: **Copy to clipboard**, **Save to file**,
+**Show preview**, and **Open the editor** (opens every capture in the editor). Settings, Preview,
+**Preview duration** sets how long the preview stays (1 to 30 seconds).
+
+## Annotate a screenshot
+
+Open the editor with Ctrl+Shift+PrtScn, the **Edit** button in the preview, or from the tray menu:
+**Edit clipboard image** or **Open image in editor**. You can also drop an image file onto an open
+editor window. Several editors can be open at once.
+
+Pick a tool from the toolbar or press its key:
+
+| Tool | Key | Use it for |
+|---|---|---|
+| Select | V | Select, move and resize what you drew. |
+| Arrow | A | Point at something. |
+| Line | L | A straight line. |
+| Rectangle | R | Frame an area. Outline or filled. |
+| Ellipse | O | Circle something. Outline or filled. |
+| Text | T | Add a note. Click to place, type, then press Esc or Ctrl+Enter to finish. |
+| Step number | N | Numbered markers 1, 2, 3 for step-by-step instructions. Deleting one renumbers the rest. |
+| Highlighter | H | Mark text like a highlighter pen; the text underneath stays sharp. |
+| Pen | P | Draw freehand. |
+| Blur or redact | B | Hide data: pixelate, blur or solid fill (see the next section). |
+| Crop | C | Drag the area to keep, then press Enter or select **Apply crop**. Esc cancels. |
+
+The bar under the toolbar changes with the tool: eight colour swatches plus a box for any
+`#RRGGBB` colour, thickness S, M, L or XL, text size, outline or fill, and **Shadow**. CrispShot
+remembers the last colour and size for each tool.
+
+Everything you draw stays editable. With the Select tool you can move and resize shapes by their
+handles. Double-click a text note to change it.
+
+| Shortcut | What it does |
+|---|---|
+| Ctrl+C | Copy the finished image to the clipboard. |
+| Enter | Copy and close the editor (turn off "close" in Settings, Editor, **Close after copy**). |
+| Ctrl+S | Save. If the screenshot was already saved as a file, that file is overwritten with the annotated version. Otherwise this works like Save as. |
+| Ctrl+Shift+S | Save as a new PNG or JPG file. |
+| Ctrl+Z, Ctrl+Y (or Ctrl+Shift+Z) | Undo, redo. There is no limit. |
+| Delete or Backspace | Delete the selected shape. |
+| Ctrl+D | Duplicate the selected shape. |
+| Arrow keys | Move the selected shape by 1 pixel; with Shift, by 10. |
+| Ctrl+mouse wheel, Ctrl+plus, Ctrl+minus | Zoom. |
+| Ctrl+0, Ctrl+1 | Fit to the window, actual size. |
+| Mouse wheel, Shift+mouse wheel, Space+drag | Scroll up and down, scroll sideways, pan. |
+| Esc | Close. If there are unsaved changes, a bar asks whether to copy and close, close without saving, or keep editing. Pressing Esc again closes without saving. |
+
+The toolbar also has a **Pin** button. The copied and saved image is exactly what you see,
+including the crop.
+
+## Hide customer data safely
+
+Use the **Blur or redact** tool (B) and drag over the data. In the bar, choose how to hide it:
+
+| Style | How safe | Notes |
+|---|---|---|
+| Solid | Safest. | Paints a solid block (black by default; any colour from the swatches). Nothing of the original can be recovered from the image. Use this for names, numbers, e-mail addresses and anything sensitive. |
+| Pixelate | Good with large blocks. | Replaces the area with coarse squares. Choose L or XL for the block size; small blocks on short text (for example a number) can sometimes be guessed. This is the default style. |
+| Blur | Weakest. | Looks soft, but short text under a light blur can sometimes be read or reconstructed. Avoid it for real customer data. |
+
+You can make Solid your default in Settings, Editor, **Redaction style**.
+
+Things to watch:
+
+- **The unredacted original already exists.** By default the original screenshot was copied to
+  the clipboard and saved as a file before you opened the editor. After redacting, press **Ctrl+C**
+  (or Enter) so the clipboard holds the redacted version, and press **Ctrl+S** so the saved file is
+  overwritten with it. If you used Save as, delete the original file from the captures folder.
+- **Check the whole image** before sharing, including the window title, tabs, the address bar and
+  any notifications that were on screen.
+- **Previews and pins** made before you redacted still show the original.
+- If your Windows clipboard history (Win+V) is turned on, earlier clipboard entries stay there
+  until you clear them. That is a Windows feature and CrispShot does not control it.
+
+## Record the screen
+
+1. Right-click the tray icon and choose **Record screen**, or press Ctrl+PrtScn and then R.
+2. Select the area to record, as for a screenshot.
+3. A thin border appears around the area and a small control bar next to it, showing the time.
+   Neither appears in the recording.
+4. Use the bar to **Pause** and resume, **Stop and save**, or **Discard**. You can also stop by
+   clicking the tray icon (it shows a red dot while recording) or with the Record screen shortcut,
+   if you assigned one.
+
+When it is done, a preview offers **Open**, **Open folder**, **Copy file** (paste it into a chat,
+an e-mail or a folder) and **Delete** (moves the file to the Recycle Bin).
+
+Settings, Recording:
+
+| Setting | Default | Notes |
+|---|---|---|
+| Format | MP4 | MP4 is small and smooth. GIF plays anywhere but files are larger. |
+| MP4 frame rate | 30 fps | 10 to 60. |
+| GIF frame rate | 15 fps | 5 to 30. |
+| Record the mouse pointer | On | |
+| Countdown | 0 s | Up to 10 seconds before recording starts. |
+| Quality | Normal | Low, Normal or High (MP4). |
+| Maximum length | 30 min | Recording stops and saves by itself after this time (1 to 120 minutes). |
+
+Recordings are video only, without sound. Recording also stops and saves by itself when the disk
+has less than 200 MB free. Very large areas are scaled down (MP4 above 4096 × 2304 pixels, GIF
+above about 1920 × 1080 pixels in total), and a message says so. The area must be at least 8 × 8 pixels.
+
+Recordings are always saved to the captures folder, even when **Save to file** is off for
+screenshots, and are named `Recording` plus the date and time.
+
+## Capture a long scrolling page
+
+Use this for a web page, a document or a list that is longer than the screen.
+
+1. Right-click the tray icon and choose **Scrolling capture**, or press Ctrl+PrtScn and then S.
+2. Select the part of the window that scrolls (click a window to take all of it). Leave out fixed
+   bars if you can.
+3. CrispShot moves the mouse pointer to the middle of the area and scrolls down step by step,
+   taking a picture each time. A small panel shows progress. Do not touch the mouse or keyboard
+   while it runs.
+4. It stops by itself at the end of the page. Press **Esc** or select **Stop** to stop earlier; you
+   keep what was captured so far.
+
+The result is one tall image that goes through the normal after-capture steps (clipboard, file,
+preview). With the mouse wheel method, the pointer is put back where it was.
+
+Limits:
+
+- It scrolls down only.
+- It is best effort. Pages that load more content as you scroll, animate, play video, or change
+  while scrolling can stitch imperfectly. Sticky headers and footers are usually kept once.
+- It stops at Settings, Scrolling capture, **Maximum height** (default 30,000 pixels) or
+  **Maximum frames** (default 200). You can raise both.
+- If the page does not move, set **Scroll with** to **Page down** (or **Down arrow**) and try
+  again. Those send key presses to the window that was active instead of the mouse wheel.
+- Windows that run as administrator ignore scrolling from normal apps, so they cannot be captured
+  this way.
+- The selected area must be at least 16 pixels wide and 64 pixels tall.
+
+## Grab text from the screen
+
+1. Right-click the tray icon and choose **Grab text**, or press Ctrl+PrtScn and then T.
+2. Select the area with the text.
+3. The text is copied to the clipboard and shown in a small window next to the selection, where
+   you can correct it and select **Copy** again.
+
+This uses the text recognition built into Windows; nothing is sent anywhere. It works with the
+languages installed in Windows. When more than one is installed, a language list appears in the
+result window; the language you pick is remembered. Settings, Text has **Copy text
+automatically** and **Enlarge small text** (both on), which helps with small fonts.
+
+## Pin an image to the screen
+
+A pinned image floats above all windows, which is handy for comparing or copying values. Pin from
+the preview (**Pin**), from the editor (**Pin** button), or with **Pin clipboard image** in the tray
+menu.
+
+| Do this | To |
+|---|---|
+| Drag | Move it. |
+| Mouse wheel | Zoom (10% to 800%). |
+| Ctrl+C | Copy it. |
+| Ctrl+S | Save it as a file. |
+| Ctrl+0 | Back to actual size. |
+| Right-click | Menu: Copy, Save as, Edit, Actual size, Close. |
+| Double-click or Esc | Close it. |
+
+## Change shortcuts
+
+Open Settings (right-click the tray icon, **Settings**) and go to **Hotkeys**. Every action is
+listed, including the ones without a default shortcut (Scrolling capture, Record screen, Grab text,
+Pin clipboard image, Edit clipboard image, Open image in editor, Open captures folder, Settings).
+
+- Click a shortcut box and press the new keys. Most keys need Ctrl, Alt or Win as well; PrtScn,
+  Pause, Scroll Lock and F1 to F24 can be used alone.
+- Press Backspace or Delete in the box to remove a shortcut. Esc cancels.
+- The label next to each box shows **Active**, **In use by another app**, **Not a valid shortcut**
+  or **Not set**.
+- **Reset to defaults** on the Hotkeys page restores the default shortcuts (and removes the ones
+  you added).
+
+Shortcuts work in every app. They use the standard Windows mechanism for global shortcuts, so a
+shortcut that another app has already taken cannot be used by CrispShot at the same time.
+
+## Where files go and how they are named
+
+| What | Where |
+|---|---|
+| Screenshots and recordings | `Pictures\CrispShot\<year>-<month>`, for example `Pictures\CrispShot\2026-12` |
+| Settings | `%APPDATA%\CrispShot\settings.json` (or next to the exe in [portable mode](#portable-mode)) |
+| Log files | `%LOCALAPPDATA%\CrispShot\logs` |
+| Temporary files | `%LOCALAPPDATA%\CrispShot\temp` (cleaned up automatically after a day) |
+
+If your Pictures folder is redirected (for example to OneDrive), CrispShot follows it, so captures
+are synced wherever your Pictures folder is synced. Choose another folder in Settings, Capture,
+**Captures folder** if that is not what you want. Leave it empty to use the default. Turn off
+**Monthly subfolders** to put everything in one folder.
+
+Screenshots are named `Screenshot 2026-12-01 143005.png` by default (date, then time as hours,
+minutes and seconds). Change the pattern in Settings, Capture, **File name**, using these tokens:
+
+| Token | Becomes |
+|---|---|
+| `{yyyy}` `{yy}` `{MM}` `{dd}` | Year, two-digit year, month, day |
+| `{HH}` `{hh}` `{mm}` `{ss}` `{fff}` `{tt}` | Hour (24 h), hour (12 h), minute, second, milliseconds, AM/PM |
+| `{w}` `{h}` | Width and height in pixels |
+| `{n}` | A counter: the first free number |
+| `{title}` | The window title |
+| `{process}` | The app name, for example `chrome` |
+
+`{title}` is not in the default name on purpose: window titles often contain customer or project
+names. If a name is already taken, CrispShot adds " (2)", " (3)" and so on. Choose PNG or JPG in
+**File format**, and the JPG quality (default 90%).
+
+Recordings use the same folder and monthly subfolders, but are always named
+`Recording 2026-12-01 143005.mp4` (or `.gif`).
+
+Settings, About shows the exact settings file in use and has an **Open log folder** button.
+
+## Portable mode
+
+To keep the settings with the exe (for example on a USB stick, or to hand a teammate a
+pre-configured folder), put a file named `settings.json` in the same folder as `CrispShot.exe`. If
+you are starting fresh, the file can contain just `{}`. CrispShot then reads and saves its settings
+there instead of in `%APPDATA%`. Settings, About shows "(portable mode)" next to the settings file.
+
+In portable mode a relative captures folder, such as `Captures`, is taken relative to the exe's
+folder. Log and temporary files still go to `%LOCALAPPDATA%\CrispShot`.
+
+## Troubleshooting
+
+**A shortcut does nothing, or Settings shows "In use by another app".** Another program has taken
+that key combination (some laptop utilities and other screenshot tools do this). Close that
+program and select **Try again** on the Hotkeys page, or choose different keys. Windows gives a
+global shortcut to whichever app asks first.
+
+**Bare PrtScn opens Snipping Tool.** That is a Windows setting. If you assign PrtScn alone to a
+CrispShot action and it does not work, turn off "Use the Print screen key to open screen capture"
+in Windows Settings, Accessibility, Keyboard (the Hotkeys page has an **Open keyboard settings**
+button), then select **Try again**. CrispShot does not change Windows settings for you, and the
+default shortcuts (Ctrl+PrtScn and so on) do not need this change.
+
+**Black or missing areas in a capture.** Some apps protect their windows from screen capture, for
+example video players with copy protection and some secure or banking apps. They appear black or
+empty in CrispShot, just as in other capture tools. CrispShot does not try to get around this.
+
+**Colours look washed out.** On a screen with HDR turned on, captures can look pale. Turn HDR off
+in Windows Settings, System, Display while you take the screenshot.
+
+**Text grab says no language is installed.** Add a language in Windows Settings, Time & language,
+Language & region; its optional features include text recognition (OCR). On a managed laptop this
+may need your IT team.
+
+**A recording was saved as GIF instead of MP4.** MP4 uses the video encoder that comes with
+Windows (Media Foundation). Some Windows editions do not include it (for example "N" editions
+without the Media Feature Pack). CrispShot then records a GIF and says why in a message. If an area is too large for the encoder, it first tries a smaller size.
+
+**Scrolling capture does not scroll or stops early.** See the limits in
+[Capture a long scrolling page](#capture-a-long-scrolling-page). The message after the capture
+says why it stopped.
+
+**Nothing happens when I start the exe.** CrispShot may already be running; look for its icon in
+the hidden icons next to the clock.
+
+**Something else went wrong.** Errors appear as a short message at the bottom-right of the screen
+and are written to the log (Settings, About, **Open log folder**). The log contains sizes, file
+paths and error details, not window titles, clipboard text or image content.
+
+## Remove CrispShot
+
+1. Turn off Start with Windows: Settings, General, **Start with Windows**. Do this before deleting
+   the exe, or an entry pointing to the missing file stays behind.
+2. Exit CrispShot: right-click the tray icon, **Exit**.
+3. Delete `CrispShot.exe` (and `settings.json` next to it, if you used portable mode).
+4. Delete the settings folder: `%APPDATA%\CrispShot`.
+5. Delete the log and temporary files folder: `%LOCALAPPDATA%\CrispShot`.
+6. Keep or delete your captures in `Pictures\CrispShot` (or the folder you chose).
+
+To open those folders, paste the path (for example `%APPDATA%\CrispShot`) into the Explorer address
+bar. If you forgot step 1 and the exe is gone, the leftover entry is the value named `CrispShot`
+under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`; you can also turn it off in
+Task Manager, Startup apps.
