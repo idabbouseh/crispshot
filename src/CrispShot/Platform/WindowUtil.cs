@@ -19,6 +19,7 @@ public static class WindowUtil
     /// </summary>
     public static void SetBoundsPhysical(Window window, RectI bounds, bool topmost = false)
     {
+        FirstFrameGuard.Attach(window);
         IntPtr hwnd = EnsureHandle(window);
         uint flags = NativeConstants.SWP_NOACTIVATE | (topmost ? 0 : NativeConstants.SWP_NOZORDER);
         IntPtr after = topmost ? NativeConstants.HWND_TOPMOST : IntPtr.Zero;
@@ -35,6 +36,7 @@ public static class WindowUtil
     /// </summary>
     public static void MovePhysical(Window window, PointI location, bool topmost = false)
     {
+        FirstFrameGuard.Attach(window);
         IntPtr hwnd = EnsureHandle(window);
         uint flags = NativeConstants.SWP_NOACTIVATE | NativeConstants.SWP_NOSIZE | (topmost ? 0 : NativeConstants.SWP_NOZORDER);
         IntPtr after = topmost ? NativeConstants.HWND_TOPMOST : IntPtr.Zero;
@@ -49,6 +51,7 @@ public static class WindowUtil
     /// takes focus when shown or clicked. Safe to call before the window is shown.</summary>
     public static void MakeNoActivate(Window window)
     {
+        FirstFrameGuard.Attach(window);
         window.ShowActivated = false;
         window.ShowInTaskbar = false;
         IntPtr hwnd = EnsureHandle(window);
@@ -64,6 +67,7 @@ public static class WindowUtil
     /// The window is unregistered automatically when it closes.</summary>
     public static bool ExcludeFromCapture(Window window)
     {
+        FirstFrameGuard.Attach(window);
         IntPtr hwnd = EnsureHandle(window);
         window.Closed += (_, _) => CaptureExclusion.Remove(hwnd);
         return CaptureExclusion.Exclude(hwnd);

@@ -44,6 +44,7 @@ public sealed class RecordingModule : IFeatureModule
 | Screen pixels with the cursor forced on or off | `services.Capture.CaptureScreen(rect, includeCursor: false)` |
 | Window list including CrispShot's own pins and editors (not toasts or bars excluded from capture) | `WindowFinder.TopLevelWindows(includeOwnWindows: true)` |
 | Move a `SizeToContent` window in physical pixels without resizing it | `WindowUtil.MovePhysical(window, point)` |
+| A window that must reach the screen (automatic for `FluentWindow`, `ThemeManager.ApplyWindowChrome` and every `WindowUtil` helper; call it yourself only for other windows) | `FirstFrameGuard.Attach(window)` before or after `Show` |
 | Start with Windows failing | handled by the shell: the setting reverts, `Store.Changed` fires, a warning toast explains |
 
 **net48 timing trap.** On .NET Framework `TimeSpan.FromMilliseconds`, `FromSeconds` and friends

@@ -339,6 +339,7 @@ public static class ThemeManager
 
         var tracked = new TrackedWindow(window, hwnd, isFlyout);
         Tracked.Add(tracked);
+        CrispShot.Platform.FirstFrameGuard.Attach(window);
         window.Closed += (_, _) => Tracked.Remove(tracked);
         // Redundant with SystemEvents, but catches theme and accent broadcasts even if that failed.
         HwndSource.FromHwnd(hwnd)?.AddHook(WindowMessageHook);

@@ -149,6 +149,10 @@ internal static class NativeConstants
     public const int ERROR_HOTKEY_ALREADY_REGISTERED = 1409;
 
     public const uint WDA_NONE = 0x0;
+    public const uint RDW_INVALIDATE = 0x0001;
+    public const uint GW_HWNDPREV = 3;
+    public const uint RDW_ALLCHILDREN = 0x0080;
+    public const uint RDW_UPDATENOW = 0x0100;
     public const uint WDA_EXCLUDEFROMCAPTURE = 0x11;
 
     public const uint LWA_ALPHA = 0x2;
