@@ -18,23 +18,30 @@ namespace CrispShot.Platform;
 /// <para>
 /// Measured on Windows Server 2025 with software rendering (self-test Foundation.WindowFirstFrame):
 /// a window first shown within a few hundred ms of another window closing sometimes gets a render
-/// target that never reaches the screen. WPF still raises ContentRendered and keeps rendering, but
-/// the window stays white (or shows only its DWM backdrop) until it is resized; InvalidateVisual and
-/// SWP_FRAMECHANGED do not help, a resize always does.
+/// target that never reaches the screen. WPF still raises ContentRendered, but the window stays a
+/// uniform block of white (or of its bare DWM backdrop) until something forces a fresh present.
+/// RedrawWindow repaired every case measured; a 1 px resize also does, but not on SizeToContent
+/// windows and it is visible, so it is the last resort.
 /// </para>
 /// <para>
-/// So after the first frame this compares the window's pixels on screen with what WPF rendered
-/// (a coarse grid, cells covered by other windows skipped) and, when the screen shows something
-/// else, resizes the window by one pixel and back, then checks again. Attached automatically to every
+/// Detection never compares content pixel by pixel (image content would trip it). A window counts
+/// as unpainted only when its visible part on screen is a flat block while WPF's rendering of it is
+/// not flat, or is flat in a clearly different colour. Windows excluded from capture cannot be read
+/// back, so they get the harmless RedrawWindow twice without a check. Attached automatically to every
 /// FluentWindow, every window passed to ThemeManager.ApplyWindowChrome and every window placed or
 /// configured through WindowUtil.
 /// </para>
 /// </summary>
 public static class FirstFrameGuard
 {
-    private const int Grid = 12;
+    private const int Grid = 14;
     private const int Supersample = 4;
-    private const int MaxRecoveries = 4;
+    // First look shortly after WPF's first frame (the present follows within a frame), a re-look one
+    // frame later before acting, and a second look later in case the first was too early to judge.
+    private const int FirstLookMs = 45;
+    private const int ReLookMs = 25;
+    private const int AfterRecoveryMs = 30;
+    private const int LateLookMs = 180;
     private static readonly ConditionalWeakTable<Window, State> States = new ConditionalWeakTable<Window, State>();
 
     /// <summary>Counts for the self-test report.</summary>
@@ -60,29 +67,35 @@ public static class FirstFrameGuard
         States.Add(window, new State(window) { Suppressed = true });
     }
 
-    internal enum Verdict { Painted, Broken, Unknown }
+    internal enum Verdict { Painted, Unpainted, Unknown }
+
+    internal enum Recovery { Redraw, CompositionBackground, Resize }
 
     internal sealed class GuardStats
     {
         public int Windows;
         public int Checks;
-        public int Broken;
-        public int Recovered;
+        public int Unpainted;
+        public int Repaired;
+        public int Redraws;
+        public int BackgroundToggles;
+        public int Resizes;
         public int GaveUp;
         public int Unverifiable;
-        public long WorstRecoveryMs;
-        public readonly List<string> Events = new List<string>();
+        public int BlindRedraws;
+        public long WorstRepairMs;
 
         public void Reset()
         {
-            Windows = Checks = Broken = Recovered = GaveUp = Unverifiable = 0;
-            WorstRecoveryMs = 0;
-            Events.Clear();
+            Windows = Checks = Unpainted = Repaired = Redraws = BackgroundToggles = Resizes = GaveUp = Unverifiable = BlindRedraws = 0;
+            WorstRepairMs = 0;
         }
 
         public override string ToString() =>
-            $"{Windows} windows guarded, {Checks} checks, {Broken} found unpainted, {Recovered} recovered, {GaveUp} gave up, " +
-            $"{Unverifiable} could not be verified; slowest recovery {WorstRecoveryMs} ms after the first frame";
+            $"{Windows} windows guarded, {Checks} checks, {Unpainted} found unpainted, {Repaired} repaired " +
+            $"({Redraws} RedrawWindow, {BackgroundToggles} background toggles, {Resizes} resizes), {GaveUp} gave up, " +
+            $"{Unverifiable} could not be read back, {BlindRedraws} blind redraws for windows excluded from capture; " +
+            $"slowest repair {WorstRepairMs} ms after the first frame";
     }
 
     private sealed class State
@@ -92,10 +105,10 @@ public static class FirstFrameGuard
         private DispatcherTimer? _timer;
         private bool _started;
         private bool _closed;
-        private int _recoveries;
+        private bool _pendingConfirm;     // saw "unpainted" once; look again one frame later before acting
+        private int _recoveries;          // recoveries applied since the last painted verdict
+        private bool _lateLookDone;
         private int _unknowns;
-        private bool _confirmed;
-        private uint _liftedAffinity;
 
         public State(Window window) => _window = new WeakReference<Window>(window);
 
@@ -107,7 +120,6 @@ public static class FirstFrameGuard
         {
             _closed = true;
             _timer?.Stop();
-            RestoreAffinity();
         }
 
         public void Start()
@@ -116,9 +128,7 @@ public static class FirstFrameGuard
             _started = true;
             Stats.Windows++;
             _since.Start();
-            // DWM composes the first present within a frame or two; look shortly after, so a broken
-            // window is wrong on screen for about 100 ms at most.
-            Schedule(30);
+            Schedule(FirstLookMs);
         }
 
         private void Schedule(int ms)
@@ -142,7 +152,6 @@ public static class FirstFrameGuard
             }
             catch (Exception ex)
             {
-                RestoreAffinity();
                 Log.Warn("First-frame check failed.", ex);
             }
         }
@@ -152,89 +161,122 @@ public static class FirstFrameGuard
             var hwnd = new WindowInteropHelper(window).Handle;
             if (hwnd == IntPtr.Zero) return;
 
-            // A window excluded from capture is invisible to a screen read; lift the exclusion for the
-            // two frames the check needs, then put it back.
-            if (_liftedAffinity == 0 && User32.GetWindowDisplayAffinity(hwnd, out uint affinity) && affinity != NativeConstants.WDA_NONE)
+            // Excluded from capture: the screen cannot be read back, so apply the harmless redraw at
+            // both look times instead of judging.
+            if (User32.GetWindowDisplayAffinity(hwnd, out uint affinity) && affinity != NativeConstants.WDA_NONE)
             {
-                if (User32.SetWindowDisplayAffinity(hwnd, NativeConstants.WDA_NONE))
+                Apply(window, hwnd, Recovery.Redraw, count: false);
+                Stats.BlindRedraws++;
+                if (!_lateLookDone)
                 {
-                    _liftedAffinity = affinity;
-                    Schedule(40);
-                    return;
+                    _lateLookDone = true;
+                    Schedule(LateLookMs);
                 }
+                return;
             }
 
             Stats.Checks++;
             var verdict = Check(window, hwnd, out string detail);
-            RestoreAffinity();
             switch (verdict)
             {
                 case Verdict.Painted:
+                    _pendingConfirm = false;
                     if (_recoveries > 0)
                     {
-                        Stats.Recovered++;
+                        Stats.Repaired++;
                         long ms = _since.ElapsedMilliseconds;
-                        Stats.WorstRecoveryMs = Math.Max(Stats.WorstRecoveryMs, ms);
-                        Log.Info($"First frame recovered after {_recoveries} resize(s), {ms} ms after the first frame.");
-                        if (Stats.Events.Count < 50) Stats.Events.Add($"recovered after {_recoveries} resize(s) at {ms} ms");
+                        Stats.WorstRepairMs = Math.Max(Stats.WorstRepairMs, ms);
+                        Log.Info($"First frame repaired with {_recoveries} step(s), {ms} ms after the first frame.");
                         _recoveries = 0;
                     }
-                    // One late confirmation catches a window that broke after its first present.
-                    if (!_confirmed)
+                    if (!_lateLookDone)
                     {
-                        _confirmed = true;
-                        Schedule(400);
+                        _lateLookDone = true;
+                        Schedule(LateLookMs);
                     }
                     return;
-                case Verdict.Broken:
-                    if (_recoveries == 0) Stats.Broken++;
-                    if (_recoveries >= MaxRecoveries)
+                case Verdict.Unpainted:
+                    if (_recoveries == 0 && !_pendingConfirm)
+                    {
+                        // Possibly just too early: look once more a frame later before acting.
+                        _pendingConfirm = true;
+                        Schedule(ReLookMs);
+                        return;
+                    }
+                    if (_recoveries == 0) Stats.Unpainted++;
+                    var next = NextRecovery(window);
+                    if (next == null)
                     {
                         Stats.GaveUp++;
-                        Log.Warn("First frame still not on screen after " + _recoveries + " resizes (" + detail + ").");
+                        Log.Warn("First frame still not on screen after " + _recoveries + " step(s) (" + detail + ").");
                         return;
                     }
                     _recoveries++;
-                    _confirmed = false;
-                    Log.Info("First frame not on screen (" + detail + "); resizing to recover.");
-                    Recover(window, hwnd);
-                    Schedule(50);
+                    Log.Info("First frame not on screen (" + detail + "); trying " + next + ".");
+                    Apply(window, hwnd, next.Value, count: true);
+                    Schedule(AfterRecoveryMs);
                     return;
                 default:
-                    if (++_unknowns <= 10) Schedule(150);
+                    if (++_unknowns <= 8) Schedule(150);
                     else Stats.Unverifiable++;
                     return;
             }
         }
 
-        private void RestoreAffinity()
+        private Recovery? NextRecovery(Window window) => _recoveries switch
         {
-            if (_liftedAffinity == 0) return;
-            if (_window.TryGetTarget(out var w))
-            {
-                var hwnd = new WindowInteropHelper(w).Handle;
-                if (hwnd != IntPtr.Zero) User32.SetWindowDisplayAffinity(hwnd, _liftedAffinity);
-            }
-            _liftedAffinity = 0;
+            0 => Recovery.Redraw,
+            1 => Recovery.CompositionBackground,
+            2 => Recovery.Redraw,
+            3 when window.SizeToContent == SizeToContent.Manual => Recovery.Resize,
+            _ => null,
+        };
+    }
+
+    /// <summary>Forces a fresh present: RedrawWindow (repaired every measured case, invisible), then
+    /// a composition-background toggle, then, only for windows that do not size to content, a 1 px
+    /// resize and back.</summary>
+    internal static void Apply(Window window, IntPtr hwnd, Recovery recovery, bool count)
+    {
+        switch (recovery)
+        {
+            case Recovery.Redraw:
+                if (count) Stats.Redraws++;
+                User32.RedrawWindow(hwnd, IntPtr.Zero, IntPtr.Zero,
+                    NativeConstants.RDW_INVALIDATE | NativeConstants.RDW_UPDATENOW | NativeConstants.RDW_ALLCHILDREN);
+                break;
+            case Recovery.CompositionBackground:
+                if (count) Stats.BackgroundToggles++;
+                if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is HwndTarget target)
+                {
+                    var bg = target.BackgroundColor;
+                    target.BackgroundColor = bg == Colors.Black ? Colors.White : Colors.Black;
+                    target.BackgroundColor = bg;
+                }
+                break;
+            case Recovery.Resize:
+                if (window.SizeToContent != SizeToContent.Manual) return;
+                if (count) Stats.Resizes++;
+                Recover(window, hwnd);
+                break;
         }
     }
 
-    /// <summary>The cheapest recovery that always worked in the measurements: a 1 px resize and back,
-    /// which makes WPF recreate the window's render target. SizeToContent is kept.</summary>
+    /// <summary>A 1 px resize and back (makes WPF recreate the render target). Last resort; the
+    /// self-tests also use it to clean up after deliberately unguarded windows.</summary>
     internal static void Recover(Window window, IntPtr hwnd)
     {
         if (!User32.GetWindowRect(hwnd, out RECT r)) return;
-        var keep = window.SizeToContent;
         const uint flags = NativeConstants.SWP_NOMOVE | NativeConstants.SWP_NOZORDER | NativeConstants.SWP_NOACTIVATE;
         User32.SetWindowPos(hwnd, IntPtr.Zero, 0, 0, r.Right - r.Left + 1, r.Bottom - r.Top, flags);
         User32.SetWindowPos(hwnd, IntPtr.Zero, 0, 0, r.Right - r.Left, r.Bottom - r.Top, flags);
-        if (window.SizeToContent != keep) window.SizeToContent = keep;
     }
 
     /// <summary>
-    /// Compares a coarse grid of the window as WPF rendered it with the screen. Opaque cells must
-    /// match closely (median difference); where the window is translucent (flyouts over a backdrop)
-    /// a screen that is flat while the rendering is not means the content never arrived.
+    /// Unpainted means: the visible, uncovered part of the window on screen is a flat block (cells
+    /// near-identical) while WPF's rendering of the same cells is not flat, or is flat in a clearly
+    /// different colour. Anything with detail on screen counts as painted, so image content can never
+    /// trigger a repair.
     /// </summary>
     internal static Verdict Check(Window window, IntPtr hwnd, out string detail)
     {
@@ -260,14 +302,17 @@ public static class FirstFrameGuard
         }
 
         var expected = RenderExpected(root);
-        var screen = ScreenCapturer.Capture(client.Intersect(Monitors.VirtualScreen));
+        var screen = ScreenCapturer.Capture(visible);
 
-        var opaqueDiffs = new List<int>();
-        var screenLuma = new List<double>();
-        var expectedLuma = new List<double>();
-        for (int gy = 0; gy < Grid; gy++)
+        var sL = new List<double>();
+        var eL = new List<double>();
+        double sMinR = 255, sMaxR = 0, sMinG = 255, sMaxG = 0, sMinB = 255, sMaxB = 0;
+        double sumR = 0, sumG = 0, sumB = 0, oR = 0, oG = 0, oB = 0;
+        int opaque = 0;
+        // The outer ring of cells is left out: DWM draws the window border and corners there.
+        for (int gy = 1; gy < Grid - 1; gy++)
         {
-            for (int gx = 0; gx < Grid; gx++)
+            for (int gx = 1; gx < Grid - 1; gx++)
             {
                 int x0 = client.X + gx * client.Width / Grid, x1 = client.X + (gx + 1) * client.Width / Grid;
                 int y0 = client.Y + gy * client.Height / Grid, y1 = client.Y + (gy + 1) * client.Height / Grid;
@@ -279,24 +324,35 @@ public static class FirstFrameGuard
 
                 Average(screen, cell.Offset(-visible.X, -visible.Y), out double sb, out double sg, out double sr);
                 ExpectedCell(expected, gx, gy, out double eb, out double eg, out double er, out double ea);
-                screenLuma.Add(Luma(sr, sg, sb));
-                expectedLuma.Add(Luma(er, eg, eb));
+                sL.Add(Luma(sr, sg, sb));
+                eL.Add(Luma(er, eg, eb));
+                sMinR = Math.Min(sMinR, sr); sMaxR = Math.Max(sMaxR, sr);
+                sMinG = Math.Min(sMinG, sg); sMaxG = Math.Max(sMaxG, sg);
+                sMinB = Math.Min(sMinB, sb); sMaxB = Math.Max(sMaxB, sb);
+                sumR += sr; sumG += sg; sumB += sb;
                 if (ea >= 250)
-                    opaqueDiffs.Add((int)Math.Round(Math.Max(Math.Abs(sb - eb), Math.Max(Math.Abs(sg - eg), Math.Abs(sr - er)))));
+                {
+                    opaque++;
+                    oR += er; oG += eg; oB += eb;
+                }
             }
         }
-        if (screenLuma.Count < 4) return Verdict.Unknown;
+        int n = sL.Count;
+        if (n < 6) return Verdict.Unknown;
 
-        if (opaqueDiffs.Count >= 4)
+        double sStd = StdDev(sL), eStd = StdDev(eL);
+        double range = Math.Max(sMaxR - sMinR, Math.Max(sMaxG - sMinG, sMaxB - sMinB));
+        bool flat = sStd < 0.8 && range < 4;
+        detail = $"screen variation {sStd:0.0} (range {range:0}), rendered variation {eStd:0.0}, {n} cells";
+        if (!flat) return Verdict.Painted;
+        if (eStd > 2.5) return Verdict.Unpainted;
+        // Both flat: unpainted only if the colours clearly differ (white instead of the window colour).
+        if (opaque * 2 >= n)
         {
-            opaqueDiffs.Sort();
-            int median = opaqueDiffs[opaqueDiffs.Count / 2];
-            detail = $"median difference {median} over {opaqueDiffs.Count} opaque cells";
-            return median > 6 ? Verdict.Broken : Verdict.Painted;
+            double d = Math.Max(Math.Abs(sumR / n - oR / opaque), Math.Max(Math.Abs(sumG / n - oG / opaque), Math.Abs(sumB / n - oB / opaque)));
+            detail += $", flat colour off by {d:0}";
+            if (d > 8) return Verdict.Unpainted;
         }
-        double sStd = StdDev(screenLuma), eStd = StdDev(expectedLuma);
-        detail = $"screen variation {sStd:0.0}, rendered variation {eStd:0.0} over {screenLuma.Count} cells";
-        if (sStd < 1.5 && eStd > 4) return Verdict.Broken;
         return Verdict.Painted;
     }
 

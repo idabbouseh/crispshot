@@ -7,7 +7,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using CrispShot.Core.Geometry;
 using CrispShot.Core.Settings;
-using CrispShot.Native;
+using CrispShot.Shell;
 using CrispShot.Platform;
 using CrispShot.Themes;
 
@@ -28,16 +28,17 @@ namespace CrispShot.SelfTest.Foundation;
 /// So: a window first shown within a few hundred ms of another window closing can get a render
 /// target that never reaches the screen; ContentRendered still fires; InvalidateVisual and
 /// SWP_FRAMECHANGED do not help; a resize always does. <see cref="FirstFrameGuard"/> detects it on
-/// screen and resizes. This test reproduces the worst case and checks every window ends up correct.
+/// screen and forces a fresh present. Experiment 4 (guard off): RedrawWindow repaired 5/5 white
+/// windows, a composition-background toggle 2/2, a RenderMode toggle 0/5. This test reproduces the
+/// worst case for FluentWindows and flyouts, runs a control group that must need no repair, and opens
+/// the editor, which must not be resized.
 /// </summary>
 [SelfTestTimeout(600)]
 internal sealed class FirstFrameSelfTest : ISelfTest
 {
-    private const int GuardedRepetitions = 24;
-    private const int CandidateRepetitions = 12;
+    private const int Repetitions = 24;
+    private const int ControlRepetitions = 12;
     private static readonly Color Backdrop = Color.FromRgb(0x9A, 0xB4, 0xC8);
-
-    private enum Candidate { RenderModeToggle, RedrawWindow, CompositionBackgroundToggle }
 
     public string Name => "Foundation.WindowFirstFrame";
 
@@ -48,9 +49,11 @@ internal sealed class FirstFrameSelfTest : ISelfTest
         FirstFrameGuard.Stats.Reset();
         try
         {
-            Guarded(ctx, area);
+            GuardedWindows(ctx, area);
             GuardedFlyouts(ctx, area);
-            Candidates(ctx, area);
+            ControlGroup(ctx, area);
+            Editor(ctx);
+            ctx.Note("Guard totals: " + FirstFrameGuard.Stats + ".");
         }
         finally
         {
@@ -63,14 +66,15 @@ internal sealed class FirstFrameSelfTest : ISelfTest
         }
     }
 
-    /// <summary>The worst case with the guard on: a FluentWindow shown right after another one closed.</summary>
-    private static void Guarded(SelfTestContext ctx, RectI area)
+    /// <summary>The worst case: a FluentWindow shown right after another one closed.</summary>
+    private static void GuardedWindows(SelfTestContext ctx, RectI area)
     {
-        int white = 0, slow = 0;
-        var times = new long[GuardedRepetitions];
-        for (int rep = 0; rep < GuardedRepetitions; rep++)
+        int unpainted = 0, slow = 0;
+        int repairedBefore = FirstFrameGuard.Stats.Repaired, resizesBefore = FirstFrameGuard.Stats.Resizes;
+        var times = new long[Repetitions];
+        for (int rep = 0; rep < Repetitions; rep++)
         {
-            var target = CloseThenCreate(ctx, area);
+            var target = CloseThenCreate(ctx, area, 0);
             try
             {
                 var sw = Stopwatch.StartNew();
@@ -79,55 +83,59 @@ internal sealed class FirstFrameSelfTest : ISelfTest
                 bool ok = ctx.WaitUntil(() => Painted(probe), TimeSpan.FromSeconds(3));
                 times[rep] = sw.ElapsedMilliseconds;
                 if (times[rep] > 120) slow++;
-                if (!ok) white++;
-                else
-                {
-                    // A repaired window must stay correct.
-                    ctx.PumpFor(TimeSpan.FromMilliseconds(500));
-                    if (!Painted(probe)) white++;
-                }
+                ctx.PumpFor(TimeSpan.FromMilliseconds(400));
+                // A repaired window must stay correct.
+                if (!ok || !Painted(probe)) unpainted++;
             }
             finally
             {
                 target.Close();
             }
         }
-        ctx.Note($"Guarded FluentWindows shown right after a close: {GuardedRepetitions - white}/{GuardedRepetitions} correct on screen; " +
-                 $"time from Show to correct pixels: median {Median(times)} ms, worst {times.Max()} ms; {slow} took longer than 120 ms.");
-        ctx.Note("Guard: " + FirstFrameGuard.Stats + ".");
-        ctx.Check(white == 0, $"every guarded window is correct on screen ({white} of {GuardedRepetitions} were not)");
+        ctx.Note($"FluentWindows shown right after a close: {unpainted}/{Repetitions} unpainted at the end; " +
+                 $"{FirstFrameGuard.Stats.Repaired - repairedBefore} repaired by the guard, {FirstFrameGuard.Stats.Resizes - resizesBefore} resizes; " +
+                 $"Show to correct pixels: median {Median(times)} ms, worst {times.Max()} ms, {slow} over 120 ms.");
+        ctx.Check(unpainted == 0, $"every FluentWindow shown right after a close ends up on screen ({unpainted} of {Repetitions} did not)");
     }
 
-    /// <summary>The flyout recipe (toasts, pins, bars) under the same worst case, judged by the guard's own check.</summary>
+    /// <summary>The flyout recipe (toasts, pins, bars) under the same worst case.</summary>
     private static void GuardedFlyouts(SelfTestContext ctx, RectI area)
     {
-        int broken = 0;
-        int before = FirstFrameGuard.Stats.Recovered;
-        for (int rep = 0; rep < CandidateRepetitions; rep++)
+        int unpainted = 0;
+        int repairedBefore = FirstFrameGuard.Stats.Repaired, resizesBefore = FirstFrameGuard.Stats.Resizes;
+        var times = new long[Repetitions];
+        for (int rep = 0; rep < Repetitions; rep++)
         {
-            var previous = NewWindow(area, "Previous");
+            var previous = NewWindow(area, "Previous", 0);
             previous.Show();
             WaitPainted(ctx, previous, TimeSpan.FromSeconds(2));
-            var root = new Border { Child = new TextBlock { Text = "Flyout window shown after a close" }, Width = 280 };
+            var content = new StackPanel();
+            content.Children.Add(new TextBlock { Text = "Flyout shown right after a close", Style = (Style)Application.Current.FindResource("BodyStrongTextStyle") });
+            content.Children.Add(new TextBlock { Text = "Second line of text in the flyout.", Margin = new Thickness(0, 4, 0, 8) });
+            content.Children.Add(new Button { Content = "Copy", Style = (Style)Application.Current.FindResource("AccentButtonStyle"), HorizontalAlignment = HorizontalAlignment.Left });
+            var root = new Border { Child = content, Width = 300 };
             root.SetResourceReference(FrameworkElement.StyleProperty, "FlyoutStyle");
             var flyout = new Window
             {
                 Title = "Flyout", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false,
                 ShowActivated = false, Topmost = true, Background = Brushes.Transparent, SizeToContent = SizeToContent.WidthAndHeight,
                 WindowStartupLocation = WindowStartupLocation.Manual, Content = root,
-                Left = WindowUtil.ToDip(area.X + 600, Monitors.Primary.Scale), Top = WindowUtil.ToDip(area.Y + 60, Monitors.Primary.Scale),
+                Left = WindowUtil.ToDip(area.X + 560, Monitors.Primary.Scale), Top = WindowUtil.ToDip(area.Y + 60, Monitors.Primary.Scale),
             };
             ThemeManager.ApplyWindowChrome(flyout, isFlyout: true);
             previous.Close();
             ctx.DoEvents();
             try
             {
+                var sw = Stopwatch.StartNew();
                 flyout.Show();
-                ctx.PumpFor(TimeSpan.FromMilliseconds(900));
-                var verdict = FirstFrameGuard.Check(flyout, new WindowInteropHelper(flyout).Handle, out string detail);
-                if (verdict == FirstFrameGuard.Verdict.Broken)
+                var hwnd = new WindowInteropHelper(flyout).Handle;
+                ctx.WaitUntil(() => FirstFrameGuard.Check(flyout, hwnd, out _) == FirstFrameGuard.Verdict.Painted, TimeSpan.FromSeconds(3));
+                times[rep] = sw.ElapsedMilliseconds;
+                ctx.PumpFor(TimeSpan.FromMilliseconds(400));
+                if (FirstFrameGuard.Check(flyout, hwnd, out string detail) != FirstFrameGuard.Verdict.Painted)
                 {
-                    broken++;
+                    unpainted++;
                     Log.Warn("Flyout not on screen after the guard: " + detail);
                 }
             }
@@ -136,85 +144,78 @@ internal sealed class FirstFrameSelfTest : ISelfTest
                 flyout.Close();
             }
         }
-        ctx.Note($"Guarded flyouts shown right after a close: {CandidateRepetitions - broken}/{CandidateRepetitions} on screen by the guard's check; {FirstFrameGuard.Stats.Recovered - before} needed repair.");
-        ctx.Check(broken == 0, $"every guarded flyout is on screen ({broken} were not)");
+        ctx.Note($"Flyouts shown right after a close: {unpainted}/{Repetitions} unpainted at the end; " +
+                 $"{FirstFrameGuard.Stats.Repaired - repairedBefore} repaired by the guard, {FirstFrameGuard.Stats.Resizes - resizesBefore} resizes; " +
+                 $"Show to correct: median {Median(times)} ms, worst {times.Max()} ms.");
+        ctx.Check(unpainted == 0, $"every flyout shown right after a close ends up on screen ({unpainted} of {Repetitions} did not)");
     }
 
-    /// <summary>Data only: with the guard off, which cheaper nudges repair a white window.</summary>
-    private static void Candidates(SelfTestContext ctx, RectI area)
+    /// <summary>Windows shown 500 ms after a close never hit the fault: the guard must leave them alone.</summary>
+    private static void ControlGroup(SelfTestContext ctx, RectI area)
     {
-        foreach (Candidate c in Enum.GetValues(typeof(Candidate)))
+        int repairedBefore = FirstFrameGuard.Stats.Repaired, resizesBefore = FirstFrameGuard.Stats.Resizes;
+        int unpaintedBefore = FirstFrameGuard.Stats.Unpainted;
+        for (int rep = 0; rep < ControlRepetitions; rep++)
         {
-            int white = 0, repaired = 0;
-            for (int rep = 0; rep < CandidateRepetitions; rep++)
+            var target = CloseThenCreate(ctx, area, 500);
+            try
             {
-                var target = CloseThenCreate(ctx, area);
-                FirstFrameGuard.Suppress(target);
-                try
-                {
-                    target.Show();
-                    var probe = Probe(target);
-                    if (ctx.WaitUntil(() => Painted(probe), TimeSpan.FromSeconds(1))) continue;
-                    white++;
-                    Apply(target, c);
-                    if (ctx.WaitUntil(() => Painted(probe), TimeSpan.FromMilliseconds(600))) repaired++;
-                    else FirstFrameGuard.Recover(target, new WindowInteropHelper(target).Handle);
-                    ctx.WaitUntil(() => Painted(probe), TimeSpan.FromMilliseconds(600));
-                }
-                finally
-                {
-                    target.Close();
-                }
+                target.Show();
+                var probe = Probe(target);
+                ctx.WaitUntil(() => Painted(probe), TimeSpan.FromSeconds(2));
+                ctx.PumpFor(TimeSpan.FromMilliseconds(300));
             }
-            ctx.Note($"Without the guard, {c}: {white}/{CandidateRepetitions} came up white, {repaired} of those repaired by it.");
+            finally
+            {
+                target.Close();
+            }
         }
+        int repaired = FirstFrameGuard.Stats.Repaired - repairedBefore, resizes = FirstFrameGuard.Stats.Resizes - resizesBefore;
+        ctx.Note($"Control group (500 ms after a close): {ControlRepetitions} windows, guard found {FirstFrameGuard.Stats.Unpainted - unpaintedBefore} unpainted, {repaired} repairs, {resizes} resizes.");
+        ctx.Check(repaired == 0 && resizes == 0, "the guard leaves normally painted windows alone (no repair, no resize)");
     }
 
-    private static void Apply(Window window, Candidate c)
+    /// <summary>A real feature window with image content: the guard must not resize it.</summary>
+    private static void Editor(SelfTestContext ctx)
     {
-        var hwnd = new WindowInteropHelper(window).Handle;
-        var target = HwndSource.FromHwnd(hwnd)?.CompositionTarget;
-        switch (c)
-        {
-            case Candidate.RenderModeToggle:
-                if (target == null) return;
-                var mode = target.RenderMode;
-                target.RenderMode = mode == RenderMode.SoftwareOnly ? RenderMode.Default : RenderMode.SoftwareOnly;
-                target.RenderMode = mode;
-                break;
-            case Candidate.RedrawWindow:
-                User32.RedrawWindow(hwnd, IntPtr.Zero, IntPtr.Zero, NativeConstants.RDW_INVALIDATE | NativeConstants.RDW_UPDATENOW | NativeConstants.RDW_ALLCHILDREN);
-                break;
-            case Candidate.CompositionBackgroundToggle:
-                if (target == null) return;
-                var bg = target.BackgroundColor;
-                target.BackgroundColor = Color.FromArgb(255, 1, 2, 3);
-                target.BackgroundColor = bg;
-                break;
-        }
+        var before = Application.Current.Windows.OfType<Window>().ToList();
+        int resizesBefore = FirstFrameGuard.Stats.Resizes;
+        var image = TestImages.Pattern(900, 560);
+        ctx.Services.Editor.Open(new CaptureResult(image, CaptureKind.Region, new RectI(0, 0, 900, 560)));
+        ctx.PumpFor(TimeSpan.FromMilliseconds(1200));
+        var opened = Application.Current.Windows.OfType<Window>().Where(w => !before.Contains(w)).ToList();
+        int resizes = FirstFrameGuard.Stats.Resizes - resizesBefore;
+        ctx.Note($"Editor opened normally: {opened.Count} window(s), {resizes} resizes by the guard.");
+        foreach (var w in opened) w.Close();
+        ctx.DoEvents();
+        if (opened.Count == 0) ctx.Note("No editor window opened (editor fallback in use?); the editor check did not run.");
+        ctx.Check(resizes == 0, "the guard does not resize the editor window");
     }
 
-    /// <summary>Shows and paints a window, closes it, and returns a new window for the caller to
-    /// show straight away: the worst case.</summary>
-    private static Window CloseThenCreate(SelfTestContext ctx, RectI area)
+    /// <summary>Shows and paints a window, closes it, waits the gap, and returns a new window for the
+    /// caller to show.</summary>
+    private static Window CloseThenCreate(SelfTestContext ctx, RectI area, int gapMs)
     {
-        var previous = NewWindow(area, "Previous");
+        // The gap applies to the previous window too, which follows the last test window's close.
+        if (gapMs > 0) ctx.PumpFor(TimeSpan.FromMilliseconds(gapMs));
+        var previous = NewWindow(area, "Previous", 0);
         previous.Show();
         WaitPainted(ctx, previous, TimeSpan.FromSeconds(2));
-        var target = NewWindow(area, "Target");
+        var target = NewWindow(area, "Target", 0);
         previous.Close();
-        ctx.DoEvents();
+        if (gapMs > 0) ctx.PumpFor(TimeSpan.FromMilliseconds(gapMs));
+        else ctx.DoEvents();
         return target;
     }
 
-    private static Window NewWindow(RectI area, string title)
+    private static Window NewWindow(RectI area, string title, int dx)
     {
         double scale = Monitors.Primary.Scale;
         return new FluentWindow
         {
             Title = title, Width = 420, Height = 240, ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.Manual,
-            Left = WindowUtil.ToDip(area.X + 40, scale), Top = WindowUtil.ToDip(area.Y + 40, scale),
+            Left = WindowUtil.ToDip(area.X + 40 + dx, scale), Top = WindowUtil.ToDip(area.Y + 40, scale),
             Content = new TextBlock { Text = title, Margin = new Thickness(24) },
         };
     }
@@ -228,6 +229,7 @@ internal sealed class FirstFrameSelfTest : ISelfTest
     private static bool Painted(RectI probe) =>
         TestWindows.Near(ScreenCapturer.Capture(probe).GetPixel(0, 0), ThemeManager.GetColor("WindowBackgroundBrush"), 8);
 
+    /// <summary>The "previous" windows only need to be on screen before they close.</summary>
     private static void WaitPainted(SelfTestContext ctx, Window window, TimeSpan timeout)
     {
         var probe = Probe(window);
