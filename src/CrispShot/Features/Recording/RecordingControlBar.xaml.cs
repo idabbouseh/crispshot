@@ -1,5 +1,7 @@
 using System;
+using System.Globalization;
 using System.Windows;
+using System.Windows.Media;
 using CrispShot.Themes;
 
 namespace CrispShot.Features.Recording;
@@ -17,6 +19,22 @@ internal partial class RecordingControlBar : Window
     {
         InitializeComponent();
         ThemeManager.ApplyWindowChrome(this, isFlyout: true);
+        TimeText.Width = WidestText("Starting in 10", "88:88:88 paused", "Saving\u2026");
+    }
+
+    // The bar is sized and placed once, before it shows anything but "0:00". The time slot gets
+    // the width of its widest text so later states neither clip the buttons nor make the bar jump.
+    private double WidestText(params string[] samples)
+    {
+        var typeface = new Typeface(TimeText.FontFamily, TimeText.FontStyle, TimeText.FontWeight, TimeText.FontStretch);
+        double widest = 0;
+        foreach (string text in samples)
+        {
+            var formatted = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, typeface,
+                TimeText.FontSize, Brushes.Black, 1.0);
+            widest = Math.Max(widest, formatted.WidthIncludingTrailingWhitespace);
+        }
+        return Math.Ceiling(widest) + 2;
     }
 
     public event EventHandler? PauseClicked;

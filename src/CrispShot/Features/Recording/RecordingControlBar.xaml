@@ -9,7 +9,7 @@
             <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{DynamicResource DangerBrush}" VerticalAlignment="Center"
                      Margin="0,0,8,0" />
             <TextBlock x:Name="TimeText" Style="{StaticResource BodyStrongTextStyle}" VerticalAlignment="Center"
-                       MinWidth="56" Text="0:00" Margin="{StaticResource GapRightSmall}"
+                       TextTrimming="CharacterEllipsis" Text="0:00" Margin="{StaticResource GapRightSmall}"
                        AutomationProperties.Name="Recording time" />
             <Separator Style="{StaticResource VerticalSeparatorStyle}" Margin="0,0,4,0" />
             <Button x:Name="PauseButton" Style="{StaticResource IconButtonStyle}" Content="{x:Static t:Glyphs.Pause}"

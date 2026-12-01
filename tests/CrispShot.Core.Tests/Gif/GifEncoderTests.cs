@@ -12,6 +12,10 @@ public class GifEncoderTests
 {
     private const int Background = 0x202020;
 
+    // Built from ticks: .NET Framework's TimeSpan.FromMilliseconds rounds to whole milliseconds
+    // (794.7 ms becomes 795 ms), modern .NET does not, and these tests need fractional times.
+    private static TimeSpan Ms(double ms) => TimeSpan.FromTicks((long)Math.Round(ms * TimeSpan.TicksPerMillisecond));
+
     private sealed class Frames
     {
         public readonly int W, H;
@@ -30,7 +34,7 @@ public class GifEncoderTests
             return f;
         }
 
-        public void Add(int[] rgb, double ms) => List.Add((rgb, TimeSpan.FromMilliseconds(ms)));
+        public void Add(int[] rgb, double ms) => List.Add((rgb, Ms(ms)));
     }
 
     private static byte[] ToBgra(int[] rgb)
@@ -76,7 +80,7 @@ public class GifEncoderTests
     {
         var frames = new Frames(40, 30);
         frames.Add(frames.New(), 0);
-        var (bytes, _) = Encode(frames, TimeSpan.FromMilliseconds(500));
+        var (bytes, _) = Encode(frames, Ms(500));
         var gif = ReferenceGifDecoder.Decode(bytes);
         Assert.Equal("GIF89a", gif.Version);
         Assert.Equal(40, gif.Width);
@@ -98,7 +102,7 @@ public class GifEncoderTests
             for (int p = 0; p < f.Length; p++) f[p] = palette[(p / 7 + i) % palette.Length];
             frames.Add(f, i * 66.7);
         }
-        var (bytes, enc) = Encode(frames, TimeSpan.FromMilliseconds(400));
+        var (bytes, enc) = Encode(frames, Ms(400));
         var gif = ReferenceGifDecoder.Decode(bytes);
         Assert.Equal(6, gif.Frames.Count);
         Assert.Equal(6, enc.FrameCount);
@@ -115,7 +119,7 @@ public class GifEncoderTests
         var b = (int[])a.Clone();
         FillRect(b, 100, 50, 30, 10, 5, 0x00FF00);
         frames.Add(b, 100);
-        var (bytes, _) = Encode(frames, TimeSpan.FromMilliseconds(200));
+        var (bytes, _) = Encode(frames, Ms(200));
         var gif = ReferenceGifDecoder.Decode(bytes);
         Assert.Equal(2, gif.Frames.Count);
         var second = gif.Frames[1];
@@ -136,7 +140,7 @@ public class GifEncoderTests
         frames.Add((int[])a.Clone(), 100);
         frames.Add((int[])a.Clone(), 200);
         frames.Add(b, 300);
-        var (bytes, enc) = Encode(frames, TimeSpan.FromMilliseconds(450));
+        var (bytes, enc) = Encode(frames, Ms(450));
         var gif = ReferenceGifDecoder.Decode(bytes);
         Assert.Equal(2, gif.Frames.Count);
         Assert.Equal(2, enc.MergedFrames);
@@ -160,7 +164,7 @@ public class GifEncoderTests
             frames.Add(frames.New(0x010101 * (i % 200 + 10)), t);
             t += 66.67 + rnd.Next(-8, 9) + (i % 13 == 0 ? 133 : 0);
         }
-        var (bytes, _) = Encode(frames, TimeSpan.FromMilliseconds(t));
+        var (bytes, _) = Encode(frames, Ms(t));
         var gif = ReferenceGifDecoder.Decode(bytes);
         Assert.Equal(60, gif.Frames.Count);
         Assert.Equal((int)Math.Round(t / 10), gif.Frames.Sum(f => f.DelayCs));
@@ -179,7 +183,7 @@ public class GifEncoderTests
         frames.Add(frames.New(0x000010), 0);
         frames.Add(frames.New(0x000020), 5);
         frames.Add(frames.New(0x000030), 100);
-        var (bytes, _) = Encode(frames, TimeSpan.FromMilliseconds(200));
+        var (bytes, _) = Encode(frames, Ms(200));
         var gif = ReferenceGifDecoder.Decode(bytes);
         Assert.All(gif.Frames, f => Assert.True(f.DelayCs >= GifEncoder.MinDelayCs));
         Assert.Equal(20, gif.Frames.Sum(f => f.DelayCs));
@@ -210,7 +214,7 @@ public class GifEncoderTests
             for (int p = 0; p < f.Length; p++) f[p] = rnd.Next(0x1000000);
             frames.Add(f, i * 100);
         }
-        var (bytes, enc) = Encode(frames, TimeSpan.FromMilliseconds(300));
+        var (bytes, enc) = Encode(frames, Ms(300));
         var gif = ReferenceGifDecoder.Decode(bytes);
         Assert.Equal(3, gif.Frames.Count);
         var palette = enc.Palette!;
@@ -241,7 +245,7 @@ public class GifEncoderTests
             FillRect(f, 160, i * 7, 70, 16, 10, 0x1B1B1B);
             frames.Add(f, i * 66.7);
         }
-        var (bytes, _) = Encode(frames, TimeSpan.FromMilliseconds(1400));
+        var (bytes, _) = Encode(frames, Ms(1400));
         var gif = ReferenceGifDecoder.Decode(bytes);
         Assert.Equal(20, gif.Frames.Count);
         for (int i = 0; i < 20; i++) Assert.Equal(frames.List[i].Rgb, gif.Frames[i].Canvas);
@@ -257,7 +261,7 @@ public class GifEncoderTests
             for (int y = 0; y < 4; y++)
                 f[y * 256 + x] = x << 16 | (255 - x) << 8 | (x / 2);
         frames.Add(f, 0);
-        var (bytes, _) = Encode(frames, TimeSpan.FromMilliseconds(100));
+        var (bytes, _) = Encode(frames, Ms(100));
         var gif = ReferenceGifDecoder.Decode(bytes);
         var got = gif.Frames[0].Canvas;
         for (int p = 0; p < f.Length; p++) Assert.True(Channels(f[p], got[p]) <= 48, "channel error at " + p);
@@ -273,7 +277,7 @@ public class GifEncoderTests
             FillRect(f, 50, i * 5, 10, 6, 6, 0x00FF00);
             frames.Add(f, i * 70);
         }
-        var (bytes, _) = Encode(frames, TimeSpan.FromMilliseconds(640));
+        var (bytes, _) = Encode(frames, Ms(640));
         var reference = ReferenceGifDecoder.Decode(bytes);
         var info = GifReader.Read(new MemoryStream(bytes));
         Assert.Equal("GIF89a", info.Version);
@@ -308,7 +312,7 @@ public class GifEncoderTests
         for (int i = 1; i < 10; i++)
         {
             frame[i * 4 * 70] = (byte)(i * 20);
-            enc.AddFrame(frame, TimeSpan.FromMilliseconds(i * 100));
+            enc.AddFrame(frame, Ms(i * 100));
             Assert.True(ms.Length > afterFirst, "earlier frames are written out, not buffered");
             afterFirst = ms.Length;
         }
@@ -320,7 +324,7 @@ public class GifEncoderTests
     public void Finish_without_frames_writes_a_valid_file()
     {
         var ms = new MemoryStream();
-        using (var enc = new GifEncoder(ms, 10, 10, leaveOpen: true)) enc.Finish(TimeSpan.FromMilliseconds(300));
+        using (var enc = new GifEncoder(ms, 10, 10, leaveOpen: true)) enc.Finish(Ms(300));
         var gif = ReferenceGifDecoder.Decode(ms.ToArray());
         Assert.Single(gif.Frames);
         Assert.Equal(30, gif.Frames[0].DelayCs);
@@ -351,7 +355,7 @@ public class GifEncoderTests
                 }
             }
             sw.Start();
-            enc.AddFrame(frame, TimeSpan.FromMilliseconds(i * 66.7));
+            enc.AddFrame(frame, Ms(i * 66.7));
             sw.Stop();
         }
         enc.Finish(TimeSpan.FromSeconds(1));
