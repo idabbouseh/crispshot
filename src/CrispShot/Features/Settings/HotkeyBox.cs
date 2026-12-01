@@ -276,7 +276,7 @@ internal sealed class HotkeyBox : ContentControl
         else
         {
             capsText = _gesture?.ToDisplayString() ?? "";
-            hint = capsText.Length > 0 ? "" : "Not set";
+            hint = capsText.Length > 0 ? "" : "Select to add a shortcut";
             _side.Text = "";
         }
         // A problem message replaces the caps so the two never overlap.

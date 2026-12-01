@@ -106,7 +106,7 @@ internal static class Numbers
     public static string Format(double value, double step)
     {
         bool whole = double.IsNaN(step) || Math.Abs(step - Math.Round(step)) < 1e-9;
-        return value.ToString(whole ? "0" : "0.##", CultureInfo.CurrentCulture);
+        return value.ToString(whole ? "#,0" : "#,0.##", CultureInfo.CurrentCulture);
     }
 
     public static string WithUnit(string number, string unit)

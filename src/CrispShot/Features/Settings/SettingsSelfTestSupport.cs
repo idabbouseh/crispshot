@@ -44,6 +44,9 @@ internal static class SettingsSelfTestSupport
         var dpi = VisualTreeHelper.GetDpi(element);
         double w = Math.Max(1, element.ActualWidth), h = Math.Max(1, element.ActualHeight);
         var rect = new Rect(0, 0, w, h);
+        // A VisualBrush draws the element at its offset inside its parent, so the view box starts there.
+        var offset = VisualTreeHelper.GetOffset(element);
+        var viewbox = new Rect(offset.X, offset.Y, w, h);
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
@@ -52,7 +55,7 @@ internal static class SettingsSelfTestSupport
             {
                 Stretch = Stretch.Fill,
                 ViewboxUnits = BrushMappingMode.Absolute,
-                Viewbox = rect,
+                Viewbox = viewbox,
             }, null, rect);
         }
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(w * dpi.DpiScaleX), (int)Math.Ceiling(h * dpi.DpiScaleY),
@@ -83,6 +86,15 @@ internal static class SettingsSelfTestSupport
         thread.Start();
         return new Disposer(() => cancel.Set());
     }
+
+    /// <summary>Asks a window to close as if its close button were pressed (a dialog cancels).</summary>
+    public static bool PostClose(IntPtr hwnd) => PostMessage(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+
+    public static bool IsWindowVisible(IntPtr hwnd) => IsWindowVisibleNative(hwnd);
+
+    [DllImport("user32.dll", EntryPoint = "IsWindowVisible")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisibleNative(IntPtr hWnd);
 
     private sealed class Disposer : IDisposable
     {
