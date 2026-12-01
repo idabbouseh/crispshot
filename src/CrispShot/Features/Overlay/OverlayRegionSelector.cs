@@ -43,7 +43,10 @@ internal sealed class OverlayRegionSelector : IRegionSelector, IDisposable
         {
             var settings = _services.Settings.Capture;
             var layout = new ScreenLayout(Monitors.All().Select(m => new ScreenMonitor(m.Bounds, m.Scale)).ToList());
-            IReadOnlyList<WindowInfo> windows = settings.DetectWindows ? WindowFinder.TopLevelWindows() : new WindowInfo[0];
+            IReadOnlyList<WindowInfo> windows = settings.DetectWindows
+                // Own windows too: a pinned image or an open editor can be click-selected.
+                ? WindowFinder.TopLevelWindows(includeOwnWindows: true)
+                : new WindowInfo[0];
             long enumMs = sw.ElapsedMilliseconds;
             var frozen = _services.Capture.CaptureScreen(layout.VirtualBounds);
             long freezeMs = sw.ElapsedMilliseconds - enumMs;
@@ -75,6 +78,10 @@ internal sealed class OverlayRegionSelector : IRegionSelector, IDisposable
                 form.Shown += (_, _) =>
                 {
                     timings.ShownMs = form.ShownAfterMs;
+                    timings.ShownEnterMs = form.ShownEnterMs;
+                    timings.PaintedMs = form.PaintedMs;
+                    timings.ActivatedMs = form.ActivatedMs;
+                    timings.PaintsBeforeShown = form.PaintsBeforeShown;
                     LastTimings = timings;
                     Log.Info("Overlay timings: " + timings + ".");
                 };
@@ -113,7 +120,7 @@ internal sealed class OverlayRegionSelector : IRegionSelector, IDisposable
             // Creating the handle runs the window setup without ever showing the form.
             _ = form.Handle;
         }
-        WindowFinder.TopLevelWindows();
+        WindowFinder.TopLevelWindows(includeOwnWindows: true);
         Log.Info("Overlay warmed up in " + sw.ElapsedMilliseconds + " ms.");
     }
 
@@ -183,9 +190,15 @@ internal sealed class OverlayTimings
     public long DimWaitMs { get; set; }
     public long ReadyMs { get; set; }
     public long ShownMs { get; set; }
+    public long ShownEnterMs { get; set; }
+    public long PaintedMs { get; set; }
+    public long ActivatedMs { get; set; }
+    public int PaintsBeforeShown { get; set; }
 
     public override string ToString() =>
         "enumerate " + WindowCount + " windows " + EnumerateMs + " ms, freeze " + FreezeMs + " ms, create window " + WindowMs +
         " ms (dim pass alongside), wait for dim pass " + DimWaitMs + " ms, first paint and show " + (ShownMs - ReadyMs) +
-        " ms, total " + ShownMs + " ms";
+        " ms [ShowDialog until Shown " + (ShownEnterMs - ReadyMs) + " ms with " + PaintsBeforeShown + " full paints, first paint " +
+        (PaintedMs - ShownEnterMs) + " ms, uncloak " + (ShownMs - PaintedMs) + " ms; activation afterwards " + (ActivatedMs - ShownMs) +
+        " ms], total " + ShownMs + " ms";
 }
