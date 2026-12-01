@@ -103,6 +103,9 @@ public partial class ToastWindow : Window
         }
     }
 
+    /// <summary>What a click on the preview does (self-test; the runner cannot click).</summary>
+    internal void ClickPreview() => PreviewClicked?.Invoke(this, EventArgs.Empty);
+
     internal void HidePreview() => Preview.Visibility = Visibility.Collapsed;
 
     internal void SetText(string title, string detail)

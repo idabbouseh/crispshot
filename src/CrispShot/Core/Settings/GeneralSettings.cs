@@ -13,7 +13,8 @@ public enum ThemePreference
 public enum TrayClickAction
 {
     CaptureRegion,
-    CaptureRegionAndEdit,
+    /// <summary>Stored name kept from 0.2, where this was "Capture region and edit".</summary>
+    [Description("Quick capture")] CaptureRegionAndEdit,
     [Description("Capture active window")] CaptureWindow,
     CaptureFullScreen,
     [Description("Scrolling capture")] CaptureScrolling,
@@ -49,4 +50,11 @@ public sealed class GeneralSettings
     /// <summary>The main window's "Add to Start menu" offer was answered or dismissed.</summary>
     [Setting("Start menu offer done", Kind = SettingKind.Hidden)]
     public bool StartMenuOfferDone { get; set; }
+
+    /// <summary>The main window's last place, "x,y,w,h" in physical pixels.</summary>
+    [Setting("Main window bounds", Kind = SettingKind.Hidden)]
+    public string MainWindowBounds { get; set; } = "";
+
+    [Setting("Main window maximised", Kind = SettingKind.Hidden)]
+    public bool MainWindowMaximized { get; set; }
 }

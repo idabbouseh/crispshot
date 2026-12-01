@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using CrispShot.Features.Editor;
 using CrispShot.Features.Home;
 using CrispShot.Features.Ocr;
 using CrispShot.Features.Overlay;
@@ -19,7 +18,6 @@ public static class FeatureCatalog
         new OverlayModule(),
         new ToastModule(),
         new PinModule(),
-        new EditorModule(),
         new RecordingModule(),
         new ScrollingModule(),
         new OcrModule(),

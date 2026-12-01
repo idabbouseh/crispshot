@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -9,143 +11,217 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using CrispShot.Core.Hotkeys;
+using System.Windows.Media.Imaging;
+using CrispShot.Core.Imaging;
+using CrispShot.Core.Naming;
+using CrispShot.Features.Editor;
 using CrispShot.Features.Settings;
+using CrispShot.Features.Toast;
 using CrispShot.Platform;
 using CrispShot.Shell;
 using CrispShot.Themes;
 
 namespace CrispShot.Features.Home;
 
+/// <summary>One thumbnail in the Recent row: an item of this run, or a file from the captures folder.</summary>
+internal sealed class RecentEntry
+{
+    public RecentEntry(WorkspaceItem? item, string? path, BitmapSource? thumbnail, bool isRecording)
+    {
+        Item = item;
+        Path = path;
+        Thumbnail = thumbnail;
+        IsRecording = isRecording;
+    }
+
+    public WorkspaceItem? Item { get; }
+    public string? Path { get; }
+    public BitmapSource? Thumbnail { get; }
+    public bool IsRecording { get; }
+    public string Name => Item?.Name ?? System.IO.Path.GetFileName(Path ?? "");
+}
+
 /// <summary>
-/// The main window: a tile per capture and tool action with its shortcut, the newest captures,
-/// and the way to settings and shortcuts. A tile hides the window and waits until it is off the
-/// screen before the action runs, so the window is never in a capture.
+/// The main window (0.3): large action buttons on the left, the current screenshot with its
+/// editing tools on the right, and the recent captures along the bottom. Every capture opens
+/// here (unless "After a capture" says otherwise). A button that starts a capture hides the
+/// window and waits until it is off the screen, so the window is never in a capture.
 /// </summary>
 internal sealed class HomeWindow : FluentWindow
 {
+    public const double DefaultWidth = 1100, DefaultHeight = 720, MinimumWidth = 860, MinimumHeight = 560;
     private const string HotkeysPage = "Hotkeys";
-    private const double ThumbWidth = 120, ThumbHeight = 68;
+    // Large enough to recognise a screenshot at a glance; the width follows the image within limits.
+    // In a short window (near the minimum height) they shrink so the screenshot keeps its room.
+    private const double ThumbHeight = 116, ShortThumbHeight = 80, ShortWindowHeight = 680, MinThumbWidth = 88, MaxThumbWidth = 232;
     private static readonly TimeSpan HideTimeout = TimeSpan.FromMilliseconds(500);
 
     private readonly AppServices _services;
+    private readonly Workspace _workspace;
+    private readonly HomeSidebar _sidebar;
     private readonly InfoBar _startMenuOffer;
-    private readonly StackPanel _captureTiles = new StackPanel();
-    private readonly StackPanel _toolTiles = new StackPanel();
+    private readonly EditorView _editor;
+    private readonly FrameworkElement _empty;
+    private readonly TextBlock _emptyText;
+    private readonly ContentControl _emptyKeys = new ContentControl { Focusable = false, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly Grid _recording;
     private readonly StackPanel _recentRow = new StackPanel { Orientation = Orientation.Horizontal };
     private readonly ScrollViewer _recentScroll;
     private readonly TextBlock _recentEmpty;
+    private IReadOnlyList<RecentCapture> _folderItems = new RecentCapture[0];
     private int _recentGeneration;
+    private double _thumbHeight = ThumbHeight;
 
-    public HomeWindow(AppServices services)
+    public HomeWindow(AppServices services, Workspace workspace)
     {
         _services = services;
+        _workspace = workspace;
         Title = AppInfo.Name;
-        // Wide enough for the longest title beside three key caps; tall enough for the tiles and
-        // the recent captures without scrolling.
-        Width = 760;
-        Height = 540;
-        MinWidth = 680;
-        MinHeight = 440;
-        WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
+        Width = DefaultWidth;
+        Height = DefaultHeight;
+        MinWidth = MinimumWidth;
+        MinHeight = MinimumHeight;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        AllowDrop = true;
+        UseLayoutRounding = true;
         ActionRunner = id => _services.Execute(id);
 
         var root = new Grid();
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _sidebar = new HomeSidebar(services, RunAction,
+            () => _services.Guard("Opening the hotkeys", () => _services.SettingsUi.Show(HotkeysPage)));
+        var sidebarFrame = new Border { Child = _sidebar, BorderThickness = new Thickness(0, 0, 1, 0) };
+        sidebarFrame.SetResourceReference(Border.BorderBrushProperty, "StrokeBrush");
+        root.Children.Add(sidebarFrame);
 
-        var body = new StackPanel { Margin = new Thickness(24, 8, 24, 16) };
+        var pane = new Grid();
+        pane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        pane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        pane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetColumn(pane, 1);
+        root.Children.Add(pane);
+
         _startMenuOffer = new InfoBar
         {
             Severity = InfoBarSeverity.Informational,
             Title = "Add " + AppInfo.Name + " to the Start menu?",
             Message = "Find it in Start like your other apps. You can change this later in Settings.",
             IsClosable = true,
-            Margin = new Thickness(0, 0, 0, 16),
+            Margin = new Thickness(12, 12, 12, 0),
         };
         var add = Ui.Button("Add to Start menu");
         add.Click += (_, _) => AcceptStartMenuOffer();
         _startMenuOffer.Content = add;
         _startMenuOffer.Closed += (_, _) => DismissStartMenuOffer();
-        body.Children.Add(_startMenuOffer);
+        pane.Children.Add(_startMenuOffer);
 
-        var groups = new Grid { Margin = new Thickness(0, 0, 0, 24) };
-        groups.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        groups.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
-        groups.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        groups.Children.Add(Group("Capture", _captureTiles));
-        var tools = Group("Tools", _toolTiles);
-        Grid.SetColumn(tools, 2);
-        groups.Children.Add(tools);
-        body.Children.Add(groups);
+        var content = new Grid();
+        Grid.SetRow(content, 1);
+        pane.Children.Add(content);
+        _editor = new EditorView { Services = services, Visibility = Visibility.Collapsed };
+        _editor.MinimizeRequested += (_, _) => Minimize();
+        _editor.Copied += (_, _) => _workspace.FlushCurrent();
+        _editor.Saved += (_, _) => OnEditorSaved();
+        content.Children.Add(_editor);
+        (_empty, _emptyText) = EmptyState();
+        content.Children.Add(_empty);
+        _recording = new Grid { Visibility = Visibility.Collapsed, Margin = new Thickness(24) };
+        content.Children.Add(_recording);
 
-        body.Children.Add(Header("Recent captures"));
+        var recent = new StackPanel { Margin = new Thickness(12, 8, 12, 8) };
+        var header = Ui.Text("Recent", "CaptionSecondaryTextStyle");
+        header.Margin = new Thickness(4, 0, 0, 4);
+        recent.Children.Add(header);
         _recentScroll = new ScrollViewer
         {
             Content = _recentRow,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Padding = new Thickness(0, 0, 0, 8),
+            Padding = new Thickness(0, 0, 0, 6),
             Focusable = false,
         };
         AutomationProperties.SetName(_recentRow, "Recent captures");
-        body.Children.Add(_recentScroll);
-        _recentEmpty = Ui.Text("No captures yet. Pictures you capture and save appear here.", "BodySecondaryTextStyle");
+        recent.Children.Add(_recentScroll);
+        _recentEmpty = Ui.Text("No captures yet. Screenshots and recordings you take appear here.", "BodySecondaryTextStyle");
         _recentEmpty.Visibility = Visibility.Collapsed;
-        _recentEmpty.Margin = new Thickness(0, 4, 0, 8);
-        body.Children.Add(_recentEmpty);
-
-        var scroll = new ScrollViewer
-        {
-            Content = body,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Focusable = false,
-        };
-        root.Children.Add(scroll);
-
-        var footer = Footer();
-        Grid.SetRow(footer, 1);
-        root.Children.Add(footer);
+        _recentEmpty.Margin = new Thickness(4, 4, 0, 4);
+        _recentEmpty.Height = ThumbHeight + 8;
+        recent.Children.Add(_recentEmpty);
+        var recentFrame = new Border { Child = recent, BorderThickness = new Thickness(0, 1, 0, 0) };
+        recentFrame.SetResourceReference(Border.BorderBrushProperty, "StrokeBrush");
+        recentFrame.SetResourceReference(Border.BackgroundProperty, "SurfaceAltBrush");
+        Grid.SetRow(recentFrame, 2);
+        pane.Children.Add(recentFrame);
         Content = root;
 
-        BuildTiles();
         UpdateStartMenuOffer();
+        UpdateEmptyText();
+        ShowCurrent();
         _services.HotkeysChanged += OnHotkeysChanged;
         _services.Store.Changed += OnSettingsChanged;
+        _workspace.Changed += OnWorkspaceChanged;
         SourceInitialized += (_, _) => HomeNative.DisableTransitions(new WindowInteropHelper(this).Handle);
         IsVisibleChanged += (_, _) =>
         {
             if (IsVisible) RefreshRecent();
         };
-        Loaded += (_, _) => Tiles.FirstOrDefault()?.Focus();
+        StateChanged += (_, _) =>
+        {
+            // The file should show the markup by the time the user pastes or attaches it.
+            if (WindowState == WindowState.Minimized) _services.Guard("Saving your changes", () => _workspace.FlushCurrent());
+        };
+        KeyDown += OnKeyDown;
+        DragOver += (_, e) =>
+        {
+            e.Effects = DroppedImages(e).Count > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        };
+        Drop += OnDrop;
+        Loaded += (_, _) =>
+        {
+            if (_workspace.Current?.Session != null) _editor.FocusCanvas();
+            else Tiles.FirstOrDefault()?.Focus();
+        };
+        Closing += OnClosingWindow;
         Closed += (_, _) =>
         {
+            _editor.Attach(null);
             _services.HotkeysChanged -= OnHotkeysChanged;
             _services.Store.Changed -= OnSettingsChanged;
+            _workspace.Changed -= OnWorkspaceChanged;
         };
     }
 
-    /// <summary>Runs an action by id after a tile hid the window. The self-test swaps it to see
-    /// the window state at the moment the action would start.</summary>
+    /// <summary>Runs an action by id (after hiding the window for a capture). The self-test swaps
+    /// it to see the window state at the moment the action would start.</summary>
     internal Action<string> ActionRunner { get; set; }
 
-    /// <summary>Every action tile, Capture first, then Tools.</summary>
-    internal IReadOnlyList<Button> Tiles =>
-        _captureTiles.Children.OfType<Button>().Concat(_toolTiles.Children.OfType<Button>()).ToList();
+    /// <summary>Every action button in the sidebar, large ones first; Tag is the action id.</summary>
+    internal IReadOnlyList<Button> Tiles => _sidebar.LargeButtons.Concat(_sidebar.CompactButtons).ToList();
 
-    /// <summary>The recent capture buttons; their Tag is the file path.</summary>
+    internal HomeSidebar Sidebar => _sidebar;
+
+    internal EditorView Editor => _editor;
+
+    internal bool EmptyStateShown => _empty.Visibility == Visibility.Visible;
+
+    internal bool RecordingShown => _recording.Visibility == Visibility.Visible;
+
+    /// <summary>The Recent row's buttons; their Tag is a <see cref="RecentEntry"/>.</summary>
     internal IReadOnlyList<Button> RecentItems => _recentRow.Children.OfType<Button>().ToList();
 
     internal bool RecentEmptyShown => _recentEmpty.Visibility == Visibility.Visible;
 
-    /// <summary>Set once a refresh of the recent captures has been shown (self-test).</summary>
+    /// <summary>Counts the times the captures folder listing was shown (self-test).</summary>
     internal int RecentLoads { get; private set; }
 
     internal InfoBar StartMenuOffer => _startMenuOffer;
 
-    internal Button ChangeShortcutsButton { get; private set; } = null!;
+    internal Button ChangeShortcutsButton => _sidebar.ChangeShortcutsButton;
+
+    /// <summary>Normal (not minimised or maximised) bounds in physical pixels, last seen.</summary>
+    internal Core.Geometry.RectI? NormalBounds { get; private set; }
 
     public void BringToFront()
     {
@@ -158,13 +234,18 @@ internal sealed class HomeWindow : FluentWindow
             Topmost = true;
             Topmost = false;
         }
+        if (_workspace.Current?.Session != null) _editor.FocusCanvas();
     }
+
+    /// <summary>Minimises the window (Esc, or Enter with "Minimise after copy").</summary>
+    public void Minimize() => WindowState = WindowState.Minimized;
 
     /// <summary>Hides the window and returns once it is gone from the screen: not visible, and
     /// DWM has composed frames without it (its fade animation is turned off).</summary>
     internal async Task HideCompletelyAsync()
     {
         IntPtr hwnd = new WindowInteropHelper(this).Handle;
+        _workspace.FlushCurrent();
         Hide();
         var sw = Stopwatch.StartNew();
         while (hwnd != IntPtr.Zero && HomeNative.IsWindowVisible(hwnd) && sw.Elapsed < HideTimeout)
@@ -178,7 +259,167 @@ internal sealed class HomeWindow : FluentWindow
         await Task.Delay(50);
     }
 
-    /// <summary>Lists the recent captures again (background decode, newest first).</summary>
+    internal void RememberBounds()
+    {
+        if (WindowState != WindowState.Normal || !IsVisible) return;
+        NormalBounds = WindowUtil.GetBoundsPhysical(this);
+    }
+
+    // ------------------------------------------------------------------ actions
+
+    /// <summary>Captures and screen tools hide the window first; the others run in place.</summary>
+    internal static bool HidesWindow(AppAction? action) =>
+        action != null && (action.Group == ActionGroups.Capture || action.Id == ActionIds.Record || action.Id == ActionIds.GrabText);
+
+    private async void RunAction(string actionId)
+    {
+        try
+        {
+            if (!HidesWindow(_services.FindAction(actionId)))
+            {
+                ActionRunner(actionId);
+                return;
+            }
+            await HideCompletelyAsync();
+            // The overlay is modal, so a region capture is finished (or cancelled) when this returns.
+            ActionRunner(actionId);
+            // Come back when the flow ends without opening the window (cancelled, a preview, text grab).
+            while (_services.Capture.IsBusy && !IsVisible) await Task.Delay(250);
+            if (!IsVisible && IsLoaded) BringToFront();
+        }
+        catch (Exception ex)
+        {
+            ErrorGuard.Report("Running an action from the main window", ex);
+        }
+    }
+
+    // ------------------------------------------------------------------ current item
+
+    private void OnWorkspaceChanged(object? sender, EventArgs e) => _services.Guard("Updating the main window", () =>
+    {
+        ShowCurrent();
+        ShowRecent();
+    });
+
+    private void ShowCurrent()
+    {
+        var item = _workspace.Current;
+        bool image = item?.Session != null;
+        bool recording = item?.IsRecording == true;
+        _editor.Attach(image ? item!.Session : null);
+        _editor.Visibility = image ? Visibility.Visible : Visibility.Collapsed;
+        _recording.Visibility = recording ? Visibility.Visible : Visibility.Collapsed;
+        _empty.Visibility = !image && !recording ? Visibility.Visible : Visibility.Collapsed;
+        if (recording) BuildRecordingPanel(item!);
+    }
+
+    private void OnEditorSaved()
+    {
+        var item = _workspace.Current;
+        if (item?.Session != null && item.FilePath != item.Session.FilePath) item.FilePath = item.Session.FilePath;
+        if (item?.Session != null) _workspace.FlushCurrent();
+        ShowRecent();
+    }
+
+    private (FrameworkElement, TextBlock) EmptyState()
+    {
+        var panel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 440, Margin = new Thickness(24) };
+        var icon = Ui.Icon(Glyphs.Region, "AccentTextBrush");
+        icon.FontSize = 48;
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        icon.Margin = new Thickness(0, 0, 0, 16);
+        panel.Children.Add(icon);
+        var title = Ui.Text("Take a screenshot", "SubtitleTextStyle");
+        title.HorizontalAlignment = HorizontalAlignment.Center;
+        title.Margin = new Thickness(0, 0, 0, 8);
+        panel.Children.Add(title);
+        var text = Ui.Text("", "BodySecondaryTextStyle");
+        text.TextAlignment = TextAlignment.Center;
+        text.Margin = new Thickness(0, 0, 0, 12);
+        panel.Children.Add(text);
+        panel.Children.Add(_emptyKeys);
+        var drop = Ui.Text("You can also drop an image here, or press Ctrl+V to paste one.", "CaptionSecondaryTextStyle");
+        drop.TextAlignment = TextAlignment.Center;
+        drop.Margin = new Thickness(0, 16, 0, 0);
+        panel.Children.Add(drop);
+        // Transparent, not null: the empty area must take part in hit testing to accept a drop.
+        var host = new Border { Child = panel, Background = Brushes.Transparent };
+        AutomationProperties.SetName(host, "No screenshot open");
+        return (host, text);
+    }
+
+    private void UpdateEmptyText()
+    {
+        var gesture = _services.GetHotkey(ActionIds.CaptureRegion);
+        if (gesture != null)
+        {
+            _emptyText.Text = "Press the shortcut below or choose Capture region. Your screenshot opens here, ready to mark up and copy.";
+            var caps = Ui.KeyCaps(gesture.ToDisplayString());
+            caps.HorizontalAlignment = HorizontalAlignment.Center;
+            _emptyKeys.Content = caps;
+            _emptyKeys.Visibility = Visibility.Visible;
+            AutomationProperties.SetHelpText(_empty, "Press " + gesture.ToDisplayString() + " to capture a region.");
+        }
+        else
+        {
+            _emptyText.Text = "Choose Capture region to take one. Your screenshot opens here, ready to mark up and copy.";
+            _emptyKeys.Content = null;
+            _emptyKeys.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void BuildRecordingPanel(WorkspaceItem item)
+    {
+        _recording.Children.Clear();
+        _recording.RowDefinitions.Clear();
+        _recording.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        _recording.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _recording.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        FrameworkElement preview;
+        if (item.FirstFrame != null)
+        {
+            var image = new Image { Source = ImageCodec.ToBitmapSource(item.FirstFrame), Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+            preview = new Border { Child = image, BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            preview.SetResourceReference(Border.BorderBrushProperty, "StrokeBrush");
+        }
+        else
+        {
+            var glyph = Ui.Icon(Glyphs.Video, "TextSecondaryBrush");
+            glyph.FontSize = 64;
+            glyph.HorizontalAlignment = HorizontalAlignment.Center;
+            glyph.VerticalAlignment = VerticalAlignment.Center;
+            preview = glyph;
+        }
+        _recording.Children.Add(preview);
+        string path = item.FilePath ?? "";
+        var name = Ui.Text(item.Name, "BodyStrongTextStyle");
+        name.HorizontalAlignment = HorizontalAlignment.Center;
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        name.Margin = new Thickness(0, 16, 0, 12);
+        Grid.SetRow(name, 1);
+        _recording.Children.Add(name);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        Grid.SetRow(buttons, 2);
+        _recording.Children.Add(buttons);
+        var open = Ui.Button("Open", Glyphs.Play, "AccentButtonStyle");
+        open.Click += (_, _) => _services.Guard("Opening the recording", () => Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true }));
+        var folder = Ui.Button("Show in folder", Glyphs.FolderOpen);
+        folder.Click += (_, _) => _services.Guard("Showing the recording", () => Paths.RevealInExplorer(path));
+        var copy = Ui.Button("Copy file", Glyphs.Copy);
+        copy.Click += (_, _) => _services.Guard("Copying the recording", () => ClipboardService.SetFiles(new[] { path }));
+        var delete = Ui.Button("Delete", Glyphs.Delete);
+        delete.Click += (_, _) => Delete(new RecentEntry(item, path, item.Thumbnail, isRecording: true));
+        foreach (var b in new[] { open, folder, copy, delete })
+        {
+            b.Margin = new Thickness(0, 0, 8, 0);
+            buttons.Children.Add(b);
+        }
+    }
+
+    // ------------------------------------------------------------------ recent row
+
+    /// <summary>Lists the captures folder again (background decode, newest first).</summary>
     internal void RefreshRecent()
     {
         int generation = ++_recentGeneration;
@@ -190,68 +431,146 @@ internal sealed class HomeWindow : FluentWindow
             _services.RunOnUi(() =>
             {
                 if (generation != _recentGeneration) return;
-                ShowRecent(items);
+                _folderItems = items;
+                RecentLoads++;
+                ShowRecent();
             });
         }, TaskScheduler.Default);
     }
 
-    private void ShowRecent(IReadOnlyList<RecentCapture> items)
+    /// <summary>The items of this run first, then the newest files not already among them.</summary>
+    internal IReadOnlyList<RecentEntry> RecentEntries()
     {
-        _recentRow.Children.Clear();
-        foreach (var item in items) _recentRow.Children.Add(RecentItem(item));
-        _recentScroll.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _recentEmpty.Visibility = items.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-        RecentLoads++;
+        var list = _workspace.Items.Select(i => new RecentEntry(i, i.FilePath, i.Thumbnail, i.IsRecording)).ToList();
+        foreach (var f in _folderItems)
+        {
+            if (_workspace.Find(f.Path) != null) continue;
+            list.Add(new RecentEntry(null, f.Path, f.Thumbnail, f.IsRecording));
+        }
+        return list;
     }
 
-    private Button RecentItem(RecentCapture item)
+    private void ShowRecent()
     {
-        var image = new Image
+        bool hadFocus = _recentRow.IsKeyboardFocusWithin;
+        _recentRow.Children.Clear();
+        var entries = RecentEntries();
+        foreach (var entry in entries) _recentRow.Children.Add(RecentButton(entry));
+        _recentScroll.Visibility = entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _recentEmpty.Visibility = entries.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (hadFocus) RecentItems.FirstOrDefault(b => IsCurrent((RecentEntry)b.Tag))?.Focus();
+    }
+
+    private bool IsCurrent(RecentEntry entry) => entry.Item != null && ReferenceEquals(entry.Item, _workspace.Current);
+
+    private Button RecentButton(RecentEntry entry)
+    {
+        double height = _thumbHeight, k = height / ThumbHeight;
+        double width = height * 16 / 9;
+        if (entry.Thumbnail != null && entry.Thumbnail.PixelHeight > 0)
+            width = Math.Max(MinThumbWidth * k, Math.Min(MaxThumbWidth * k, height * entry.Thumbnail.PixelWidth / entry.Thumbnail.PixelHeight));
+        width = Math.Round(width);
+        var box = new Grid { Width = width, Height = height };
+        if (entry.Thumbnail != null)
         {
-            Source = item.Thumbnail,
-            Stretch = Stretch.UniformToFill,
-            Width = ThumbWidth,
-            Height = ThumbHeight,
-        };
-        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+            var image = new Image { Source = entry.Thumbnail, Stretch = Stretch.UniformToFill, Width = width, Height = height };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+            box.Children.Add(image);
+        }
+        else
+        {
+            var glyph = Ui.Icon(entry.IsRecording ? Glyphs.Video : Glyphs.Picture, "TextSecondaryBrush");
+            glyph.FontSize = 24;
+            glyph.HorizontalAlignment = HorizontalAlignment.Center;
+            box.Children.Add(glyph);
+        }
+        if (entry.IsRecording)
+        {
+            var badgeIcon = Ui.Icon(Glyphs.Video);
+            badgeIcon.SetResourceReference(TextBlock.StyleProperty, "SmallIconTextStyle");
+            var badge = new Border
+            {
+                Child = badgeIcon,
+                Padding = new Thickness(4, 2, 4, 2),
+                CornerRadius = new CornerRadius(3),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(4),
+                BorderThickness = new Thickness(1),
+            };
+            badge.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
+            badge.SetResourceReference(Border.BorderBrushProperty, "StrongStrokeBrush");
+            AutomationProperties.SetName(badge, "Recording");
+            box.Children.Add(badge);
+        }
+        bool current = IsCurrent(entry);
         var frame = new Border
         {
-            Child = image,
-            Width = ThumbWidth,
-            Height = ThumbHeight,
+            Child = box,
             CornerRadius = new CornerRadius(4),
-            BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(current ? 2 : 1),
+            Padding = new Thickness(current ? 0 : 1),
             ClipToBounds = true,
         };
-        frame.SetResourceReference(Border.BorderBrushProperty, "StrokeBrush");
-        frame.SetResourceReference(Border.BackgroundProperty, "SurfaceAltBrush");
+        frame.SetResourceReference(Border.BorderBrushProperty, current ? "AccentBrush" : "StrokeBrush");
+        frame.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
 
-        string path = item.Path;
-        string name = System.IO.Path.GetFileName(path);
-        var button = new Button { Content = frame, Tag = path, Padding = new Thickness(4), Margin = new Thickness(0, 0, 8, 0), ToolTip = name };
+        string name = entry.Name;
+        var button = new Button { Content = frame, Tag = entry, Padding = new Thickness(3), Margin = new Thickness(0, 0, 6, 0), ToolTip = name };
         button.SetResourceReference(StyleProperty, "SubtleButtonStyle");
-        AutomationProperties.SetName(button, name);
-        AutomationProperties.SetHelpText(button, "Opens the capture in the editor. More options in the context menu.");
-        button.Click += (_, _) => _services.Guard("Opening the capture", () => _services.Editor.OpenFile(path));
+        AutomationProperties.SetName(button, name + (entry.IsRecording ? ", recording" : "") + (current ? ", open" : ""));
+        AutomationProperties.SetHelpText(button, "Opens it here. More options in the context menu.");
+        button.Click += (_, _) => _services.Guard("Opening the capture", () => Open(entry));
 
         var menu = new ContextMenu();
-        menu.Items.Add(MenuItem("Copy", Glyphs.Copy, () => WithImage(path, "Copying the capture", ClipboardService.SetImage)));
-        menu.Items.Add(MenuItem("Pin", Glyphs.Pin, () => WithImage(path, "Pinning the capture", img => _services.Pins.Pin(img))));
-        menu.Items.Add(MenuItem("Show in folder", Glyphs.FolderOpen, () => Paths.RevealInExplorer(path)));
+        menu.Items.Add(MenuItem("Copy", Glyphs.Copy, () => CopyEntry(entry)));
+        if (!entry.IsRecording) menu.Items.Add(MenuItem("Pin", Glyphs.Pin, () => WithImage(entry, "Pinning the capture", img => _services.Pins.Pin(img))));
+        if (entry.Path != null)
+        {
+            string path = entry.Path;
+            menu.Items.Add(MenuItem("Show in folder", Glyphs.FolderOpen, () => Paths.RevealInExplorer(path)));
+        }
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuItem("Delete", Glyphs.Delete, () => Delete(entry)));
         button.ContextMenu = menu;
         return button;
     }
 
-    private MenuItem MenuItem(string header, string glyph, Action action)
+    private void Open(RecentEntry entry)
     {
-        var item = new MenuItem { Header = header, Icon = glyph };
-        item.Click += (_, _) => _services.Guard(header, action);
-        return item;
+        if (entry.Item != null)
+        {
+            _workspace.Select(entry.Item);
+        }
+        else if (entry.Path != null)
+        {
+            if (entry.IsRecording) _workspace.AddRecording(entry.Path, null);
+            else _services.Editor.OpenFile(entry.Path);
+        }
+        if (_workspace.Current?.Session != null) _editor.FocusCanvas();
     }
 
-    /// <summary>Loads the full image off the UI thread, then uses it on the UI thread.</summary>
-    private void WithImage(string path, string what, Action<Core.Imaging.PixelBuffer> use)
+    private void CopyEntry(RecentEntry entry)
     {
+        if (entry.IsRecording)
+        {
+            if (entry.Path != null) ClipboardService.SetFiles(new[] { entry.Path });
+            return;
+        }
+        WithImage(entry, "Copying the capture", ClipboardService.SetImage);
+    }
+
+    /// <summary>Uses the image as shown: the flattened markup for an editable item, else the file
+    /// (decoded off the UI thread).</summary>
+    private void WithImage(RecentEntry entry, string what, Action<PixelBuffer> use)
+    {
+        if (entry.Item?.Session is EditorSession session)
+        {
+            _services.Guard(what, () => use(session.Export()));
+            return;
+        }
+        string? path = entry.Path;
+        if (path == null) return;
         Task.Run(() => ImageCodec.Load(path)).ContinueWith(t =>
         {
             if (t.IsFaulted)
@@ -266,142 +585,97 @@ internal sealed class HomeWindow : FluentWindow
         }, TaskScheduler.Default);
     }
 
-    private void BuildTiles()
+    /// <summary>Moves the file to the Recycle Bin (as the preview's Delete does) and removes the item.</summary>
+    internal void Delete(RecentEntry entry)
     {
-        Fill(_captureTiles, ActionGroups.Capture);
-        Fill(_toolTiles, ActionGroups.Tools);
-    }
-
-    private void Fill(StackPanel panel, string group)
-    {
-        bool hadFocus = panel.IsKeyboardFocusWithin;
-        int focused = panel.Children.OfType<Button>().ToList().FindIndex(b => b.IsKeyboardFocused);
-        panel.Children.Clear();
-        foreach (var action in _services.Actions.Where(a => a.Group == group).OrderBy(a => a.Order))
-            panel.Children.Add(Tile(action));
-        if (hadFocus && focused >= 0 && focused < panel.Children.Count) ((UIElement)panel.Children[focused]).Focus();
-    }
-
-    private Button Tile(AppAction action)
-    {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var icon = Ui.Icon(action.Glyph);
-        icon.Margin = new Thickness(0, 0, 12, 0);
-        grid.Children.Add(icon);
-        var title = new TextBlock { Text = action.CurrentTitle, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        Grid.SetColumn(title, 1);
-        grid.Children.Add(title);
-        var (shortcut, spoken) = Shortcut(action);
-        shortcut.Margin = new Thickness(12, 0, 0, 0);
-        shortcut.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(shortcut, 2);
-        grid.Children.Add(shortcut);
-
-        var tile = new Button
+        _services.Guard("Deleting the capture", () =>
         {
-            Content = grid,
-            Tag = action.Id,
-            Height = 36,
-            ToolTip = action.CurrentTitle,
-            Padding = new Thickness(12, 0, 8, 0),
-            Margin = new Thickness(0, 0, 0, 4),
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Center,
-        };
-        AutomationProperties.SetName(tile, action.CurrentTitle);
-        AutomationProperties.SetHelpText(tile, spoken);
-        string id = action.Id;
-        tile.Click += (_, _) => RunTile(id);
-        return tile;
+            if (entry.Item != null)
+            {
+                // A write of the marked-up image may still be running; let it finish first.
+                entry.Item.Writing.Wait(TimeSpan.FromSeconds(10));
+                _workspace.Remove(entry.Item);
+            }
+            if (entry.Path != null && File.Exists(entry.Path)) RecycleBin.Recycle(entry.Path);
+            Log.Info("A capture was moved to the Recycle Bin from the main window.");
+            RefreshRecent();
+        });
     }
 
-    /// <summary>The shortcut cell: key caps, a warning when Windows refused the combination, or
-    /// "No shortcut". Returns the element and its text for screen readers.</summary>
-    private (FrameworkElement Element, string Spoken) Shortcut(AppAction action)
+    private MenuItem MenuItem(string header, string glyph, Action action)
     {
-        var gesture = action.AllowHotkey ? _services.GetHotkey(action.Id) : null;
-        if (gesture == null)
+        var item = new MenuItem { Header = header, Icon = glyph };
+        item.Click += (_, _) => _services.Guard(header, action);
+        return item;
+    }
+
+    // ------------------------------------------------------------------ keys, drop, closing
+
+    private void OnKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Handled || Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase) return;
+        var mods = Keyboard.Modifiers;
+        if (mods == ModifierKeys.None && e.Key == Key.Escape)
         {
-            var none = Ui.Text("No shortcut", "CaptionSecondaryTextStyle");
-            none.TextWrapping = TextWrapping.NoWrap;
-            return (none, "No shortcut");
+            Minimize();
+            e.Handled = true;
         }
-        string keys = gesture.ToDisplayString();
-        var caps = Ui.KeyCaps(keys);
-        if (_services.GetHotkeyStatus(action.Id) == HotkeyStatus.Registered) return (caps, "Shortcut " + keys);
-
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        var warning = Ui.Icon(Glyphs.Warning, "WarningBrush");
-        warning.Margin = new Thickness(0, 0, 6, 0);
-        row.Children.Add(warning);
-        row.Children.Add(caps);
-        row.ToolTip = "Another app is using " + keys + ". Choose a different shortcut with Change shortcuts.";
-        return (row, "Shortcut " + keys + " is not available");
-    }
-
-    private async void RunTile(string actionId)
-    {
-        try
+        else if (mods == ModifierKeys.Control && e.Key == Key.V && ClipboardService.GetImage() is PixelBuffer pasted)
         {
-            await HideCompletelyAsync();
-            ActionRunner(actionId);
-        }
-        catch (Exception ex)
-        {
-            ErrorGuard.Report("Running an action from the main window", ex);
+            _services.Guard("Pasting the image", () => _services.Editor.Open(new CaptureResult(pasted, CaptureKind.Region, Core.Geometry.RectI.Empty)));
+            e.Handled = true;
         }
     }
 
-    private Border Footer()
+    private void OnDrop(object sender, DragEventArgs e)
     {
-        var bar = new Grid();
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        // The way to rebind shortcuts is easy to miss in Settings, so it is the primary button here.
-        ChangeShortcutsButton = Ui.Button("Change shortcuts", Glyphs.Keyboard, "AccentButtonStyle");
-        AutomationProperties.SetHelpText(ChangeShortcutsButton, "Opens Settings on the Hotkeys page, where every shortcut can be changed.");
-        ChangeShortcutsButton.Click += (_, _) => _services.Guard("Opening the hotkeys", () => _services.SettingsUi.Show(HotkeysPage));
-        bar.Children.Add(ChangeShortcutsButton);
-
-        var links = new StackPanel { Orientation = Orientation.Horizontal };
-        var folder = Ui.Button("Open captures folder", Glyphs.Folder, "SubtleButtonStyle");
-        folder.Click += (_, _) => _services.Execute(ActionIds.OpenCapturesFolder);
-        folder.Margin = new Thickness(0, 0, 4, 0);
-        links.Children.Add(folder);
-        var settings = Ui.Button("Settings", Glyphs.Settings, "SubtleButtonStyle");
-        settings.Click += (_, _) => _services.Guard("Opening settings", () => _services.SettingsUi.Show());
-        links.Children.Add(settings);
-        Grid.SetColumn(links, 2);
-        bar.Children.Add(links);
-
-        var border = new Border { Child = bar, Padding = new Thickness(24, 12, 24, 12), BorderThickness = new Thickness(0, 1, 0, 0) };
-        border.SetResourceReference(Border.BorderBrushProperty, "StrokeBrush");
-        border.SetResourceReference(Border.BackgroundProperty, "SurfaceAltBrush");
-        return border;
+        var files = DroppedImages(e);
+        if (files.Count == 0) return;
+        e.Handled = true;
+        foreach (var f in files) _services.Guard("Opening the image", () => _services.Editor.OpenFile(f));
     }
 
-    private static FrameworkElement Group(string title, StackPanel tiles)
+    private static List<string> DroppedImages(DragEventArgs e)
     {
-        var panel = new StackPanel();
-        panel.Children.Add(Header(title));
-        AutomationProperties.SetName(tiles, title);
-        panel.Children.Add(tiles);
-        return panel;
+        var list = new List<string>();
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return list;
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] files)
+        {
+            foreach (var f in files) if (ImageCodec.IsSupportedImageFile(f) && File.Exists(f)) list.Add(f);
+        }
+        return list;
     }
 
-    private static TextBlock Header(string text)
+    private void OnClosingWindow(object? sender, CancelEventArgs e)
     {
-        var header = Ui.Text(text, "BodyStrongTextStyle");
-        header.Margin = new Thickness(0, 0, 0, 8);
-        return header;
+        RememberBounds();
+        _services.Guard("Saving your changes", () => _workspace.FlushCurrent());
     }
 
-    private void OnHotkeysChanged(object? sender, EventArgs e) => _services.Guard("Showing the shortcuts", BuildTiles);
+    protected override void OnLocationChanged(EventArgs e)
+    {
+        base.OnLocationChanged(e);
+        RememberBounds();
+    }
+
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        RememberBounds();
+        double thumb = ActualHeight < ShortWindowHeight ? ShortThumbHeight : ThumbHeight;
+        if (thumb != _thumbHeight)
+        {
+            _thumbHeight = thumb;
+            _recentEmpty.Height = thumb + 8;
+            ShowRecent();
+        }
+    }
+
+    private void OnHotkeysChanged(object? sender, EventArgs e) => _services.Guard("Showing the shortcuts", () =>
+    {
+        _sidebar.Build();
+        UpdateEmptyText();
+    });
 
     private void OnSettingsChanged(object? sender, EventArgs e) => _services.Guard("Updating the main window", UpdateStartMenuOffer);
 

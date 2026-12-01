@@ -36,6 +36,13 @@ given so you can check them too. Where something has not been verified, this doc
   exists only while the user has turned on Show in Start menu. Windows itself also stores the
   taskbar jump list (four task links) for the app.
 - Synthetic input (`SendInput`) is sent only during a scrolling capture the user started.
+- Screenshots being marked up (the unmarked image, the drawings and the undo history) are held in
+  memory only. Only the flattened image (what the user sees, redactions burned in) is written,
+  to the capture's own file. No annotation sidecar, no unredacted copy, no temp copy.
+- Starting a newer version asks an older running copy to exit, over CrispShot's own message
+  window. A copy older than 0.3, which does not understand the request, is ended with
+  `TerminateProcess` after two seconds, but only when its exe has the same file name and a lower
+  file version. See [Updating: taking over from an older copy](#updating-taking-over-from-an-older-copy).
 - No third-party runtime libraries. Only .NET Framework 4.8 in-box assemblies and Windows APIs.
 - Test status: built and unit-tested on Linux and on a GitHub-hosted Windows Server 2025 runner.
   On that runner the app's built-in self-test (36 checks) passes on a real desktop, including MP4
@@ -49,7 +56,8 @@ CrispShot runs as a tray icon. On a global shortcut or a tray menu choice it can
 
 - take a screenshot of a region, a window or one monitor, using GDI `BitBlt` from the screen;
 - copy it to the clipboard, save it to the captures folder, and show a preview window;
-- open an image in its own annotation editor and save the flattened result as PNG or JPG;
+- open each capture (or an opened image) in its main window to mark it up, and write the flattened
+  result as PNG or JPG back to the capture's file;
 - record a screen region to MP4 (Windows Media Foundation H.264 encoder) or GIF (its own encoder),
   video only, no audio;
 - capture a long page by scrolling the window under the selection and stitching the frames;
@@ -73,9 +81,9 @@ Captured content goes only where the user's action or settings send it:
 
 | Destination | When | Notes |
 |---|---|---|
-| Clipboard | After each screenshot (setting **Copy to clipboard**, on by default); on Copy in the preview, editor or pin; after text grab (setting **Copy text automatically**, on by default); "Copy file" for recordings (as a file drop); the overlay's colour picker (a `#RRGGBB` string). | Standard clipboard. Images are placed as a 32-bit device-independent bitmap (`CF_DIB`, built directly from the pixels with opaque alpha) plus a `PNG` stream, copied into the clipboard so they survive CrispShot exiting. If the user has turned on Windows clipboard history or cloud clipboard, Windows handles that copy; CrispShot does not set the clipboard formats that opt out of clipboard history. |
+| Clipboard | After each screenshot (setting **Copy to clipboard**, on by default); on Copy (or Enter) in the main window, preview or pin; after text grab (setting **Copy text automatically**, on by default); "Copy file" for recordings (as a file drop); the overlay's colour picker (a `#RRGGBB` string). | Standard clipboard. Images are placed as a 32-bit device-independent bitmap (`CF_DIB`, built directly from the pixels with opaque alpha) plus a `PNG` stream, copied into the clipboard so they survive CrispShot exiting. If the user has turned on Windows clipboard history or cloud clipboard, Windows handles that copy; CrispShot does not set the clipboard formats that opt out of clipboard history. |
 | Captures folder | After each screenshot (setting **Save to file**, on by default); every finished recording. | Default `Pictures\CrispShot\<yyyy>-<MM>`. See the OneDrive caveat in [Known limitations](#known-limitations-and-caveats). |
-| A file the user chooses | Save as in the preview, editor or pin window. | Standard Save dialog. |
+| A file the user chooses | Save as in the main window, preview or pin window. | Standard Save dialog. |
 | Another app | Only when the user drags the preview into it, or pastes. | The drag provides a PNG file path (the saved capture, or a copy in the temp folder). |
 | Log file | Always, for events and errors. | Contains timings, sizes, counts, error messages and file paths. By design it does not contain window titles, clipboard contents, recognised text or image content (`src/CrispShot/Platform/Log.cs`). File paths include the Windows user name and, if the user put `{title}` in the file name pattern, a window title. |
 
@@ -99,7 +107,7 @@ These are all the locations CrispShot writes to in normal use. They come from
 
 | Location | Contents | Written when |
 |---|---|---|
-| Captures folder: setting `Capture.SaveFolder`; empty (default) means `Pictures\CrispShot`, following a redirected Pictures folder. Monthly subfolder `<yyyy>-<MM>` unless `Capture.MonthlySubfolders` is off. A relative path is resolved against the exe's folder; environment variables are expanded. | Screenshots (`Screenshot <date> <time>.png` or `.jpg` by default) and recordings (`Recording <date> <time>.mp4` or `.gif`). Images are written to a hidden `.<guid>.tmp` file in the same folder and then renamed. | Every screenshot when **Save to file** is on; every finished recording; editor Save, which overwrites the capture's file. |
+| Captures folder: setting `Capture.SaveFolder`; empty (default) means `Pictures\CrispShot`, following a redirected Pictures folder. Monthly subfolder `<yyyy>-<MM>` unless `Capture.MonthlySubfolders` is off. A relative path is resolved against the exe's folder; environment variables are expanded. | Screenshots (`Screenshot <date> <time>.png` or `.jpg` by default) and recordings (`Recording <date> <time>.mp4` or `.gif`). Images are written to a hidden `.<guid>.tmp` file in the same folder and then renamed. | Every screenshot when **Save to file** is on; every finished recording; the flattened, marked-up image written back over the item's file when the user switches to another item, copies, minimises the main window, exits, or presses Save. The same write-back applies to an image the user opened from another folder. A pasted image that leaves the in-memory set (more than 12 items or about 300 MB) is saved here as a new screenshot when **Save to file** is on. |
 | `%APPDATA%\CrispShot\settings.json` | Preferences only: switches, numbers, hotkey bindings, the last colour and size per editor tool, the OCR language tag, the captures folder path. No captured content. | Shortly after a setting changes, and on exit. Written to `settings.json.<ticks>.tmp` and then swapped in (`File.Replace`). |
 | `%APPDATA%\CrispShot\settings.json.bad` | A copy of a settings file that could not be parsed. | Only when the settings file is corrupt. |
 | `settings.json` next to `CrispShot.exe` (portable mode) | Same as above. Used instead of `%APPDATA%` only if this file already exists; CrispShot never creates it. | Same as above. |
@@ -125,7 +133,7 @@ the startup repair in `Shell/AppHost.cs`, both skipped in self-test mode.
 | Object | Purpose |
 |---|---|
 | Named mutex `Local\CrispShot.SingleInstance` | One instance per user session. |
-| Message-only windows `CrispShot.Ipc` and `CrispShot.Hotkeys`, and a hidden helper window `CrispShot.TrayHelper` | Receiving forwarded command lines (`WM_COPYDATA`), hotkey messages and the tray menu. |
+| Message-only windows `CrispShot.Ipc` and `CrispShot.Hotkeys`, and a hidden helper window `CrispShot.TrayHelper` | Receiving forwarded command lines and the handover request from a newer copy (`WM_COPYDATA`), hotkey messages and the tray menu. |
 | Tray icon (`NotifyIcon`) and the main window | The user interface. |
 | Process AppUserModelID `CrispShot.CrispShot` (`SetCurrentProcessExplicitAppUserModelID`) | Groups CrispShot's windows under one taskbar button, which the user can pin; ties the jump list and the Start menu shortcut to the app. Process-wide, not stored. |
 | Global hotkeys (`RegisterHotKey`) | The configured shortcuts, released on exit. Esc is registered as a temporary hotkey only while a scrolling capture runs, and released when it ends. |
@@ -135,8 +143,9 @@ the startup repair in `Shell/AppHost.cs`, both skipped in self-test mode.
 | What | Why | Source |
 |---|---|---|
 | Screen pixels (`BitBlt` from the screen DC) | Screenshots, recording frames, scrolling capture frames; and, shortly after one of CrispShot's own windows opens, the screen area of that window (see [First-frame check](#first-frame-check)). | `Platform/ScreenCapturer.cs`, `Features/Recording/FrameGrabber.cs`, `Platform/FirstFrameGuard.cs` |
-| Top-level window list, titles, class names, bounds, styles, cloaked state | Window detection in the overlay (which includes CrispShot's own pinned images and editor windows, but not its windows excluded from capture); active-window capture; `{title}` token. | `Platform/WindowFinder.cs` |
+| Top-level window list, titles, class names, bounds, styles, cloaked state | Window detection in the overlay (which includes CrispShot's own pinned images and main window, but not its windows excluded from capture); active-window capture; `{title}` token. | `Platform/WindowFinder.cs` |
 | Process image name of a window's process (`OpenProcess` with `PROCESS_QUERY_LIMITED_INFORMATION`, then `QueryFullProcessImageName`) | The `{process}` file name token. No memory of other processes is read. | `Platform/WindowFinder.cs` |
+| The running CrispShot copy's process id (`GetWindowThreadProcessId` on its `CrispShot.Ipc` window), exe path (`OpenProcess` with `PROCESS_QUERY_LIMITED_INFORMATION` and `SYNCHRONIZE`, then `QueryFullProcessImageName`) and the file version of that exe file on disk (`FileVersionInfo`) | Deciding whether a newer copy takes over at start. `Process.MainModule` is not used (it reads the other process's memory). | `Shell/Takeover.cs` |
 | Clipboard image | Only for "Pin clipboard image" and "Edit clipboard image". | `Platform/ClipboardService.cs` |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` | Follow light or dark mode. | `Themes/ThemeManager.cs` |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent\AccentPalette`, `HKCU\Software\Microsoft\Windows\DWM\AccentColor` | Follow the accent colour. | `Themes/AccentShades.cs` |
@@ -163,7 +172,7 @@ made from the CrispShot process on its own behalf; none targets another process 
 | user32 | `GetDC`, `ReleaseDC`, `GetCursorInfo`, `GetCursorPos`, `GetIconInfo`, `DrawIconEx`, `DestroyIcon` | Screen device context for capture; drawing the pointer into a capture when enabled; tray icon handles. |
 | user32 | `SetWindowPos`, `SetWindowLong`, `ShowWindow`, `SetWindowDisplayAffinity`, `PostMessage` | CrispShot's own windows only: placement in physical pixels, no-activate style, hiding, excluding its own transient windows from capture (`WDA_EXCLUDEFROMCAPTURE`), closing the tray menu. |
 | user32 | `SetForegroundWindow` | Bringing the overlay and tray menu forward; giving focus back to the previously active window after the overlay closes; in the Page Down / Down arrow scrolling method, refocusing the window being captured. |
-| user32 | `FindWindowEx`, `SendMessageTimeout`, `AllowSetForegroundWindow` | A second instance forwarding its command line to the first (`WM_COPYDATA` to CrispShot's own message window). |
+| user32 | `FindWindowEx`, `SendMessageTimeout`, `AllowSetForegroundWindow`, `GetWindowThreadProcessId` | A second instance forwarding its command line, or a handover request, to the first (`WM_COPYDATA` to CrispShot's own message window); finding the running copy's process. |
 | user32 | `SendInput`, `SetCursorPos`, `MapVirtualKey` | Scrolling capture only: mouse-wheel or Page Down / Down arrow input, pointer parked in the capture area and restored afterwards. `Features/Scrolling/ScrollDrivers.cs`. |
 | user32 | `EnumThreadWindows`, `GetClassName`, `PostMessage` (in `Features/Settings/SettingsSelfTestSupport.cs`) | Self-test only: closing a dialog of CrispShot's own UI thread if a test leaves one open. |
 | gdi32 | `BitBlt`, `CreateCompatibleDC`, `CreateDIBSection`, `SelectObject`, `DeleteDC`, `DeleteObject`, `GdiFlush` | Screen capture and the overlay surface. |
@@ -177,7 +186,7 @@ made from the CrispShot process on its own behalf; none targets another process 
 | shell32 | `SHFileOperationW` (`FO_DELETE` with `FOF_ALLOWUNDO`) | Moving a recording to the Recycle Bin from its preview. |
 | shell32 | `SetCurrentProcessExplicitAppUserModelID`, `GetCurrentProcessExplicitAppUserModelID` | Setting the app's AppUserModelID at startup (`Platform/AppIdentity.cs`); reading it back in the self-test. |
 | ole32 | `PropVariantClear` | Freeing the string value read from or written to the Start menu shortcut's property store. |
-| kernel32 | `OpenProcess` (`PROCESS_QUERY_LIMITED_INFORMATION` only), `QueryFullProcessImageName`, `CloseHandle` | The executable name of a window's process. |
+| kernel32 | `OpenProcess` (`PROCESS_QUERY_LIMITED_INFORMATION`, plus `SYNCHRONIZE` for the running CrispShot copy, and `PROCESS_TERMINATE` only as described under takeover), `QueryFullProcessImageName`, `CloseHandle`, `TerminateProcess`, `WaitForSingleObject` | The executable name of a window's process; taking over from an older CrispShot copy. |
 | kernel32 | `GetDiskFreeSpaceEx` | Stopping a recording when the disk is nearly full. |
 | kernel32 | `GetCurrentThreadId` | Self-test only (see above). |
 | winmm | `timeBeginPeriod(1)`, `timeEndPeriod(1)` | Accurate frame timing while a recording runs; released when it ends. |
@@ -210,7 +219,7 @@ own settings classes, the self-test classes, and the File Open dialog and ShellL
 Beyond the declarations above, CrispShot uses standard .NET Framework 4.8 classes that wrap Windows
 features: `Microsoft.Win32.Registry` (the reads and the one write listed above), the WinForms
 `Clipboard` and `NotifyIcon`, WPF and WinForms windows, `OpenFileDialog` and `SaveFileDialog`,
-OLE drag and drop (dragging a file out of the preview, dropping a file onto the editor),
+OLE drag and drop (dragging a file out of the preview, dropping a file onto the main window),
 `SystemEvents.UserPreferenceChanged` (theme changes), WPF/WIC image encoders and decoders (also
 for the main window's thumbnails), and WPF's `System.Windows.Shell.JumpList` (the taskbar tasks).
 
@@ -224,7 +233,7 @@ No other process is started.
 `src/CrispShot/Platform/FirstFrameGuard.cs` works around a WPF fault measured on the CI runner,
 where a window shown soon after another one closes can stay a blank block on screen. It is attached
 to CrispShot's own WPF windows: every window styled through `ThemeManager.ApplyWindowChrome` and
-every window placed or configured through `WindowUtil` (editor, settings, welcome, previews, pins,
+every window placed or configured through `WindowUtil` (main window, settings, welcome, previews, pins,
 text result, recording bar and border, scrolling panel).
 
 What it reads, and when:
@@ -249,6 +258,37 @@ copied to the clipboard or sent anywhere. The log records only the verdict, stat
 Repairs act only on that CrispShot window: `RedrawWindow`, then toggling its WPF composition
 background colour, then (for windows that do not size to their content) a 1-pixel resize and back.
 
+## Updating: taking over from an older copy
+
+Updating is just running the new exe. At start, when another copy holds the single-instance
+mutex `Local\CrispShot.SingleInstance`, the new copy:
+
+1. finds the running copy's message-only window `CrispShot.Ipc` (`FindWindowEx` with
+   `HWND_MESSAGE`), gets its process id (`GetWindowThreadProcessId`), opens that process with
+   `PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE`, reads its exe path
+   (`QueryFullProcessImageName`) and the file version of that exe file (`FileVersionInfo`). The
+   handle stays open until the start-up finishes, so the process id cannot be reused by another
+   process meanwhile;
+2. decides with `TakeoverPolicy.Decide` (pure, unit-tested): only a strictly lower version is
+   taken over. The same or a newer version, or a copy that cannot be inspected, gets the command
+   line forwarded as before and shows its window;
+3. sends a handover request: `WM_COPYDATA` with the tag `CSH1` (`SendMessageTimeout`, 5 s). A copy
+   from 0.3 on answers 1 and exits cleanly (it writes the marked-up images to their files, saves
+   its settings, removes its tray icon and releases the mutex), or answers 2 and stays when it is
+   recording (it shows a message saying so; the new copy then exits);
+4. waits up to 10 s for the mutex;
+5. a copy older than 0.3 does not know the tag (it answers 0). If it has not exited after 2 s, it
+   is ended only when `TakeoverPolicy.MayEndOldCopy` holds: its exe file name equals ours (case
+   ignored) and its file version is strictly lower. Then the process is opened a second time with
+   `PROCESS_TERMINATE` only, while the first handle still pins the process id, and ended with
+   `TerminateProcess`; the new copy waits for it to go (`WaitForSingleObject`, 5 s). In every other
+   case it is left running and the new copy forwards its command line to it;
+6. once it holds the mutex, the new copy starts normally and points an existing Start with Windows
+   value and an existing Start menu shortcut at its own exe. It never creates either one.
+
+No other process is ever opened for anything but the query above, and nothing reads another
+process's memory.
+
 ## What it never does
 
 | Claim | How it is achieved | Enforced by |
@@ -256,7 +296,8 @@ background colour, then (for windows that do not size to their content) a 1-pixe
 | No network access of any kind: no HTTP, sockets, uploads, update checks or telemetry. | No networking code is written; no networking assembly is referenced. Media Foundation starts with `MFSTARTUP_NOSOCKET`. | Guard tests on the built exe (below). |
 | No keyboard or mouse hooks. | Global shortcuts use `RegisterHotKey`; the shortcut editor in Settings records keys from normal key events of its own focused window. The word "hook" in the source refers to WPF `HwndSource.AddHook`, which is a window procedure for CrispShot's own windows. | Guard test (no `SetWindowsHookEx` import). |
 | No elevation. | Manifest `requestedExecutionLevel level="asInvoker" uiAccess="false"` (`src/CrispShot/app.manifest`). No `runas`. | Review. |
-| No drivers, services, scheduled tasks, code injection, or reading other processes' memory. | None of the APIs that would do this are declared (no `WriteProcessMemory`, `CreateRemoteThread`, `ReadProcessMemory`, `LoadLibrary`, service or task APIs). `OpenProcess` asks only for `PROCESS_QUERY_LIMITED_INFORMATION`. | Review of the API list above. |
+| No drivers, services, scheduled tasks, code injection, or reading other processes' memory. | None of the APIs that would do this are declared (no `WriteProcessMemory`, `CreateRemoteThread`, `ReadProcessMemory`, `LoadLibrary`, service or task APIs). `OpenProcess` asks for `PROCESS_QUERY_LIMITED_INFORMATION` (with `SYNCHRONIZE` for the running CrispShot copy), and for `PROCESS_TERMINATE` only to end an older CrispShot copy as described below. | Review of the API list above. |
+| Never ends a process other than an older copy of itself. | `TerminateProcess` is called from one place, `Shell/Takeover.cs`, under the conditions in [Updating](#updating-taking-over-from-an-older-copy). | Review; unit tests of `Core/Instances/TakeoverPolicy.cs`. |
 | No third-party runtime code. | The app project has one package reference, `Microsoft.NETFramework.ReferenceAssemblies`, which provides compile-time reference assemblies only (`PrivateAssets="all"`, nothing ships). | Guard test: the build output folder contains only `CrispShot.exe`. |
 | Never changes Windows settings. | The only system-wide effects are the HKCU `Run` value and the Start menu shortcut the user opts into, the jump list Windows keeps for the app, and the temporary timer resolution during recording. For bare PrtScn the app explains the Windows setting and opens the Settings page; it does not change it. | Review. |
 | Never tries to defeat capture protection. | Captures use plain GDI `BitBlt`. Windows that use display affinity or protected video appear black, as in any capture tool. `SetWindowDisplayAffinity` is called only on CrispShot's own windows, and `GetWindowDisplayAffinity` only reads it for CrispShot's own windows. | Review. |
@@ -407,7 +448,7 @@ for tests only `Microsoft.NET.Test.Sdk` 18.12.0, `xunit` 2.9.3 and `xunit.runner
   (`timeBeginPeriod`) for accurate frame timing and releases it when the recording ends.
 - **Single-instance messages.** Any process in the same user session can send CrispShot's message
   window a command line, as a second instance does. The accepted commands are limited to starting
-  a capture, recording or text grab, opening Settings, opening an image file in the editor, and
+  a capture, recording or text grab, opening Settings, opening an image file in the main window, and
   showing the main window; self-test mode cannot be triggered this way.
 - **Not yet tested on real hardware.** Verification so far is unit tests on Linux and Windows and
   the self-test (36 checks, all passing, including MP4 and GIF recording, scrolling capture, OCR,

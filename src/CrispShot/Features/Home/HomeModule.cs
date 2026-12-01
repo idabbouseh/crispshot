@@ -5,8 +5,9 @@ using CrispShot.Themes;
 
 namespace CrispShot.Features.Home;
 
-/// <summary>The main window, the "Open CrispShot" action and the taskbar jump list.</summary>
-public sealed class HomeModule : IFeatureModule
+/// <summary>The main window with the embedded editor (it is the editor service), the
+/// "Open CrispShot" action and the taskbar jump list.</summary>
+public sealed class HomeModule : IFeatureModule, System.IDisposable
 {
     private HomeUi? _ui;
 
@@ -16,6 +17,7 @@ public sealed class HomeModule : IFeatureModule
     {
         _ui = new HomeUi(services);
         services.MainWindow = _ui;
+        services.Editor = _ui;
         services.Guard("Setting up the jump list", () => AppJumpList.Install(Application.Current, apply: !services.IsSelfTest));
     }
 
@@ -31,4 +33,6 @@ public sealed class HomeModule : IFeatureModule
     }
 
     public IEnumerable<ISelectionHandler> SelectionHandlers => new ISelectionHandler[0];
+
+    public void Dispose() => _ui?.Dispose();
 }

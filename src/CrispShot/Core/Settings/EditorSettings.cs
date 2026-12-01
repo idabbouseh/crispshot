@@ -23,7 +23,7 @@ public sealed class EditorToolMemory
 [SettingsSection("Editor", "\uE70F", 4)]
 public sealed class EditorSettings
 {
-    [Setting("Close after copy", "Enter copies the image and closes the editor.", Order = 0)]
+    [Setting("Minimise after copy", "Enter copies the image and minimises the window, so you can paste it straight away.", Order = 0)]
     public bool CloseAfterCopy { get; set; } = true;
 
     [Setting("Redaction style", "How the redact tool hides content. Solid fill is the safest choice for sensitive data; pixelate and blur keep the layout recognisable.", Order = 1)]

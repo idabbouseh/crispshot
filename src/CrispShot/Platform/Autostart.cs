@@ -49,6 +49,16 @@ public static class Autostart
         Set(true);
     }
 
+    /// <summary>After this copy took over from an older one: an existing entry that starts the
+    /// older copy is pointed at this exe. Nothing is added when there is no entry.</summary>
+    public static void PointAtThisExe()
+    {
+        string? command = RegisteredCommand;
+        if (command == null || (AutostartCommand.PointsTo(command, Paths.ExePath) && AutostartCommand.HasAutostartFlag(command))) return;
+        Log.Info("Pointing the Start with Windows entry at this copy after taking over.");
+        Set(true);
+    }
+
     public static bool Set(bool enabled)
     {
         try

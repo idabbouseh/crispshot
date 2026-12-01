@@ -18,7 +18,8 @@ internal partial class RecordingControlBar : Window
     public RecordingControlBar()
     {
         InitializeComponent();
-        ThemeManager.ApplyWindowChrome(this, isFlyout: true);
+        // Not a flyout: no acrylic backdrop, which would let the recorded content show through.
+        ThemeManager.ApplyWindowChrome(this);
         TimeText.Width = WidestText("Starting in 10", "88:88:88 paused", "Saving\u2026");
     }
 

@@ -63,6 +63,9 @@ public sealed class SelectionRequest
     public SelectionRequest(SelectionMode mode) => Mode = mode;
 
     public SelectionMode Mode { get; set; }
+    /// <summary>Quick capture: a plain capture that never opens the main window (clipboard and
+    /// file, plus the preview when it is turned on).</summary>
+    public bool Quick { get; set; }
     /// <summary>Whether the overlay offers the mode keys (E, T, R, S, Tab).</summary>
     public bool AllowModeSwitch { get; set; } = true;
 }

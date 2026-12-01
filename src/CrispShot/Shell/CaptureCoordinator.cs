@@ -13,7 +13,8 @@ namespace CrispShot.Shell;
 
 /// <summary>
 /// Starts captures and runs the after-capture pipeline (PLAN 5.3): clipboard first (fast), then
-/// the toast, then the file save on a background thread, then the editor when asked for.
+/// the file save on a background thread, then either the main window with the capture loaded or
+/// the preview toast, as "After a capture" says.
 /// Only one capture flow runs at a time; features hold <see cref="EnterBusy"/> for their own
 /// flows (recording, scrolling) so hotkeys cannot start a second one.
 /// </summary>
@@ -84,7 +85,7 @@ public sealed class CaptureCoordinator
                 Log.Info("Selection cancelled after " + sw.ElapsedMilliseconds + " ms.");
                 return;
             }
-            Route(selection);
+            Route(selection, request.Quick);
         });
     }
 
@@ -122,27 +123,32 @@ public sealed class CaptureCoordinator
             return ScreenCapturer.Capture(rect, includeCursor);
     }
 
+    /// <summary>Whether a capture opens in the main window: always with <paramref name="openEditor"/>
+    /// (the overlay's edit mode), never for a quick capture, else when "After a capture" says so.</summary>
+    public static bool OpensWindow(CaptureSettings settings, bool openEditor, bool quick) =>
+        !quick && (openEditor || settings.AfterCapture == AfterCapture.OpenInApp);
+
     /// <summary>
-    /// The after-capture pipeline. Each step follows its setting. With <paramref name="openEditor"/>
-    /// (Capture and edit) the original is saved, clipboard and toast are skipped, and the editor opens.
+    /// The after-capture pipeline. Each step follows its setting: copy, save, then the main window
+    /// with the capture loaded (<see cref="OpensWindow"/>) or, when it does not open, the preview.
     /// </summary>
-    public void Complete(CaptureResult result, bool openEditor = false)
+    public void Complete(CaptureResult result, bool openEditor = false, bool quick = false)
     {
         if (result == null) throw new ArgumentNullException(nameof(result));
         var settings = _services.Settings.Capture;
-        Log.Info("Capture " + result.Kind + " " + result.Image.Width + "x" + result.Image.Height + (openEditor ? " (edit)" : "") + ".");
+        bool open = OpensWindow(settings, openEditor, quick);
+        Log.Info("Capture " + result.Kind + " " + result.Image.Width + "x" + result.Image.Height + (quick ? " (quick)" : open ? " (open)" : "") + ".");
 
-        if (!openEditor && settings.CopyToClipboard)
+        if (settings.CopyToClipboard)
             _services.Guard("Copying to the clipboard", () => ClipboardService.SetImage(result.Image));
 
         if (settings.SaveToFile) StartSave(result, settings);
         else result.MarkNotSaved();
 
-        if (!openEditor && settings.ShowToast)
+        if (open)
+            _services.Guard("Opening the capture", () => _services.Editor.Open(result));
+        else if (settings.ShowToast)
             _services.Guard("Showing the preview", () => _services.Toasts.ShowCapture(result));
-
-        if (openEditor || settings.OpenEditor)
-            _services.Guard("Opening the editor", () => _services.Editor.Open(result));
 
         Completed?.Invoke(this, result);
     }
@@ -154,7 +160,7 @@ public sealed class CaptureCoordinator
         Complete(new CaptureResult(image, CaptureKind.FullScreen, monitor.Bounds));
     }
 
-    private void Route(SelectionResult selection)
+    private void Route(SelectionResult selection, bool quick)
     {
         switch (selection.Mode)
         {
@@ -168,7 +174,8 @@ public sealed class CaptureCoordinator
                     WindowTitle = window?.Title,
                     ProcessName = window?.ProcessName,
                 };
-                Complete(result, selection.Mode == SelectionMode.CaptureAndEdit);
+                bool edit = selection.Mode == SelectionMode.CaptureAndEdit;
+                Complete(result, openEditor: edit, quick: quick && !edit);
                 break;
             }
             default:

@@ -10,23 +10,57 @@ using CrispShot.Core.Annotations;
 using CrispShot.Core.Geometry;
 using CrispShot.Core.Imaging;
 using CrispShot.Core.Settings;
+using CrispShot.Features.Home;
 using CrispShot.Platform;
 using CrispShot.SelfTest;
 using CrispShot.Themes;
 
 namespace CrispShot.Features.Editor;
 
+/// <summary>The editor as the tests drive it: the main window, its editor view and the item shown.</summary>
+internal sealed class EditorHarness
+{
+    public EditorHarness(HomeUi ui, WorkspaceItem item)
+    {
+        Ui = ui;
+        Item = item;
+    }
+
+    public HomeUi Ui { get; }
+    public WorkspaceItem Item { get; }
+    public HomeWindow Window => Ui.Window!;
+    public EditorView View => Window.Editor;
+    public EditorController Controller => Item.Session!.Controller;
+    public AnnotationCanvas Surface => Item.Session!.Surface;
+    public PixelBuffer Export() => Item.Session!.Export();
+}
+
 /// <summary>Shared helpers for the editor self-tests.</summary>
 internal static class EditorTestKit
 {
-    public static EditorService Service(SelfTestContext ctx)
+    public static HomeUi Service(SelfTestContext ctx)
     {
-        if (ctx.Services.Editor is not EditorService service)
+        if (ctx.Services.Editor is not HomeUi service)
         {
-            ctx.Skip("The editor service is not installed.");
+            ctx.Skip("The main window is not the editor service.");
             throw new InvalidOperationException();
         }
         return service;
+    }
+
+    /// <summary>Loads an image into the main window (at its default size on the primary monitor)
+    /// the way a capture arrives.</summary>
+    public static EditorHarness Open(SelfTestContext ctx, PixelBuffer image, string? path = null)
+    {
+        var ui = Service(ctx);
+        var item = ui.Workspace.AddImage(image, path);
+        ui.Show();
+        var work = Monitors.Primary.WorkArea;
+        double scale = Monitors.Primary.Scale;
+        int w = (int)Math.Round(HomeWindow.DefaultWidth * scale), h = (int)Math.Round(HomeWindow.DefaultHeight * scale);
+        WindowUtil.SetBoundsPhysical(ui.Window!, new RectI(work.X + (work.Width - w) / 2, work.Y + (work.Height - h) / 2, w, h));
+        Settle(ctx);
+        return new EditorHarness(ui, item);
     }
 
     /// <summary>A deterministic fake app screenshot: title bar, sidebar, text lines, buttons.</summary>
@@ -87,13 +121,14 @@ internal static class EditorTestKit
 
     /// <summary>Bounding box, in window device pixels, of red text ink (#E5484D-like) inside an
     /// image-pixel area of the editor; null when there is none.</summary>
-    public static RectI? RedInk(EditorWindow window, RectD imageArea)
+    public static RectI? RedInk(EditorHarness h, RectD imageArea)
     {
+        var window = h.Window;
         var shot = Render(window);
         var source = PresentationSource.FromVisual(window);
         double s = source?.CompositionTarget?.TransformToDevice.M11 ?? 1;
-        var a = window.Surface.TranslatePoint(window.Surface.ImageToElement(imageArea.TopLeft), window);
-        var b = window.Surface.TranslatePoint(window.Surface.ImageToElement(imageArea.BottomRight), window);
+        var a = h.Surface.TranslatePoint(h.Surface.ImageToElement(imageArea.TopLeft), window);
+        var b = h.Surface.TranslatePoint(h.Surface.ImageToElement(imageArea.BottomRight), window);
         var r = RectI.FromLTRB((int)(a.X * s), (int)(a.Y * s), (int)Math.Ceiling(b.X * s), (int)Math.Ceiling(b.Y * s)).Intersect(shot.Bounds);
         int l = int.MaxValue, t = int.MaxValue, rr = -1, bb = -1;
         for (int y = r.Top; y < r.Bottom; y++)
@@ -109,16 +144,17 @@ internal static class EditorTestKit
 
     /// <summary>Captures the editor from the screen (real frame and shadow) over a neutral
     /// backdrop, after waiting for its first frame instead of a fixed delay.</summary>
-    public static void ScreenShot(SelfTestContext ctx, EditorWindow window, string name)
+    public static void ScreenShot(SelfTestContext ctx, EditorHarness h, string name)
     {
+        var window = h.Window;
         var bounds = WindowUtil.GetBoundsPhysical(window);
         var backdrop = CrispShot.SelfTest.Foundation.TestWindows.ShowSolid(ctx, bounds.Inflate(48, 48),
             System.Windows.Media.Color.FromRgb(0x9A, 0xB4, 0xC8), topmost: false);
         try
         {
             window.Activate();
-            var background = ThemeManager.GetColor("WindowBackgroundBrush");
-            // The status line sits on the window background in both themes.
+            var background = ThemeManager.GetColor("SurfaceAltBrush");
+            // The sidebar's bottom-left corner is the raised surface in both themes.
             var probe = new RectI(bounds.X + 4, bounds.Bottom - 12, 1, 1);
             var sw = Stopwatch.StartNew();
             bool painted = ctx.WaitUntil(() => CrispShot.SelfTest.Foundation.TestWindows.Near(ScreenCapturer.Capture(probe).GetPixel(0, 0), background, 8),
@@ -133,10 +169,11 @@ internal static class EditorTestKit
         }
     }
 
-    public static void Close(SelfTestContext ctx, EditorWindow window)
+    /// <summary>Removes the test image from the workspace (no write-back) and closes the window.</summary>
+    public static void Close(SelfTestContext ctx, EditorHarness h)
     {
-        window.Controller.Stack.MarkSaved();
-        window.Close();
+        h.Ui.Workspace.Remove(h.Item);
+        h.Ui.Window?.Close();
         ctx.DoEvents();
     }
 }
@@ -151,25 +188,25 @@ internal sealed class EditorAnnotationsSelfTest : ISelfTest
 
     public void Run(SelfTestContext ctx)
     {
-        var service = EditorTestKit.Service(ctx);
         var original = EditorTestKit.Screenshot(960, 600);
-        var window = service.Show(original.Clone(), Monitors.Primary, null, null);
+        var h = EditorTestKit.Open(ctx, original.Clone());
         var preference = ThemeManager.Preference;
         try
         {
-            RunChecks(ctx, window, original);
+            RunChecks(ctx, h, original);
         }
         finally
         {
             ThemeManager.SetPreference(preference);
-            EditorTestKit.Close(ctx, window);
+            EditorTestKit.Close(ctx, h);
         }
-        ctx.Check(!service.OpenWindows.Contains(window), "the closed editor is released by the service");
+        ctx.Check(h.Item.Session == null && !h.Ui.Workspace.Items.Contains(h.Item), "the removed image is released by the workspace");
     }
 
-    private static void RunChecks(SelfTestContext ctx, EditorWindow window, PixelBuffer original)
+    private static void RunChecks(SelfTestContext ctx, EditorHarness h, PixelBuffer original)
     {
-        var c = window.Controller;
+        var window = h.Window;
+        var c = h.Controller;
         var pen = new PenAnnotation { Color = AnnotationMetrics.Purple, Size = 2 };
         for (int i = 0; i <= 40; i++) pen.AddPoint(new PointD(220 + i * 5, 520 + 22 * Math.Sin(i / 4.0)));
         var items = new (string name, Annotation a)[]
@@ -197,15 +234,15 @@ internal sealed class EditorAnnotationsSelfTest : ISelfTest
         ThemeManager.SetPreference(true);
         EditorTestKit.Settle(ctx);
         ctx.SaveSnapshot("editor-window-dark", window);
-        EditorTestKit.ScreenShot(ctx, window, "editor-screen-dark");
+        EditorTestKit.ScreenShot(ctx, h, "editor-screen-dark");
         ThemeManager.SetPreference(false);
         EditorTestKit.Settle(ctx);
         ctx.SaveSnapshot("editor-window-light", window);
-        EditorTestKit.ScreenShot(ctx, window, "editor-screen-light");
+        EditorTestKit.ScreenShot(ctx, h, "editor-screen-light");
 
         // ---- export
         var sw = Stopwatch.StartNew();
-        var exported = window.Export();
+        var exported = h.Export();
         ctx.Note("export of 960 x 600 with " + items.Length + " annotations: " + sw.ElapsedMilliseconds + " ms");
         ctx.SaveSnapshot("editor-export-all-types", exported);
         ctx.Require(exported.Width == 960 && exported.Height == 600, "export has the image size (got " + exported.Width + " x " + exported.Height + ")");
@@ -248,27 +285,27 @@ internal sealed class EditorAnnotationsSelfTest : ISelfTest
         // ---- crop
         c.Crop(new RectI(40, 30, 500, 400));
         EditorTestKit.Settle(ctx);
-        var cropped = window.Export();
+        var cropped = h.Export();
         ctx.Check(cropped.Width == 500 && cropped.Height == 400, "crop exports 500 x 400 (got " + cropped.Width + " x " + cropped.Height + ")");
         ctx.Check(EditorTestKit.Changed(original.Crop(new RectI(40, 30, 500, 400)), cropped, new RectI(0, 0, 140, 40)) == 0,
             "cropped export starts at the crop origin");
         ctx.SaveSnapshot("editor-export-cropped", cropped);
         ctx.SaveSnapshot("editor-window-cropped", window);
         c.Undo();
-        ctx.Check(window.Export().Width == 960, "undoing the crop restores the full image");
+        ctx.Check(h.Export().Width == 960, "undoing the crop restores the full image");
 
         // ---- 100%: one image pixel per device pixel
-        window.Surface.ZoomTo(1);
+        h.Surface.ZoomTo(1);
         EditorTestKit.Settle(ctx);
-        double dpi = window.Surface.DpiScale;
-        var origin = window.Surface.EffectivePan + window.Surface.DeviceOrigin;
-        ctx.Check(Math.Abs(window.Surface.ElementScale * dpi - 1) < 1e-9, "at 100% one image pixel is one device pixel (scale " + dpi + ")");
+        double dpi = h.Surface.DpiScale;
+        var origin = h.Surface.EffectivePan + h.Surface.DeviceOrigin;
+        ctx.Check(Math.Abs(h.Surface.ElementScale * dpi - 1) < 1e-9, "at 100% one image pixel is one device pixel (scale " + dpi + ")");
         ctx.Check(Math.Abs(origin.X - Math.Round(origin.X)) < 1e-6 && Math.Abs(origin.Y - Math.Round(origin.Y)) < 1e-6,
             "the image origin is on a device pixel (" + origin.X.ToString("0.###") + ", " + origin.Y.ToString("0.###") + ")");
         ctx.SaveSnapshot("editor-window-100pct", window);
 
         // ---- middle-drag pans (the runner cannot move the mouse, so check the routing)
-        var surface = window.Surface;
+        var surface = h.Surface;
         var down = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Middle) { RoutedEvent = UIElement.MouseDownEvent };
         try
         {
@@ -282,7 +319,9 @@ internal sealed class EditorAnnotationsSelfTest : ISelfTest
         }
         ctx.Check(!c.IsPanning, "releasing the middle button ends panning");
 
-        // ---- text editing: tool keys must not fire while typing
+        // ---- text editing: tool keys must not fire while typing (fit first, so the label is in view)
+        h.Surface.ZoomToFit();
+        EditorTestKit.Settle(ctx);
         c.SetTool(EditorTool.Text);
         c.BeginNewText(new PointD(230, 560));
         EditorTestKit.Settle(ctx);
@@ -301,12 +340,12 @@ internal sealed class EditorAnnotationsSelfTest : ISelfTest
         EditorTestKit.Settle(ctx);
         ctx.SaveSnapshot("editor-window-text-editing", window);
         var labelArea = new RectD(200, 530, 220, 50);
-        var editing = EditorTestKit.RedInk(window, labelArea);
+        var editing = EditorTestKit.RedInk(h, labelArea);
         c.CommitText();
         c.Select(0);
         EditorTestKit.Settle(ctx);
         ctx.SaveSnapshot("editor-window-text-committed", window);
-        var committed = EditorTestKit.RedInk(window, labelArea);
+        var committed = EditorTestKit.RedInk(h, labelArea);
         ctx.Note("text ink while editing: " + editing + "; after commit: " + committed + " (window pixels)");
         if (editing is RectI e1 && committed is RectI e2)
         {
@@ -321,7 +360,7 @@ internal sealed class EditorAnnotationsSelfTest : ISelfTest
         // ---- undo everything: export equals the original
         while (c.Stack.CanUndo) c.Undo();
         EditorTestKit.Settle(ctx);
-        var reverted = window.Export();
+        var reverted = h.Export();
         int left = ImageOps.CountDifferentPixels(original, reverted, 0);
         ctx.Check(left == 0, "after undoing everything the export equals the original (" + left + " pixels differ)");
         ctx.Check(c.Document.Items.Count == 0, "undo removed every annotation");
@@ -329,19 +368,23 @@ internal sealed class EditorAnnotationsSelfTest : ISelfTest
         ctx.Check(c.Document.Items.Count == items.Length + 1, "redo brings every annotation back");
 
         // ---- copy to the clipboard
-        if (window.Copy(closeAfter: false))
+        if (h.View.Copy(minimizeAfter: false))
         {
             var pasted = ClipboardService.GetImage();
             ctx.Check(pasted != null && pasted.Width == 960 && pasted.Height == 600, "Copy puts the flattened image on the clipboard");
         }
         else ctx.Check(false, "Copy succeeded");
 
-        // ---- closing with unsaved changes asks once, inline
+        // ---- closing the window keeps the annotations (they live in the workspace, not the window)
         c.Add(new StepAnnotation { Center = new PointD(100, 100) });
+        int count = c.Document.Items.Count;
         window.Close();
         ctx.DoEvents();
-        ctx.Check(window.IsVisible && window.IsAskingToClose, "closing with unsaved annotations asks inline first");
-        ctx.SaveSnapshot("editor-window-close-question", window);
+        h.Ui.Show();
+        EditorTestKit.Settle(ctx);
+        ctx.Check(h.Window != window && h.View.Session == h.Item.Session && h.Controller.Document.Items.Count == count,
+            "closing and reopening the window shows the same image with its annotations");
+        ctx.SaveSnapshot("editor-window-reopened", h.Window);
     }
 }
 
@@ -353,7 +396,6 @@ internal sealed class EditorLargeImageSelfTest : ISelfTest
 
     public void Run(SelfTestContext ctx)
     {
-        var service = EditorTestKit.Service(ctx);
         const int w = 2000, h = 30000;
         var original = new PixelBuffer(w, h);
         var row = new byte[w * 4];
@@ -371,12 +413,12 @@ internal sealed class EditorLargeImageSelfTest : ISelfTest
             Buffer.BlockCopy(row, 0, original.Data, y * row.Length, row.Length);
         }
         var sw = Stopwatch.StartNew();
-        var window = service.Show(original, Monitors.Primary, null, null);
-        EditorTestKit.Settle(ctx);
+        var harness = EditorTestKit.Open(ctx, original);
+        var window = harness.Window;
         ctx.Note("opening a 2000 x 30000 image: " + sw.ElapsedMilliseconds + " ms");
         try
         {
-            var c = window.Controller;
+            var c = harness.Controller;
             var redact = new RedactAnnotation { Rect = new RectD(100, 12000, 1800, 4000), Mode = RedactMode.Blur };
             var pixelate = new RedactAnnotation { Rect = new RectD(100, 200, 900, 300) };
             var arrow = new ArrowAnnotation { Start = new PointD(300, 29700), End = new PointD(900, 29300), Size = 3 };
@@ -389,7 +431,7 @@ internal sealed class EditorLargeImageSelfTest : ISelfTest
             ctx.SaveSnapshot("editor-large-window", window);
 
             sw.Restart();
-            var exported = window.Export();
+            var exported = harness.Export();
             ctx.Note("export of 2000 x 30000: " + sw.ElapsedMilliseconds + " ms");
             ctx.Require(exported.Width == w && exported.Height == h, "large export keeps the image size (got " + exported.Width + " x " + exported.Height + ")");
             ctx.Check(EditorTestKit.Changed(original, exported, arrow.Bounds.ToOuterRectI()) > 500, "the arrow near the bottom is in the export");
@@ -400,18 +442,19 @@ internal sealed class EditorLargeImageSelfTest : ISelfTest
             ctx.SaveSnapshot("editor-large-export-preview", ImageOps.ScaleBilinear(exported, 200, 3000));
             ctx.SaveSnapshot("editor-large-export-bottom", exported.Crop(new RectI(0, 29000, 1200, 1000)));
             c.Crop(new RectI(0, 29000, 2000, 1000));
-            var cropped = window.Export();
+            var cropped = harness.Export();
             ctx.Check(cropped.Width == 2000 && cropped.Height == 1000, "cropping the tall image exports the crop");
         }
         finally
         {
-            EditorTestKit.Close(ctx, window);
+            EditorTestKit.Close(ctx, harness);
             GC.Collect();
         }
     }
 }
 
-/// <summary>Opening a file, saving over it, and window placement rules.</summary>
+/// <summary>Opening a file through the editor service loads it into the main window, which
+/// opens within the work area at least at its minimum size; Save writes over the file.</summary>
 internal sealed class EditorFileAndPlacementSelfTest : ISelfTest
 {
     public string Name => "Editor.FileAndPlacement";
@@ -419,38 +462,37 @@ internal sealed class EditorFileAndPlacementSelfTest : ISelfTest
     public void Run(SelfTestContext ctx)
     {
         var service = EditorTestKit.Service(ctx);
-        var monitor = Monitors.Primary;
-        var work = monitor.WorkArea;
-        var small = EditorService.ComputeBounds(new SizeI(100, 80), monitor, 0);
-        ctx.Check(small.Width >= Math.Min((int)(work.Width * 0.9), (int)Math.Round(720 * monitor.Scale)) && work.Contains(small),
-            "a small image gets at least the minimum size, inside the work area (" + small + ")");
-        var huge = EditorService.ComputeBounds(new SizeI(20000, 20000), monitor, 0);
-        ctx.Check(huge.Width <= work.Width * 0.9 + 1 && huge.Height <= work.Height * 0.9 + 1 && work.Contains(huge),
-            "a huge image is limited to 90% of the work area (" + huge + ")");
-
         string path = Path.Combine(ctx.WorkDir, "open-me.png");
         var original = EditorTestKit.Screenshot(640, 400, seed: 3);
         ImageCodec.SavePng(original, path);
-        int before = service.OpenWindows.Count;
+        int before = service.Workspace.Items.Count;
         service.OpenFile(path);
         EditorTestKit.Settle(ctx);
-        ctx.Require(service.OpenWindows.Count == before + 1, "OpenFile opened an editor");
-        var window = service.OpenWindows[service.OpenWindows.Count - 1];
+        ctx.Require(service.Workspace.Items.Count == before + 1 && service.Window != null, "OpenFile loaded the image into the main window");
+        var item = service.Workspace.Current!;
+        var h = new EditorHarness(service, item);
         try
         {
-            ctx.Check(string.Equals(window.FilePath, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase), "the editor knows the file it opened");
-            var bounds = WindowUtil.GetBoundsPhysical(window);
-            ctx.Note("editor window bounds: " + bounds + " on a monitor at " + monitor.Dpi + " dpi");
-            window.Controller.Add(new ArrowAnnotation { Start = new PointD(50, 50), End = new PointD(300, 200) });
-            window.Save();
+            ctx.Check(string.Equals(h.View.FilePath, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase), "the editor knows the file it opened");
+            ctx.Check(h.View.Session == item.Session && h.Window.IsVisible, "the opened image is the one shown");
+            var monitor = WindowUtil.GetMonitor(h.Window);
+            var bounds = WindowUtil.GetBoundsPhysical(h.Window);
+            ctx.Note("main window bounds: " + bounds + " on a monitor at " + monitor.Dpi + " dpi");
+            ctx.Check(bounds.Width >= (int)(HomeWindow.MinimumWidth * monitor.Scale) - 2 && bounds.Height >= (int)(HomeWindow.MinimumHeight * monitor.Scale) - 2,
+                "the window is at least its minimum size (" + bounds + ")");
+            ctx.Check(bounds.Intersect(monitor.WorkArea).Width >= bounds.Width / 2, "the window opens on the work area");
+            service.OpenFile(path);
+            ctx.Check(service.Workspace.Items.Count == before + 1 && service.Workspace.Current == item, "opening the same file again shows the same item");
+            h.Controller.Add(new ArrowAnnotation { Start = new PointD(50, 50), End = new PointD(300, 200) });
+            h.View.Save();
             var saved = ImageCodec.Load(path);
-            ctx.Check(ImageOps.CountDifferentPixels(saved, window.Export(), 0) == 0, "Save overwrote the file with the export");
-            ctx.Check(!window.Controller.Stack.IsDirty, "saving clears the unsaved state");
+            ctx.Check(ImageOps.CountDifferentPixels(saved, h.Export(), 0) == 0, "Save overwrote the file with the export");
+            ctx.Check(!h.Controller.Stack.IsDirty && !item.Session!.ChangedSinceWrite, "saving clears the unsaved state");
             ctx.SaveSnapshot("editor-saved-file", saved);
         }
         finally
         {
-            EditorTestKit.Close(ctx, window);
+            EditorTestKit.Close(ctx, h);
         }
     }
 }

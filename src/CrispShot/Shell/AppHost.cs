@@ -39,6 +39,8 @@ public sealed class AppHost : IDisposable
         // are brought up to date (the self-test never writes either).
         if (!isSelfTest)
         {
+            // After replacing an older copy, entries for it now belong to this exe.
+            if (Takeover.TookOver) ErrorGuard.Run("Updating the startup entry", Autostart.PointAtThisExe);
             ErrorGuard.Run("Checking the startup entry", Autostart.RepairIfNeeded);
             ErrorGuard.Run("Checking the Start menu shortcut", StartMenuShortcut.RepairIfNeeded);
             store.Current.General.ShowInStartMenu = StartMenuShortcut.Exists(StartMenuShortcut.DefaultPath);
@@ -79,6 +81,26 @@ public sealed class AppHost : IDisposable
     {
         if (forwarded) Log.Info("A second start was forwarded (" + request.Kind + ").");
         Route(Services, request);
+    }
+
+    /// <summary>Answers a newer copy's handover request (it runs inside the sender's call, so it
+    /// only decides and schedules). A copy that is recording stays and says why.</summary>
+    public bool HandleHandover() => HandleHandover(Services, () => Application.Current?.Shutdown());
+
+    internal static bool HandleHandover(AppServices services, Action shutdown)
+    {
+        if (services.Tray.IsRecording)
+        {
+            Log.Info("A newer copy asked to take over during a recording; this copy stays.");
+            services.Dispatcher.BeginInvoke(new Action(() => services.Toasts.ShowMessage(
+                "A newer version of " + AppInfo.Name + " was started",
+                "This copy is recording, so it keeps running. Stop the recording, then start the new version again.",
+                ToastKind.Warning)));
+            return false;
+        }
+        Log.Info("A newer copy is taking over; exiting.");
+        services.Dispatcher.BeginInvoke(DispatcherPriority.Normal, shutdown);
+        return true;
     }
 
     /// <summary>Carries out <see cref="LaunchPolicy.Decide"/> for a command line.</summary>
