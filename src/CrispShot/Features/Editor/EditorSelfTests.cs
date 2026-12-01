@@ -319,7 +319,9 @@ internal sealed class EditorAnnotationsSelfTest : ISelfTest
         }
         ctx.Check(!c.IsPanning, "releasing the middle button ends panning");
 
-        // ---- text editing: tool keys must not fire while typing
+        // ---- text editing: tool keys must not fire while typing (fit first, so the label is in view)
+        h.Surface.ZoomToFit();
+        EditorTestKit.Settle(ctx);
         c.SetTool(EditorTool.Text);
         c.BeginNewText(new PointD(230, 560));
         EditorTestKit.Settle(ctx);

@@ -52,7 +52,8 @@ internal sealed class HomeWindow : FluentWindow
     public const double DefaultWidth = 1100, DefaultHeight = 720, MinimumWidth = 860, MinimumHeight = 560;
     private const string HotkeysPage = "Hotkeys";
     // Large enough to recognise a screenshot at a glance; the width follows the image within limits.
-    private const double ThumbHeight = 116, MinThumbWidth = 88, MaxThumbWidth = 232;
+    // In a short window (near the minimum height) they shrink so the screenshot keeps its room.
+    private const double ThumbHeight = 116, ShortThumbHeight = 80, ShortWindowHeight = 680, MinThumbWidth = 88, MaxThumbWidth = 232;
     private static readonly TimeSpan HideTimeout = TimeSpan.FromMilliseconds(500);
 
     private readonly AppServices _services;
@@ -69,6 +70,7 @@ internal sealed class HomeWindow : FluentWindow
     private readonly TextBlock _recentEmpty;
     private IReadOnlyList<RecentCapture> _folderItems = new RecentCapture[0];
     private int _recentGeneration;
+    private double _thumbHeight = ThumbHeight;
 
     public HomeWindow(AppServices services, Workspace workspace)
     {
@@ -463,14 +465,15 @@ internal sealed class HomeWindow : FluentWindow
 
     private Button RecentButton(RecentEntry entry)
     {
-        double width = ThumbHeight * 16 / 9;
+        double height = _thumbHeight, k = height / ThumbHeight;
+        double width = height * 16 / 9;
         if (entry.Thumbnail != null && entry.Thumbnail.PixelHeight > 0)
-            width = Math.Max(MinThumbWidth, Math.Min(MaxThumbWidth, ThumbHeight * entry.Thumbnail.PixelWidth / entry.Thumbnail.PixelHeight));
+            width = Math.Max(MinThumbWidth * k, Math.Min(MaxThumbWidth * k, height * entry.Thumbnail.PixelWidth / entry.Thumbnail.PixelHeight));
         width = Math.Round(width);
-        var box = new Grid { Width = width, Height = ThumbHeight };
+        var box = new Grid { Width = width, Height = height };
         if (entry.Thumbnail != null)
         {
-            var image = new Image { Source = entry.Thumbnail, Stretch = Stretch.UniformToFill, Width = width, Height = ThumbHeight };
+            var image = new Image { Source = entry.Thumbnail, Stretch = Stretch.UniformToFill, Width = width, Height = height };
             RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
             box.Children.Add(image);
         }
@@ -659,6 +662,13 @@ internal sealed class HomeWindow : FluentWindow
     {
         base.OnRenderSizeChanged(sizeInfo);
         RememberBounds();
+        double thumb = ActualHeight < ShortWindowHeight ? ShortThumbHeight : ThumbHeight;
+        if (thumb != _thumbHeight)
+        {
+            _thumbHeight = thumb;
+            _recentEmpty.Height = thumb + 8;
+            ShowRecent();
+        }
     }
 
     private void OnHotkeysChanged(object? sender, EventArgs e) => _services.Guard("Showing the shortcuts", () =>

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 using CrispShot.Core.Hotkeys;
 using CrispShot.Features.Settings;
 using CrispShot.Shell;
@@ -18,7 +19,7 @@ namespace CrispShot.Features.Home;
 /// </summary>
 internal sealed class HomeSidebar : Grid
 {
-    public const double SidebarWidth = 304;
+    public const double SidebarWidth = 328;
     public const double LargeHeight = 56;
     public const double CompactHeight = 36;
 
@@ -77,6 +78,9 @@ internal sealed class HomeSidebar : Grid
         SetRow(footer, 1);
         Children.Add(footer);
         Build();
+        EventHandler rebuild = (_, _) => ErrorGuard.Run("Updating the sidebar", Build);
+        Loaded += (_, _) => ThemeManager.Changed += rebuild;
+        Unloaded += (_, _) => ThemeManager.Changed -= rebuild;
     }
 
     public Button ChangeShortcutsButton { get; }
@@ -130,7 +134,11 @@ internal sealed class HomeSidebar : Grid
         grid.Children.Add(shortcut);
         var button = ActionButton(action, grid, LargeHeight, new Thickness(12, 0, 10, 0), spoken);
         button.Margin = new Thickness(0, 0, 0, 4);
-        if (primary) button.SetResourceReference(StyleProperty, "AccentButtonStyle");
+        if (primary)
+        {
+            button.SetResourceReference(StyleProperty, "AccentButtonStyle");
+            OnAccent(shortcut);
+        }
         return button;
     }
 
@@ -174,6 +182,20 @@ internal sealed class HomeSidebar : Grid
         string id = action.Id;
         button.Click += (_, _) => _run(id);
         return button;
+    }
+
+    /// <summary>Key caps on the accent fill: outlined chips in the on-accent text colour, so they
+    /// read in both themes. The sidebar is rebuilt on a theme change, which refreshes these.</summary>
+    private static void OnAccent(FrameworkElement shortcut)
+    {
+        var on = ThemeManager.GetColor("TextOnAccentBrush");
+        var text = new SolidColorBrush(on);
+        var stroke = new SolidColorBrush(Color.FromArgb(0x80, on.R, on.G, on.B));
+        var fill = new SolidColorBrush(Color.FromArgb(0x1A, on.R, on.G, on.B));
+        foreach (var b in new Brush[] { text, stroke, fill }) b.Freeze();
+        shortcut.Resources["TextSecondaryBrush"] = text;
+        shortcut.Resources["StrongStrokeBrush"] = stroke;
+        shortcut.Resources["ControlFillBrush"] = fill;
     }
 
     private static Button Link(string text, string glyph, Action click)

@@ -294,6 +294,20 @@ internal partial class EditorView : UserControl
         // On the view, not the window: tool keys only work while focus is in the editor pane.
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += (_, e) => _session?.Controller.HandleKeyUp(e.Key);
+        ToolStrip.SizeChanged += (_, _) => ArrangeToolStrip();
+    }
+
+    /// <summary>Tools and actions share one row when they fit; otherwise the actions wrap to a
+    /// second row, right-aligned, so no tool is hidden at the window's minimum width.</summary>
+    private void ArrangeToolStrip()
+    {
+        ToolsPanel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        ActionsPanel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        bool wrap = ToolsPanel.DesiredSize.Width + ActionsPanel.DesiredSize.Width + 16 > ToolStrip.ActualWidth;
+        Grid.SetRow(ActionsPanel, wrap ? 1 : 0);
+        Grid.SetColumn(ActionsPanel, wrap ? 0 : 1);
+        Grid.SetColumnSpan(ActionsPanel, wrap ? 2 : 1);
+        ActionsPanel.Margin = new Thickness(0, wrap ? 8 : 0, 0, 0);
     }
 
     private void ApplyHex()

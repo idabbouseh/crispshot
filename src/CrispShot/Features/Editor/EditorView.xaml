@@ -13,8 +13,17 @@
         </Grid.RowDefinitions>
 
         <!-- Tool strip: tools on the left, the primary actions on the right -->
-        <DockPanel Grid.Row="0" LastChildFill="False" Margin="8,8,12,8" MinHeight="32">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <!-- When the pane is too narrow for both, the actions move to a second row (see ArrangeToolStrip). -->
+        <Grid x:Name="ToolStrip" Grid.Row="0" Margin="8,8,12,8" MinHeight="32">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel x:Name="ActionsPanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
                 <Button x:Name="SaveButton" Style="{StaticResource IconButtonStyle}" Content="{x:Static t:Glyphs.Save}"
                         ToolTip="Save (Ctrl+S)" AutomationProperties.Name="Save" />
                 <Button x:Name="SaveAsButton" Style="{StaticResource IconButtonStyle}" Content="{x:Static t:Glyphs.SaveAs}"
@@ -30,7 +39,7 @@
                 </Button>
             </StackPanel>
             <StackPanel x:Name="ToolsPanel" Orientation="Horizontal" VerticalAlignment="Center" />
-        </DockPanel>
+        </Grid>
 
         <!-- Properties strip -->
         <Border Grid.Row="1" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource StrokeBrush}"
