@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -49,6 +50,8 @@ internal sealed class RecordingOutcome
     public int FramesDropped { get; set; }
     /// <summary>Grid slots missed because a grab came late.</summary>
     public long SlotsMissed { get; set; }
+    /// <summary>Recording times of the late grabs that skipped slots (first few), for diagnosis.</summary>
+    public List<TimeSpan> SlotsMissedAt { get; } = new List<TimeSpan>();
     public string Encoder { get; set; } = "";
     /// <summary>Things the user should be told (scaling, MP4 fallback), plain English.</summary>
     public string? Note { get; set; }
@@ -84,6 +87,7 @@ internal sealed class RecordingSession
     private Exception? _captureError;
     private TimeSpan _end;
     private int _framesCaptured;
+    private readonly List<TimeSpan> _missedAt = new List<TimeSpan>();
     private PixelBuffer? _thumbnail;
     private int _started;
 
@@ -195,7 +199,11 @@ internal sealed class RecordingSession
 
             outcome.FramesCaptured = _framesCaptured;
             outcome.FramesDropped = queue.Dropped;
-            lock (_gate) outcome.SlotsMissed = _pacer?.SlotsDropped ?? 0;
+            lock (_gate)
+            {
+                outcome.SlotsMissed = _pacer?.SlotsDropped ?? 0;
+                outcome.SlotsMissedAt.AddRange(_missedAt);
+            }
             outcome.Duration = _end;
             outcome.AutoStopReason = _autoStopReason;
             outcome.Error ??= _captureError;
@@ -344,7 +352,12 @@ internal sealed class RecordingSession
                     queue.Publish(buffer, now);
                     _framesCaptured++;
                 }
-                lock (_gate) pacer.FrameTaken(now);
+                lock (_gate)
+                {
+                    long missedBefore = pacer.SlotsDropped;
+                    pacer.FrameTaken(now);
+                    if (pacer.SlotsDropped > missedBefore && _missedAt.Count < 8) _missedAt.Add(now);
+                }
 
                 if (now >= nextDiskCheck)
                 {

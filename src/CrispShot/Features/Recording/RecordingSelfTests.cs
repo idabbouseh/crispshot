@@ -121,6 +121,10 @@ internal sealed class RecordingLayoutSelfTest : ISelfTest
         for (int y = 0; y < 240; y++) Buffer.BlockCopy(pattern.Data, y * pattern.Stride, flipped.Data, (239 - y) * pattern.Stride, pattern.Stride);
         string? flipProblem = TestPattern.Check(flipped);
         ctx.Check(flipProblem != null && flipProblem.Contains("upside down"), "the checker reports an upside-down frame");
+        var mirrored = new PixelBuffer(320, 240);
+        for (int y = 0; y < 240; y++)
+            for (int x = 0; x < 320; x++) mirrored.SetPixel(319 - x, y, pattern.GetPixel(x, y));
+        ctx.Check(TestPattern.Check(mirrored)?.Contains("mirrored") == true, "the checker reports a mirrored frame");
         var swapped = pattern.Clone();
         for (int i = 0; i < swapped.Data.Length; i += 4) (swapped.Data[i], swapped.Data[i + 2]) = (swapped.Data[i + 2], swapped.Data[i]);
         ctx.Check(TestPattern.Check(swapped)?.Contains("swatch") == true, "the checker reports swapped red and blue");
@@ -138,7 +142,7 @@ internal sealed class GifSyntheticSelfTest : ISelfTest
         var size = new SizeI(320, 240);
         using (var sink = new GifFrameSink(path, size))
         {
-            for (int i = 0; i < 30; i++) sink.WriteFrame(TestPattern.Render(size.Width, size.Height, i).Data, TimeSpan.FromMilliseconds(i * 1000.0 / 15));
+            for (int i = 0; i < 30; i++) sink.WriteFrame(TestPattern.Render(size.Width, size.Height, i).Data, TimeSpan.FromTicks(i * TimeSpan.TicksPerSecond / 15));
             sink.Finish(TimeSpan.FromSeconds(2));
             ctx.Check(sink.FramesWritten == 30, "30 distinct frames written (" + sink.FramesWritten + ")");
         }
@@ -349,6 +353,16 @@ internal sealed class RecordingEndToEndSelfTest : ISelfTest
             ctx.Note("mp4: decoded " + read.FrameCount + " frames " + read.Width + "x" + read.Height + ", last at " + read.LastTimestamp.TotalMilliseconds.ToString("0") + " ms.");
             ctx.Check(read.Width == rect.Width && read.Height == rect.Height, "mp4: decoded size matches the region");
             ctx.Check(read.FrameCount >= 20, "mp4: at least 20 frames in about 2 s at 30 fps (" + read.FrameCount + ")");
+            // The Windows H.264 encoder emits a constant frame rate: where a late grab skipped a
+            // 30 fps slot it repeats the previous frame, so the file holds the written samples
+            // plus one per missed slot, and its length still matches the recorded time.
+            ctx.Note("mp4: " + read.FrameCount + " frames in the file = " + o.FramesWritten + " written + " + o.SlotsMissed
+                + " repeated by the constant-rate encoder for slots missed at "
+                + (o.SlotsMissedAt.Count == 0 ? "no time" : string.Join(", ", o.SlotsMissedAt.Select(t => t.TotalMilliseconds.ToString("0") + " ms"))) + ".");
+            ctx.Check(read.FrameCount >= o.FramesWritten && read.FrameCount <= o.FramesWritten + o.SlotsMissed + 2,
+                "mp4: decoded frames are the written frames plus at most the missed slots");
+            ctx.Check(Math.Abs(read.LastTimestamp.TotalMilliseconds + 1000.0 / 30 - o.Duration.TotalMilliseconds) <= 70,
+                "mp4: the file length matches the recorded time");
             if (read.Frames.Count > 0)
             {
                 ctx.SaveSnapshot("recording-test-mp4-frame0", read.Frames[0]);
@@ -357,6 +371,7 @@ internal sealed class RecordingEndToEndSelfTest : ISelfTest
         }
         else
         {
+            if (o.SlotsMissed > 0) ctx.Note("gif: slots missed at " + string.Join(", ", o.SlotsMissedAt.Select(t => t.TotalMilliseconds.ToString("0") + " ms")) + "; the previous frame's delay covers them.");
             var info = GifReader.Read(copy);
             ctx.Check(info.Version == "GIF89a" && info.Width == rect.Width && info.Height == rect.Height, "gif: header and size match the region");
             ctx.Check(info.LoopCount == 0 && info.HasTrailer, "gif: loops forever and is complete");
@@ -410,7 +425,11 @@ internal sealed class PatternWindow : Window
         WindowUtil.SetBoundsPhysical(w, bounds, topmost: true);
         w._timer.Start();
         ctx.DoEvents();
-        ctx.PumpFor(TimeSpan.FromMilliseconds(400));
+        // A new window is white until WPF presents its first frame: wait for the red swatch.
+        var red = TestPattern.Red(bounds.Width, bounds.Height);
+        var probe = new RectI(bounds.X + red.Center.X, bounds.Y + red.Y + red.Height / 4, 1, 1);
+        ctx.Check(ctx.WaitUntil(() => (ScreenCapturer.Capture(probe).GetPixel(0, 0) & 0xFFFFFF) == (TestPattern.RedColor & 0xFFFFFF), TimeSpan.FromSeconds(5)),
+            "the test-pattern window is painted on screen");
         ctx.Note("Test window requested at " + bounds + ", actual " + WindowUtil.GetBoundsPhysical(w) + ".");
         return w;
     }
@@ -420,4 +439,103 @@ internal sealed class PatternWindow : Window
         var frame = TestPattern.Render(_bitmap.PixelWidth, _bitmap.PixelHeight, _frame++);
         _bitmap.WritePixels(new Int32Rect(0, 0, frame.Width, frame.Height), frame.Data, frame.Stride, 0);
     }
+}
+
+/// <summary>
+/// What users see: the frame and the control bar over a plain backdrop, screen-captured in both
+/// themes (with capture exclusion off, or they would not be in the picture), and then proof that
+/// with exclusion on neither appears in a capture while the region itself stays uncovered.
+/// </summary>
+[SelfTestTimeout(90)]
+internal sealed class RecordingOverlayOnScreenSelfTest : ISelfTest
+{
+    private static readonly Color Backdrop = Color.FromRgb(0x7A, 0x7A, 0x7A);
+
+    public string Name => "Recording.OverlayOnScreen";
+
+    public void Run(SelfTestContext ctx)
+    {
+        var region = SelfTest.Foundation.TestWindows.CentredRect(400, 220);
+        var area = new RectI(region.X - 80, region.Y - 80, region.Width + 160, region.Height + 220);
+        bool? previous = ThemeManager.Preference;
+        var backdrop = SelfTest.Foundation.TestWindows.ShowSolid(ctx, area, Backdrop, topmost: false);
+        try
+        {
+            ctx.Require(ctx.WaitUntil(() => Near(ScreenCapturer.Capture(new RectI(region.Center.X, region.Center.Y, 1, 1)).GetPixel(0, 0), Backdrop), TimeSpan.FromSeconds(5)),
+                "the backdrop window is painted");
+            foreach (bool dark in new[] { false, true })
+            {
+                ThemeManager.SetPreference(dark);
+                ctx.DoEvents();
+                ShowAndCapture(ctx, region, dark ? "dark" : "light");
+            }
+            CheckExcluded(ctx, region);
+        }
+        finally
+        {
+            ThemeManager.SetPreference(previous);
+            backdrop.Close();
+        }
+    }
+
+    private static void ShowAndCapture(SelfTestContext ctx, RectI region, string theme)
+    {
+        var overlay = new RecordingOverlay(region, excludeFromCapture: false);
+        try
+        {
+            overlay.Bar.SetState(RecordingBarState.Recording, TimeSpan.FromSeconds(42));
+            overlay.Show();
+            var borderProbe = new RectI(region.Center.X, region.Y - 1, 1, 1);
+            var barProbe = new RectI(overlay.BarBounds.X + 4, overlay.BarBounds.Center.Y, 1, 1);
+            bool shown = ctx.WaitUntil(() => !Near(Pixel(borderProbe), Backdrop) && !Near(Pixel(barProbe), Backdrop), TimeSpan.FromSeconds(5));
+            ctx.Check(shown, theme + ": frame and bar appear on screen");
+            var accent = ThemeManager.GetColor("AccentBrush");
+            uint border = Pixel(borderProbe);
+            ctx.Check(Near(border, accent, 24), theme + ": the frame just outside the region is the accent colour (#" + (border & 0xFFFFFF).ToString("X6") + ")");
+            ctx.Check(Near(Pixel(new RectI(region.X + 1, region.Y + 1, 1, 1)), Backdrop), theme + ": nothing covers the region's corner");
+            ctx.Check(!overlay.BarBounds.IntersectsWith(region.Inflate(overlay.Thickness, overlay.Thickness)), theme + ": bar is clear of the frame");
+            var shotArea = region.Union(overlay.BarBounds).Inflate(24, 24);
+            ctx.SaveSnapshot("recording-overlay-screen-" + theme, ScreenCapturer.Capture(shotArea));
+            ctx.SaveSnapshot("recording-bar-screen-" + theme, ScreenCapturer.Capture(overlay.BarBounds.Inflate(12, 12)));
+            overlay.Bar.SetState(RecordingBarState.Countdown, TimeSpan.FromSeconds(3));
+            ctx.PumpFor(TimeSpan.FromMilliseconds(250));
+            ctx.SaveSnapshot("recording-bar-screen-countdown-" + theme, ScreenCapturer.Capture(overlay.BarBounds.Inflate(12, 12)));
+        }
+        finally
+        {
+            overlay.Dispose();
+        }
+        ctx.WaitUntil(() => Near(Pixel(new RectI(region.Center.X, region.Y - 1, 1, 1)), Backdrop), TimeSpan.FromSeconds(5));
+    }
+
+    private static void CheckExcluded(SelfTestContext ctx, RectI region)
+    {
+        var overlay = new RecordingOverlay(region);
+        try
+        {
+            overlay.Bar.SetState(RecordingBarState.Recording, TimeSpan.Zero);
+            overlay.Show();
+            ctx.PumpFor(TimeSpan.FromMilliseconds(600));
+            if (!overlay.ExcludedFromCapture)
+            {
+                ctx.Note("WDA_EXCLUDEFROMCAPTURE is not available here; the exclusion check was not run.");
+                return;
+            }
+            ctx.Check(overlay.Bar.IsVisible, "the excluded bar is shown");
+            var shot = ScreenCapturer.Capture(region.Union(overlay.BarBounds).Inflate(24, 24));
+            ctx.SaveSnapshot("recording-overlay-excluded", shot);
+            ctx.Check(Near(Pixel(new RectI(region.Center.X, region.Y - 1, 1, 1)), Backdrop), "the frame does not appear in screen captures");
+            ctx.Check(Near(Pixel(new RectI(overlay.BarBounds.X + 4, overlay.BarBounds.Center.Y, 1, 1)), Backdrop)
+                && Near(Pixel(new RectI(overlay.BarBounds.Center.X, overlay.BarBounds.Center.Y, 1, 1)), Backdrop),
+                "the control bar does not appear in screen captures");
+        }
+        finally
+        {
+            overlay.Dispose();
+        }
+    }
+
+    private static uint Pixel(RectI probe) => ScreenCapturer.Capture(probe).GetPixel(0, 0);
+
+    private static bool Near(uint argb, Color c, int tolerance = 8) => SelfTest.Foundation.TestWindows.Near(argb, c, tolerance);
 }

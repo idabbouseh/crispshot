@@ -15,10 +15,14 @@ namespace CrispShot.Features.Recording;
 internal sealed class RecordingOverlay : IDisposable
 {
     private readonly List<Window> _border = new List<Window>();
+    private readonly bool _exclude;
 
-    public RecordingOverlay(RectI region)
+    /// <param name="excludeFromCapture">False only for the self-test that screenshots what users see.</param>
+    public RecordingOverlay(RectI region, bool excludeFromCapture = true)
     {
         Region = region;
+        _exclude = excludeFromCapture;
+        ExcludedFromCapture = excludeFromCapture;
         var monitor = Monitors.FromRect(region);
         Thickness = Math.Max(2, (int)Math.Round(2 * monitor.Scale));
         int t = Thickness;
@@ -30,7 +34,9 @@ internal sealed class RecordingOverlay : IDisposable
             new RectI(region.Right, region.Y, t, region.Height),
         })
         {
-            _border.Add(CreateStrip(strip));
+            var w = CreateStrip(strip);
+            Prepare(w);
+            _border.Add(w);
         }
 
         Bar = new RecordingControlBar();
@@ -49,6 +55,9 @@ internal sealed class RecordingOverlay : IDisposable
     public int Thickness { get; }
     public RecordingControlBar Bar { get; }
     public RectI BarBounds { get; }
+    /// <summary>True when every window got WDA_EXCLUDEFROMCAPTURE (false when not asked for, or
+    /// on Windows before 10 2004 where only the hide-before-capture fallback applies).</summary>
+    public bool ExcludedFromCapture { get; private set; }
 
     public void Show()
     {
@@ -77,15 +86,18 @@ internal sealed class RecordingOverlay : IDisposable
             Title = "Recording frame",
         };
         w.SetResourceReference(Control.BackgroundProperty, "AccentBrush");
-        Prepare(w);
         return w;
     }
 
-    private static void Prepare(Window w)
+    private void Prepare(Window w)
     {
         WindowUtil.MakeNoActivate(w);
+        if (!_exclude) return;
         if (!WindowUtil.ExcludeFromCapture(w))
-            Log.Warn("Recording frame or bar could not be excluded from capture; it stays outside the region instead.");
+        {
+            if (ExcludedFromCapture) Log.Warn("Recording frame or bar could not be excluded from capture; they stay outside the region instead.");
+            ExcludedFromCapture = false;
+        }
     }
 
     private static void ShowAt(Window w, RectI bounds)

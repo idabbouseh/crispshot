@@ -93,16 +93,23 @@ internal static class TestPattern
     {
         int w = frame.Width, h = frame.Height;
         var problems = new List<string>();
-        var (mr, mg, mb) = Average(frame, Inner(Marker(w, h), top: true));
+        // Sample the clean upper part of the marker (the "TL" label fills its lower half). The
+        // probes for a flipped or mirrored frame mirror that same sample area, not the marker:
+        // mirroring the marker and sampling its upper part would land on the label instead.
+        var sample = Inner(Marker(w, h));
+        var bottomLeft = Mirror(sample, w, h, flipX: false, flipY: true);
+        var topRight = Mirror(sample, w, h, flipX: true, flipY: false);
+        var (mr, mg, mb) = Average(frame, sample);
         bool topLeft = mr > 200 && mg > 200 && mb > 200;
         if (!topLeft)
         {
-            string where = IsWhite(frame, Mirror(Marker(w, h), w, h, flipX: false, flipY: true)) ? " (found bottom-left: rows are upside down)"
-                : IsWhite(frame, Mirror(Marker(w, h), w, h, flipX: true, flipY: false)) ? " (found top-right: mirrored)"
+            string where = IsWhite(frame, bottomLeft) ? " (found bottom-left: rows are upside down)"
+                : IsWhite(frame, topRight) ? " (found top-right: mirrored)"
                 : "";
             problems.Add("top-left marker is not white, average RGB " + mr + "," + mg + "," + mb + where);
         }
-        if (IsWhite(frame, Mirror(Marker(w, h), w, h, flipX: false, flipY: true))) problems.Add("bottom-left corner is white");
+        if (IsWhite(frame, bottomLeft)) problems.Add("bottom-left corner is white");
+        if (IsWhite(frame, topRight)) problems.Add("top-right corner is white");
         CheckSwatch(frame, Red(w, h), 0, "red", problems);
         CheckSwatch(frame, Green(w, h), 1, "green", problems);
         CheckSwatch(frame, Blue(w, h), 2, "blue", problems);
@@ -111,24 +118,24 @@ internal static class TestPattern
 
     private static void CheckSwatch(PixelBuffer frame, RectI rect, int channel, string name, List<string> problems)
     {
-        var (r, g, b) = Average(frame, Inner(rect, top: true));
+        var (r, g, b) = Average(frame, Inner(rect));
         int[] v = { r, g, b };
         int other = Math.Max(v[(channel + 1) % 3], v[(channel + 2) % 3]);
         if (v[channel] < 150 || other > 100)
             problems.Add(name + " swatch reads as RGB " + r + "," + g + "," + b);
     }
 
-    private static bool IsWhite(PixelBuffer frame, RectI rect)
+    private static bool IsWhite(PixelBuffer frame, RectI sample)
     {
-        var (r, g, b) = Average(frame, Inner(rect, top: true));
+        var (r, g, b) = Average(frame, sample);
         return r > 200 && g > 200 && b > 200;
     }
 
     // The upper middle of a box, away from edges (chroma bleed) and from the label.
-    private static RectI Inner(RectI r, bool top)
+    private static RectI Inner(RectI r)
     {
         int dx = r.Width / 4, dy = r.Height / 8;
-        return new RectI(r.X + dx, r.Y + dy, Math.Max(1, r.Width - 2 * dx), Math.Max(1, (top ? r.Height / 2 : r.Height) - 2 * dy));
+        return new RectI(r.X + dx, r.Y + dy, Math.Max(1, r.Width - 2 * dx), Math.Max(1, r.Height / 2 - 2 * dy));
     }
 
     private static RectI Mirror(RectI r, int w, int h, bool flipX, bool flipY) =>
