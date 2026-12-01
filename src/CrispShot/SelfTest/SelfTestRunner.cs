@@ -99,7 +99,8 @@ public sealed class SelfTestRunner
         int timeout = test.GetType().GetCustomAttribute<SelfTestTimeoutAttribute>()?.Seconds ?? DefaultTimeoutSeconds;
         var sw = Stopwatch.StartNew();
         var ctx = new SelfTestContext(test.Name, _outputDir, _services);
-        using var done = new ManualResetEventSlim(false);
+        // Not disposed: the watchdog thread may still be waking up from Wait when the test ends.
+        var done = new ManualResetEventSlim(false);
         // The test runs on the UI thread, so a hang cannot be interrupted; the watchdog writes the
         // report and ends the process instead, so CI never waits forever.
         var watchdog = new Thread(() =>
