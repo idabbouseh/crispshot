@@ -313,6 +313,8 @@ internal sealed class RecordingEndToEndSelfTest : ISelfTest
         ctx.Require(ctx.WaitUntil(() => controller.Session?.IsCapturing == true, TimeSpan.FromSeconds(15)), ext + ": recording started through the action");
         ctx.Check(services.Tray.IsRecording, ext + ": tray shows the recording state");
         ctx.Check(services.Capture.IsBusy && services.Capture.BusyReason == "recording", ext + ": coordinator is busy with the recording");
+        string liveTitle = services.FindAction(ActionIds.Record)!.CurrentTitle;
+        ctx.Check(liveTitle.StartsWith("Stop recording (", StringComparison.Ordinal), ext + ": tray menu offers to stop the recording (\"" + liveTitle + "\")");
         var overlay = controller.Overlay!;
         ctx.Check(!overlay.BarBounds.IntersectsWith(rect), ext + ": control bar is outside the region (" + overlay.BarBounds + ")");
         var barActual = WindowUtil.GetBoundsPhysical(overlay.Bar);
@@ -338,6 +340,7 @@ internal sealed class RecordingEndToEndSelfTest : ISelfTest
         ctx.Require(o.Error == null, ext + ": no error" + (o.Error != null ? ": " + o.Error.Message : ""));
         ctx.Check(o.Format == format, ext + ": recorded in the requested format (got " + o.Format + ")");
         ctx.Check(!services.Tray.IsRecording && !services.Capture.IsBusy, ext + ": tray and coordinator are back to idle");
+        ctx.Check(services.FindAction(ActionIds.Record)!.CurrentTitle == "Record screen", ext + ": tray menu says Record screen again");
         ctx.Check(o.Duration.TotalSeconds > 1.8 && o.Duration.TotalSeconds < 2.6, ext + ": paused time is excluded (recorded " + o.Duration.TotalSeconds.ToString("0.00") + " s)");
         ctx.Require(result.SavedPath != null && File.Exists(result.SavedPath), ext + ": the file was saved in the captures folder");
         string saved = result.SavedPath!;
@@ -353,14 +356,17 @@ internal sealed class RecordingEndToEndSelfTest : ISelfTest
             ctx.Note("mp4: decoded " + read.FrameCount + " frames " + read.Width + "x" + read.Height + ", last at " + read.LastTimestamp.TotalMilliseconds.ToString("0") + " ms.");
             ctx.Check(read.Width == rect.Width && read.Height == rect.Height, "mp4: decoded size matches the region");
             ctx.Check(read.FrameCount >= 20, "mp4: at least 20 frames in about 2 s at 30 fps (" + read.FrameCount + ")");
-            // The Windows H.264 encoder emits a constant frame rate: where a late grab skipped a
-            // 30 fps slot it repeats the previous frame, so the file holds the written samples
-            // plus one per missed slot, and its length still matches the recorded time.
-            ctx.Note("mp4: " + read.FrameCount + " frames in the file = " + o.FramesWritten + " written + " + o.SlotsMissed
-                + " repeated by the constant-rate encoder for slots missed at "
-                + (o.SlotsMissedAt.Count == 0 ? "no time" : string.Join(", ", o.SlotsMissedAt.Select(t => t.TotalMilliseconds.ToString("0") + " ms"))) + ".");
-            ctx.Check(read.FrameCount >= o.FramesWritten && read.FrameCount <= o.FramesWritten + o.SlotsMissed + 2,
-                "mp4: decoded frames are the written frames plus at most the missed slots");
+            // The Windows H.264 encoder emits a constant frame rate: every 30 fps slot without a
+            // sample of its own repeats the previous frame. Slots go empty two ways: a late grab
+            // skips slots (missed), and a grab with no free queue buffer is dropped because the
+            // encoder is behind. So the file holds written + dropped + missed frames, give or take
+            // one for where the encoder's grid ends against the recorded end time.
+            long expected = o.FramesWritten + o.FramesDropped + o.SlotsMissed;
+            ctx.Note("mp4: " + read.FrameCount + " frames in the file; expected " + expected + " = " + o.FramesWritten + " written + "
+                + o.FramesDropped + " dropped (encoder behind, at " + Times(o.FramesDroppedAt) + ") + " + o.SlotsMissed
+                + " missed slots (late grabs, at " + Times(o.SlotsMissedAt) + "), the last two repeated by the constant-rate encoder.");
+            ctx.Check(read.FrameCount >= o.FramesWritten && Math.Abs(read.FrameCount - expected) <= 1,
+                "mp4: decoded frames are the written frames plus one repeat per dropped frame and missed slot (" + read.FrameCount + " vs " + expected + ")");
             ctx.Check(Math.Abs(read.LastTimestamp.TotalMilliseconds + 1000.0 / 30 - o.Duration.TotalMilliseconds) <= 70,
                 "mp4: the file length matches the recorded time");
             if (read.Frames.Count > 0)
@@ -371,7 +377,8 @@ internal sealed class RecordingEndToEndSelfTest : ISelfTest
         }
         else
         {
-            if (o.SlotsMissed > 0) ctx.Note("gif: slots missed at " + string.Join(", ", o.SlotsMissedAt.Select(t => t.TotalMilliseconds.ToString("0") + " ms")) + "; the previous frame's delay covers them.");
+            if (o.SlotsMissed + o.FramesDropped > 0)
+                ctx.Note("gif: " + o.FramesDropped + " dropped at " + Times(o.FramesDroppedAt) + ", " + o.SlotsMissed + " slots missed at " + Times(o.SlotsMissedAt) + "; the previous frame's delay covers them.");
             var info = GifReader.Read(copy);
             ctx.Check(info.Version == "GIF89a" && info.Width == rect.Width && info.Height == rect.Height, "gif: header and size match the region");
             ctx.Check(info.LoopCount == 0 && info.HasTrailer, "gif: loops forever and is complete");
@@ -382,6 +389,9 @@ internal sealed class RecordingEndToEndSelfTest : ISelfTest
             RecordingTestKit.CheckPattern(ctx, first, "gif: recorded frame 0");
         }
     }
+
+    private static string Times(System.Collections.Generic.IReadOnlyCollection<TimeSpan> times) =>
+        times.Count == 0 ? "no time" : string.Join(", ", times.Select(t => t.TotalMilliseconds.ToString("0") + " ms"));
 
     private sealed class FixedRegionSelector : IRegionSelector
     {
@@ -485,16 +495,28 @@ internal sealed class RecordingOverlayOnScreenSelfTest : ISelfTest
         {
             overlay.Bar.SetState(RecordingBarState.Recording, TimeSpan.FromSeconds(42));
             overlay.Show();
-            var borderProbe = new RectI(region.Center.X, region.Y - 1, 1, 1);
+            // One probe per edge of the frame (each edge is its own window and presents on its
+            // own), plus the bar. The snapshot is taken only once all of them are on screen.
+            var edges = new[]
+            {
+                ("top", new RectI(region.Center.X, region.Y - 1, 1, 1)),
+                ("bottom", new RectI(region.Center.X, region.Bottom, 1, 1)),
+                ("left", new RectI(region.X - 1, region.Center.Y, 1, 1)),
+                ("right", new RectI(region.Right, region.Center.Y, 1, 1)),
+            };
             var barProbe = new RectI(overlay.BarBounds.X + 4, overlay.BarBounds.Center.Y, 1, 1);
-            bool shown = ctx.WaitUntil(() => !Near(Pixel(borderProbe), Backdrop) && !Near(Pixel(barProbe), Backdrop), TimeSpan.FromSeconds(5));
-            ctx.Check(shown, theme + ": frame and bar appear on screen");
             var accent = ThemeManager.GetColor("AccentBrush");
-            uint border = Pixel(borderProbe);
-            ctx.Check(Near(border, accent, 24), theme + ": the frame just outside the region is the accent colour (#" + (border & 0xFFFFFF).ToString("X6") + ")");
+            bool shown = ctx.WaitUntil(() => edges.All(e => Near(Pixel(e.Item2), accent, 24)) && !Near(Pixel(barProbe), Backdrop), TimeSpan.FromSeconds(5));
+            ctx.Check(shown, theme + ": all four frame edges and the bar appear on screen");
+            foreach (var (edge, probe) in edges)
+            {
+                uint px = Pixel(probe);
+                ctx.Check(Near(px, accent, 24), theme + ": the " + edge + " edge just outside the region is the accent colour (#" + (px & 0xFFFFFF).ToString("X6") + ")");
+            }
             ctx.Check(Near(Pixel(new RectI(region.X + 1, region.Y + 1, 1, 1)), Backdrop), theme + ": nothing covers the region's corner");
             ctx.Check(!overlay.BarBounds.IntersectsWith(region.Inflate(overlay.Thickness, overlay.Thickness)), theme + ": bar is clear of the frame");
-            var shotArea = region.Union(overlay.BarBounds).Inflate(24, 24);
+            // The whole region, all four edges and the bar, with some backdrop around them.
+            var shotArea = region.Inflate(overlay.Thickness, overlay.Thickness).Union(overlay.BarBounds).Inflate(24, 24);
             ctx.SaveSnapshot("recording-overlay-screen-" + theme, ScreenCapturer.Capture(shotArea));
             ctx.SaveSnapshot("recording-bar-screen-" + theme, ScreenCapturer.Capture(overlay.BarBounds.Inflate(12, 12)));
             overlay.Bar.SetState(RecordingBarState.Countdown, TimeSpan.FromSeconds(3));

@@ -50,6 +50,13 @@ internal sealed class RecordingController
     public RecordingOverlay? Overlay => _overlay;
     public RecordingResult? LastResult { get; private set; }
 
+    /// <summary>The tray title of the record action while one runs ("Stop recording 0:42"), else
+    /// null so the menu shows "Record screen". Read each time the menu opens.</summary>
+    public string? TrayTitle =>
+        !IsActive ? null
+        : _session == null ? "Cancel recording"
+        : "Stop recording (" + RecordingControlBar.FormatElapsed(_session.Elapsed) + ")";
+
     /// <summary>Raised on the UI thread when a recording (or countdown) ends, saved or not.</summary>
     public event EventHandler<RecordingResult>? Finished;
 

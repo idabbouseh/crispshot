@@ -52,6 +52,8 @@ internal sealed class RecordingOutcome
     public long SlotsMissed { get; set; }
     /// <summary>Recording times of the late grabs that skipped slots (first few), for diagnosis.</summary>
     public List<TimeSpan> SlotsMissedAt { get; } = new List<TimeSpan>();
+    /// <summary>Recording times of the first few frames dropped because the encoder was behind.</summary>
+    public List<TimeSpan> FramesDroppedAt { get; } = new List<TimeSpan>();
     public string Encoder { get; set; } = "";
     /// <summary>Things the user should be told (scaling, MP4 fallback), plain English.</summary>
     public string? Note { get; set; }
@@ -71,7 +73,9 @@ internal sealed class RecordingOutcome
 /// </summary>
 internal sealed class RecordingSession
 {
-    private const int QueueCapacity = 3;
+    // Frames buffered between capture and encoder: enough to ride out an encoder stall of a few
+    // hundred milliseconds on a busy machine, within a fixed memory budget (3 frames at 4K).
+    private const long QueueBudgetBytes = 96L * 1024 * 1024;
     private static readonly TimeSpan DiskCheckInterval = TimeSpan.FromSeconds(2);
 
     private readonly RectI _region;
@@ -88,6 +92,7 @@ internal sealed class RecordingSession
     private TimeSpan _end;
     private int _framesCaptured;
     private readonly List<TimeSpan> _missedAt = new List<TimeSpan>();
+    private readonly List<TimeSpan> _droppedAt = new List<TimeSpan>();
     private PixelBuffer? _thumbnail;
     private int _started;
 
@@ -159,7 +164,8 @@ internal sealed class RecordingSession
             outcome.Encoder = sink.Description;
             Log.Info("Recording " + _region + " as " + sink.Description + (plan.IsScaled ? " (scaled)" : "") + ".");
 
-            var queue = new FrameQueue(QueueCapacity, plan.Output.Width * plan.Output.Height * 4);
+            int frameBytes = plan.Output.Width * plan.Output.Height * 4;
+            var queue = new FrameQueue((int)Math.Max(3, Math.Min(8, QueueBudgetBytes / frameBytes)), frameBytes);
             lock (_gate)
             {
                 _queue = queue;
@@ -203,6 +209,7 @@ internal sealed class RecordingSession
             {
                 outcome.SlotsMissed = _pacer?.SlotsDropped ?? 0;
                 outcome.SlotsMissedAt.AddRange(_missedAt);
+                outcome.FramesDroppedAt.AddRange(_droppedAt);
             }
             outcome.Duration = _end;
             outcome.AutoStopReason = _autoStopReason;
@@ -352,6 +359,7 @@ internal sealed class RecordingSession
                     queue.Publish(buffer, now);
                     _framesCaptured++;
                 }
+                else if (_droppedAt.Count < 8) _droppedAt.Add(now);
                 lock (_gate)
                 {
                     long missedBefore = pacer.SlotsDropped;
