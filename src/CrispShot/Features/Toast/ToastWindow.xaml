@@ -1,0 +1,52 @@
+<Window x:Class="CrispShot.Features.Toast.ToastWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+        ShowActivated="False" Background="Transparent" SizeToContent="Manual">
+    <Border x:Name="Root" Style="{StaticResource FlyoutStyle}" Padding="8">
+        <Grid x:Name="Body" Width="260">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="Slide" />
+            </Grid.RenderTransform>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Preview: the thumbnail (or a file glyph), with the actions floating over it on hover. -->
+            <Border x:Name="Preview" Grid.Row="0" Margin="{StaticResource GapBelowSmall}" Cursor="Hand"
+                    Background="{DynamicResource SurfaceAltBrush}" CornerRadius="{StaticResource ControlCornerRadius}"
+                    MinHeight="64" ClipToBounds="True">
+                <Grid>
+                    <Image x:Name="Thumbnail" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock x:Name="PreviewGlyph" Style="{StaticResource IconTextStyle}" FontSize="{StaticResource TitleFontSize}"
+                               Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="Collapsed" />
+                    <Border x:Name="ActionBar" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="{StaticResource GapBelowSmall}"
+                            Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrongStrokeBrush}" BorderThickness="1"
+                            CornerRadius="{StaticResource ControlCornerRadius}" Padding="2" Visibility="Collapsed" Cursor="Arrow">
+                        <StackPanel x:Name="Actions" Orientation="Horizontal" />
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Text: status glyph, title and detail, and a close button for message toasts. -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusGlyph" Grid.Column="0" Style="{StaticResource IconTextStyle}" VerticalAlignment="Top"
+                           Margin="0,2,12,0" Visibility="Collapsed" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleText" Style="{StaticResource BodyStrongTextStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    <TextBlock x:Name="DetailText" Style="{StaticResource CaptionSecondaryTextStyle}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Button x:Name="CloseButton" Grid.Column="2" Style="{StaticResource IconButtonStyle}" VerticalAlignment="Top"
+                        Margin="8,0,0,0" ToolTip="Close" AutomationProperties.Name="Close" Visibility="Collapsed" />
+            </Grid>
+        </Grid>
+    </Border>
+</Window>
