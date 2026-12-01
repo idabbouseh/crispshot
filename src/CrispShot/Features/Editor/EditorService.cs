@@ -11,9 +11,10 @@ namespace CrispShot.Features.Editor;
 /// <summary>Opens editor windows. Several can be open; each owns its own state.</summary>
 internal sealed class EditorService : IEditorService
 {
-    // Title bar (48), properties strip (about 46) and status line (32), plus the canvas margins.
+    // Title bar (48), properties strip (47 measured) and status line (36 measured), with slack,
+    // plus the canvas margins.
     private const double ChromeWidthDip = 24;
-    private const double ChromeHeightDip = 48 + 46 + 32 + 24;
+    private const double ChromeHeightDip = 48 + 48 + 40 + 24;
     private const double MinWidthDip = 720;
     private const double MinHeightDip = 480;
 

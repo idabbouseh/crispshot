@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using CrispShot.Core.Annotations;
 using CrispShot.Core.Geometry;
 using CrispShot.Core.Imaging;
@@ -71,6 +73,66 @@ internal static class EditorTestKit
         ctx.DoEvents();
     }
 
+    /// <summary>The window as WPF renders it, in device pixels.</summary>
+    public static PixelBuffer Render(Window window)
+    {
+        window.UpdateLayout();
+        var source = PresentationSource.FromVisual(window);
+        double s = source?.CompositionTarget?.TransformToDevice.M11 ?? 1;
+        int w = Math.Max(1, (int)Math.Ceiling(window.ActualWidth * s)), h = Math.Max(1, (int)Math.Ceiling(window.ActualHeight * s));
+        var rtb = new RenderTargetBitmap(w, h, 96 * s, 96 * s, PixelFormats.Pbgra32);
+        rtb.Render(window);
+        return ImageCodec.FromBitmapSource(rtb);
+    }
+
+    /// <summary>Bounding box, in window device pixels, of red text ink (#E5484D-like) inside an
+    /// image-pixel area of the editor; null when there is none.</summary>
+    public static RectI? RedInk(EditorWindow window, RectD imageArea)
+    {
+        var shot = Render(window);
+        var source = PresentationSource.FromVisual(window);
+        double s = source?.CompositionTarget?.TransformToDevice.M11 ?? 1;
+        var a = window.Surface.TranslatePoint(window.Surface.ImageToElement(imageArea.TopLeft), window);
+        var b = window.Surface.TranslatePoint(window.Surface.ImageToElement(imageArea.BottomRight), window);
+        var r = RectI.FromLTRB((int)(a.X * s), (int)(a.Y * s), (int)Math.Ceiling(b.X * s), (int)Math.Ceiling(b.Y * s)).Intersect(shot.Bounds);
+        int l = int.MaxValue, t = int.MaxValue, rr = -1, bb = -1;
+        for (int y = r.Top; y < r.Bottom; y++)
+            for (int x = r.Left; x < r.Right; x++)
+            {
+                uint p = shot.GetPixel(x, y);
+                int red = (int)((p >> 16) & 0xFF), green = (int)((p >> 8) & 0xFF), blue = (int)(p & 0xFF);
+                if (red < 170 || green > 110 || blue > 120) continue;
+                l = Math.Min(l, x); t = Math.Min(t, y); rr = Math.Max(rr, x + 1); bb = Math.Max(bb, y + 1);
+            }
+        return rr < 0 ? (RectI?)null : RectI.FromLTRB(l, t, rr, bb);
+    }
+
+    /// <summary>Captures the editor from the screen (real frame and shadow) over a neutral
+    /// backdrop, after waiting for its first frame instead of a fixed delay.</summary>
+    public static void ScreenShot(SelfTestContext ctx, EditorWindow window, string name)
+    {
+        var bounds = WindowUtil.GetBoundsPhysical(window);
+        var backdrop = CrispShot.SelfTest.Foundation.TestWindows.ShowSolid(ctx, bounds.Inflate(48, 48),
+            System.Windows.Media.Color.FromRgb(0x9A, 0xB4, 0xC8), topmost: false);
+        try
+        {
+            window.Activate();
+            var background = ThemeManager.GetColor("WindowBackgroundBrush");
+            // The status line sits on the window background in both themes.
+            var probe = new RectI(bounds.X + 4, bounds.Bottom - 12, 1, 1);
+            var sw = Stopwatch.StartNew();
+            bool painted = ctx.WaitUntil(() => CrispShot.SelfTest.Foundation.TestWindows.Near(ScreenCapturer.Capture(probe).GetPixel(0, 0), background, 8),
+                TimeSpan.FromSeconds(5));
+            ctx.Note(name + ": window on screen after " + (painted ? sw.ElapsedMilliseconds + " ms" : "more than 5 s"));
+            ctx.SaveSnapshot(name, ScreenCapturer.Capture(bounds.Inflate(24, 24)));
+        }
+        finally
+        {
+            backdrop.Close();
+            ctx.DoEvents();
+        }
+    }
+
     public static void Close(SelfTestContext ctx, EditorWindow window)
     {
         window.Controller.Stack.MarkSaved();
@@ -135,9 +197,11 @@ internal sealed class EditorAnnotationsSelfTest : ISelfTest
         ThemeManager.SetPreference(true);
         EditorTestKit.Settle(ctx);
         ctx.SaveSnapshot("editor-window-dark", window);
+        EditorTestKit.ScreenShot(ctx, window, "editor-screen-dark");
         ThemeManager.SetPreference(false);
         EditorTestKit.Settle(ctx);
         ctx.SaveSnapshot("editor-window-light", window);
+        EditorTestKit.ScreenShot(ctx, window, "editor-screen-light");
 
         // ---- export
         var sw = Stopwatch.StartNew();
@@ -147,7 +211,9 @@ internal sealed class EditorAnnotationsSelfTest : ISelfTest
         ctx.Require(exported.Width == 960 && exported.Height == 600, "export has the image size (got " + exported.Width + " x " + exported.Height + ")");
         foreach (var (name, a) in items)
         {
-            int n = EditorTestKit.Changed(original, exported, a.Bounds.ToOuterRectI());
+            // Geometric bounds plus half the stroke: a horizontal line's Bounds has zero height,
+            // so the bare Bounds of the line was an empty rectangle and could never see its pixels.
+            int n = EditorTestKit.Changed(original, exported, a.Bounds.Inflate(a.StrokeWidth / 2 + 1).ToOuterRectI());
             ctx.Check(n > 20, name + " changed pixels where it is (" + n + ")");
         }
         var untouched = new RectI(20, 470, 170, 120);
@@ -201,6 +267,21 @@ internal sealed class EditorAnnotationsSelfTest : ISelfTest
             "the image origin is on a device pixel (" + origin.X.ToString("0.###") + ", " + origin.Y.ToString("0.###") + ")");
         ctx.SaveSnapshot("editor-window-100pct", window);
 
+        // ---- middle-drag pans (the runner cannot move the mouse, so check the routing)
+        var surface = window.Surface;
+        var down = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Middle) { RoutedEvent = UIElement.MouseDownEvent };
+        try
+        {
+            surface.RaiseEvent(down);
+            ctx.Check(c.IsPanning, "a middle-button press on the canvas starts panning");
+            ctx.Check(c.Document.Items.Count == items.Length, "a middle-button press draws nothing");
+        }
+        finally
+        {
+            surface.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Middle) { RoutedEvent = UIElement.MouseUpEvent });
+        }
+        ctx.Check(!c.IsPanning, "releasing the middle button ends panning");
+
         // ---- text editing: tool keys must not fire while typing
         c.SetTool(EditorTool.Text);
         c.BeginNewText(new PointD(230, 560));
@@ -215,8 +296,24 @@ internal sealed class EditorAnnotationsSelfTest : ISelfTest
             ctx.Check(c.Tool == EditorTool.Text && c.IsEditingText, "the R key does not switch tools while typing");
         }
         box!.Text = "Typed label";
+        // The caret is as tall as the line box and blinks; hide it so only glyph ink is measured.
+        box.CaretBrush = System.Windows.Media.Brushes.Transparent;
+        EditorTestKit.Settle(ctx);
         ctx.SaveSnapshot("editor-window-text-editing", window);
+        var labelArea = new RectD(200, 530, 220, 50);
+        var editing = EditorTestKit.RedInk(window, labelArea);
         c.CommitText();
+        c.Select(0);
+        EditorTestKit.Settle(ctx);
+        ctx.SaveSnapshot("editor-window-text-committed", window);
+        var committed = EditorTestKit.RedInk(window, labelArea);
+        ctx.Note("text ink while editing: " + editing + "; after commit: " + committed + " (window pixels)");
+        if (editing is RectI e1 && committed is RectI e2)
+        {
+            ctx.Check(Math.Abs(e1.X - e2.X) <= 2 && Math.Abs(e1.Y - e2.Y) <= 2 && Math.Abs(e1.Bottom - e2.Bottom) <= 2,
+                "the text box shows the text where the committed label is drawn (left/top/bottom within 2 px)");
+        }
+        else ctx.Check(false, "the label text was found on screen while editing and after commit");
         var typed = c.Document.Items.OfType<TextAnnotation>().FirstOrDefault(t => t.Text == "Typed label");
         ctx.Check(typed != null && typed.Measured.X > 40, "the typed text became an annotation with a measured size");
         ctx.Check(!c.IsEditingText, "committing closes the text box");

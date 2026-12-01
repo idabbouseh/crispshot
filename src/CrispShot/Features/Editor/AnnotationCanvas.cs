@@ -234,7 +234,11 @@ internal sealed class AnnotationCanvas : FrameworkElement
         var ext = Extents;
         var (vw, vh, m) = Viewport();
         if (vw <= 2 * m || vh <= 2 * m) return;
-        _zoom = Clamp(Math.Min(1, Math.Min((vw - 2 * m) / ext.Width, (vh - 2 * m) / ext.Height)), MinZoom, MaxZoom);
+        double fit = Math.Min((vw - 2 * m) / ext.Width, (vh - 2 * m) / ext.Height);
+        // Prefer exactly 100% when the image fits once the margins are given up: a 99% view
+        // blurs every pixel for the sake of a few pixels of breathing room.
+        if (fit < 1 && Math.Min(vw / ext.Width, vh / ext.Height) >= 1) fit = 1;
+        _zoom = Clamp(Math.Min(1, fit), MinZoom, MaxZoom);
         _pan = default;
         ClampPan(center: true);
         UpdateTransform();
@@ -575,6 +579,7 @@ internal sealed class AnnotationCanvas : FrameworkElement
         if (_doc == null) return;
         var accent = new SolidColorBrush(ThemeManager.Accent);
         accent.Freeze();
+        DrawImageFrame(dc);
         if (_cropPreview is RectI crop) DrawCropAdorner(dc, crop, accent);
         var sel = SelectedAnnotation;
         if (sel == null || sel.Id == _hiddenId) return;
@@ -588,6 +593,18 @@ internal sealed class AnnotationCanvas : FrameworkElement
             dc.DrawRectangle(null, dash, Snap(b));
         }
         foreach (var h in handles) DrawHandle(dc, ImageToElement(h.Position), accent);
+    }
+
+    // A hairline just outside the image so it stands apart from the canvas background in both
+    // themes (a dark title bar on the dark canvas, a light page on the light one). Not exported.
+    private void DrawImageFrame(DrawingContext dc)
+    {
+        var r = Snap(ElementRect(RectD.FromRectI(Extents)));
+        double px = 1 / DpiScale;
+        r = new Rect(r.X - px, r.Y - px, r.Width + 2 * px, r.Height + 2 * px);
+        var pen = new Pen(new SolidColorBrush(ThemeManager.GetColor("ControlStrongStrokeBrush")) { Opacity = 0.45 }, px);
+        pen.Freeze();
+        dc.DrawRectangle(null, pen, r);
     }
 
     private void DrawCropAdorner(DrawingContext dc, RectI crop, Brush accent)
