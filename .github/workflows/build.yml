@@ -176,5 +176,17 @@ jobs:
           hash=$(sha256sum dist/CrispShot.exe | cut -d' ' -f1)
           echo "$hash  CrispShot.exe" > dist/CrispShot.exe.sha256
           printf 'SHA-256 of CrispShot.exe: `%s`\n\nVerify with `Get-FileHash CrispShot.exe -Algorithm SHA256`.\n' "$hash" > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/CrispShot.exe dist/CrispShot.exe.sha256 --repo "$GITHUB_REPOSITORY" \
-            --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # The owner published this release in the GitHub UI: attach the build and add the hash to its notes.
+            gh release upload "$GITHUB_REF_NAME" dist/CrispShot.exe dist/CrispShot.exe.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+            gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq .body > body.md
+            printf '\n\n' >> body.md
+            cat notes.md >> body.md
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --notes-file body.md
+          else
+            # A hyphen in the tag (v0.1.0-beta.1) marks a pre-release.
+            pre=""
+            case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
+            gh release create "$GITHUB_REF_NAME" dist/CrispShot.exe dist/CrispShot.exe.sha256 --repo "$GITHUB_REPOSITORY" \
+              --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes $pre
+          fi
