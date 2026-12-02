@@ -95,6 +95,10 @@ jobs:
         run: |
           $out = Join-Path $env:RUNNER_TEMP "selftest"
           $exe = (Resolve-Path .artifacts/bin/CrispShot/release/CrispShot.exe).Path
+          # The hosted runner's own console window can sit on top of the desktop and cover the
+          # windows the self-test captures from the screen. Minimise everything first.
+          try { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 2 }
+          catch { Write-Warning "Could not minimise the desktop windows: $_" }
           $p = Start-Process -FilePath $exe -ArgumentList @("--selftest", "`"$out`"") -Wait -PassThru
           Write-Host "Self-test exit code: $($p.ExitCode)"
           if (Test-Path "$out/report.md") {
