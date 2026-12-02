@@ -15,6 +15,7 @@ public sealed class AppSettings
     public RecordingSettings Recording { get; set; } = new RecordingSettings();
     public ScrollingSettings Scrolling { get; set; } = new ScrollingSettings();
     public OcrSettings Ocr { get; set; } = new OcrSettings();
+    public GuideSettings Guides { get; set; } = new GuideSettings();
 
     public AppSettings Clone() => SettingsSerializer.FromJson(SettingsSerializer.ToJson(this));
 }

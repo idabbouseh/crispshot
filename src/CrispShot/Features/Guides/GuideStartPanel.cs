@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using CrispShot.Core.Guides;
+using CrispShot.Core.Settings;
 using CrispShot.Features.Settings;
 using CrispShot.Shell;
 using CrispShot.Themes;
@@ -27,7 +28,7 @@ internal sealed class GuideStartPanel : FluentWindow
     private readonly CheckBox _clicks;
 
     /// <param name="shortcut">The Add step shortcut for display, or null.</param>
-    public GuideStartPanel(string? shortcut)
+    public GuideStartPanel(string? shortcut, GuideSettings? defaults = null)
     {
         Title = "New guide";
         Width = 520;
@@ -93,6 +94,14 @@ internal sealed class GuideStartPanel : FluentWindow
 
         Content = root;
         Loaded += (_, _) => _title.Focus();
+        if (defaults != null)
+        {
+            _evidence.IsChecked = defaults.DefaultMode == GuideMode.TestEvidence;
+            _howTo.IsChecked = !_evidence.IsChecked;
+            _screen.IsChecked = defaults.DefaultScope == GuideStepScope.FullScreen;
+            _region.IsChecked = defaults.DefaultScope == GuideStepScope.Region;
+            _window.IsChecked = defaults.DefaultScope == GuideStepScope.ActiveWindow;
+        }
     }
 
     /// <summary>Raised when the user chooses Start, after the panel closed.</summary>

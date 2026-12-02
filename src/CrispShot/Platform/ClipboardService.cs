@@ -57,6 +57,21 @@ public static class ClipboardService
         WinForms.Clipboard.SetDataObject(data, true, Retries, RetryDelayMs);
     }
 
+    /// <summary>Puts rich text (pasted with formatting and pictures into Word or Outlook) plus a
+    /// plain-text version for other apps.</summary>
+    public static void SetRtf(string rtf, string plainText)
+    {
+        if (rtf == null) throw new ArgumentNullException(nameof(rtf));
+        var data = new WinForms.DataObject();
+        data.SetData(WinForms.DataFormats.Rtf, false, rtf);
+        data.SetData(WinForms.DataFormats.UnicodeText, true, plainText ?? "");
+        WinForms.Clipboard.SetDataObject(data, true, Retries, RetryDelayMs);
+        Log.Info("Copied rich text (" + rtf.Length / 1024 + " KB) to the clipboard.");
+    }
+
+    /// <summary>The clipboard's rich text, or null (self-test).</summary>
+    public static string? GetRtf() => Retry(() => WinForms.Clipboard.ContainsText(WinForms.TextDataFormat.Rtf) ? WinForms.Clipboard.GetText(WinForms.TextDataFormat.Rtf) : null);
+
     /// <summary>Puts files on the clipboard as a file drop (paste into Explorer, Teams, Outlook).</summary>
     public static void SetFiles(IEnumerable<string> paths)
     {

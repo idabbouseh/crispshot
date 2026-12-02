@@ -4,7 +4,11 @@ using CrispShot.Core.Geometry;
 
 namespace CrispShot.Core.Guides;
 
-public enum GuideMode { HowTo, TestEvidence }
+public enum GuideMode
+{
+    [System.ComponentModel.Description("How-to")] HowTo,
+    [System.ComponentModel.Description("Test evidence")] TestEvidence,
+}
 
 public enum StepStatus { NotRun, Pass, Fail, Blocked }
 

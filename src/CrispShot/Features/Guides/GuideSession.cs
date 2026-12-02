@@ -27,6 +27,12 @@ internal sealed class GuideStartOptions
 
     /// <summary>"Capture a step on every mouse click". Off unless the user turns it on for this guide.</summary>
     public bool CaptureClicks { get; set; }
+
+    /// <summary>Adds a click marker to each step (setting Guides.ClickMarker).</summary>
+    public bool ClickMarker { get; set; } = true;
+
+    /// <summary>The tester of a test evidence guide (setting Guides.TesterName).</summary>
+    public string Tester { get; set; } = "";
 }
 
 /// <summary>
@@ -40,7 +46,7 @@ internal sealed class GuideSession
     public GuideSession(GuideStartOptions options)
     {
         Options = options ?? throw new ArgumentNullException(nameof(options));
-        Guide = new Guide { Title = (options.Title ?? "").Trim(), Mode = options.Mode, Created = DateTime.Now };
+        Guide = new Guide { Title = (options.Title ?? "").Trim(), Mode = options.Mode, Created = DateTime.Now, Tester = (options.Tester ?? "").Trim() };
     }
 
     public GuideStartOptions Options { get; }
@@ -137,7 +143,7 @@ internal sealed class GuideSession
 
     private void WriteAnnotations(GuideStep step, StepRecord record)
     {
-        if (step.Click is not { } click)
+        if (step.Click is not { } click || !Options.ClickMarker)
         {
             Content.SetAnnotations(step.Id, null);
             return;

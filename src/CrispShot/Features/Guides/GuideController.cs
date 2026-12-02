@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using CrispShot.Core.Geometry;
 using CrispShot.Core.Guides;
 using CrispShot.Core.Imaging;
+using CrispShot.Core.Settings;
 using CrispShot.Native;
 using CrispShot.Platform;
 using CrispShot.Shell;
@@ -81,7 +82,7 @@ internal sealed class GuideController : IDisposable
             _panel.Activate();
             return;
         }
-        var panel = new GuideStartPanel(StepShortcut);
+        var panel = new GuideStartPanel(StepShortcut, _services.Settings.Guides);
         panel.Started += options => BeginAfterPanel(options);
         panel.Closed += (_, _) => _panel = null;
         _panel = panel;
@@ -92,7 +93,16 @@ internal sealed class GuideController : IDisposable
     /// <summary>guide.step: a step now; with no session, a session with the default settings first.</summary>
     public GuideStep? StepNow()
     {
-        if (Session == null) Start(new GuideStartOptions());
+        if (Session == null)
+        {
+            var defaults = _services.Settings.Guides;
+            // A region needs choosing first; a step taken at once uses the active window instead.
+            Start(new GuideStartOptions
+            {
+                Mode = defaults.DefaultMode,
+                Scope = defaults.DefaultScope == GuideStepScope.FullScreen ? StepScope.FullScreen : StepScope.ActiveWindow,
+            });
+        }
         return AddStep();
     }
 
@@ -130,6 +140,8 @@ internal sealed class GuideController : IDisposable
     {
         if (Session != null) throw new InvalidOperationException("A guide is already being recorded.");
         if (options.Scope == StepScope.Region && options.Region.IsEmpty) options.Scope = StepScope.ActiveWindow;
+        options.ClickMarker = _services.Settings.Guides.ClickMarker;
+        options.Tester = _services.Settings.Guides.TesterName;
         var session = new GuideSession(options);
         session.SetState(GuideSessionState.Running);
         Session = session;

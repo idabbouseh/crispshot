@@ -39,6 +39,11 @@ internal sealed class WorkspaceItem
     /// <summary>The last write of the flattened image, so writes to one file stay in order.</summary>
     public Task Writing { get; set; } = Task.FromResult(0);
     public string Name => FilePath != null ? Path.GetFileName(FilePath) : "Unsaved image";
+
+    /// <summary>The file is one of CrispShot's own captures (in the captures folder), so the
+    /// marked-up image may be written back to it automatically. An image opened from anywhere
+    /// else is only written by an explicit Save or Save as (0.4.0).</summary>
+    public bool OwnsFile { get; set; } = true;
 }
 
 /// <summary>
@@ -74,7 +79,7 @@ internal sealed class Workspace
     /// <summary>Adds a capture and makes it current. Its file arrives when the background save finishes.</summary>
     public WorkspaceItem AddCapture(CaptureResult capture)
     {
-        var item = AddImage(capture.Image, capture.SavedPath);
+        var item = AddImage(capture.Image, capture.SavedPath, ownsFile: true);
         if (capture.SavedPath == null)
         {
             capture.WhenSaved.ContinueWith(t =>
@@ -87,10 +92,11 @@ internal sealed class Workspace
     }
 
     /// <summary>Adds an image (a capture, a pasted image or an opened file) and makes it current.</summary>
-    public WorkspaceItem AddImage(PixelBuffer image, string? filePath)
+    public WorkspaceItem AddImage(PixelBuffer image, string? filePath, bool ownsFile = true)
     {
         var item = new WorkspaceItem(filePath, isRecording: false)
         {
+            OwnsFile = ownsFile,
             Session = new EditorSession(image, _services, filePath),
             Thumbnail = MakeThumbnail(image),
         };
@@ -139,10 +145,52 @@ internal sealed class Workspace
         if (Current != null && Flush(Current, wait)) RaiseChanged();
     }
 
-    /// <summary>Writes every changed item and waits (exit).</summary>
+    /// <summary>Writes every changed item and waits (exit). An image from outside the captures
+    /// folder with unsaved markup gets a marked-up copy in the captures folder instead.</summary>
     public void FlushAll()
     {
-        foreach (var item in _items) Flush(item, wait: true);
+        foreach (var item in _items)
+        {
+            if (!item.OwnsFile && item.Session != null) SaveOutsideCopy(item, wait: true);
+            else Flush(item, wait: true);
+        }
+    }
+
+    /// <summary>True when <paramref name="path"/> is inside the captures folder (CrispShot's own captures).</summary>
+    public bool IsCaptureFile(string path) => IsInside(Paths.ResolveCaptureFolder(_services.Settings.Capture), path);
+
+    internal static bool IsInside(string folder, string path)
+    {
+        try
+        {
+            string f = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            return Path.GetFullPath(path).StartsWith(f, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// An image opened from outside the captures folder is never overwritten automatically. When
+    /// it leaves the editable set or the app exits with markup that was not saved, the marked-up
+    /// image is saved as a new file in the captures folder, and the item then shows that copy.
+    /// </summary>
+    internal bool SaveOutsideCopy(WorkspaceItem item, bool wait)
+    {
+        var session = item.Session;
+        if (session == null || session.IsDisposed || !session.ChangedSinceWrite) return false;
+        var settings = _services.Settings.Capture;
+        string copy = Paths.ResolveSavePath(settings, new FileNameContext(), Paths.ImageExtension(settings), null, File.Exists);
+        item.FilePath = copy;
+        item.OwnsFile = true;
+        session.FilePath = copy;
+        Flush(item, wait);
+        Log.Info("Saved a marked-up copy of an image opened from outside the captures folder.");
+        _services.RunOnUi(() => _services.Toasts.ShowMessage("Marked-up copy saved",
+            "Your changes to an image from outside the captures folder were saved as a new file in the captures folder. The original is unchanged.", ToastKind.Info));
+        return true;
     }
 
     /// <summary>Removes an item from the row and frees its memory (its file is left alone).</summary>
@@ -163,7 +211,24 @@ internal sealed class Workspace
     internal bool Flush(WorkspaceItem item, bool wait)
     {
         var session = item.Session;
-        if (session == null || session.IsDisposed || !session.ChangedSinceWrite) return false;
+        if (session == null || session.IsDisposed) return false;
+        if (!item.OwnsFile && item.FilePath != null)
+        {
+            // Never written automatically: only the thumbnail follows the markup.
+            if (!session.ChangedSinceThumbnail) return false;
+            try
+            {
+                item.Thumbnail = MakeThumbnail(session.Export());
+                session.ChangedSinceThumbnail = false;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Flattening an image for its thumbnail failed.", ex);
+                return false;
+            }
+            return true;
+        }
+        if (!session.ChangedSinceWrite) return false;
         PixelBuffer image;
         try
         {
@@ -175,6 +240,7 @@ internal sealed class Workspace
             return false;
         }
         session.ChangedSinceWrite = false;
+        session.ChangedSinceThumbnail = false;
         item.Thumbnail = MakeThumbnail(image);
         string? path = item.FilePath;
         if (path == null) return true;
@@ -219,13 +285,20 @@ internal sealed class Workspace
         foreach (int id in SessionBudget.SelectEvictions(usage, MaxItems, MaxBytes).ToList())
         {
             var item = _items.First(i => i.Id == id);
-            if (item.FilePath == null && _services.Settings.Capture.SaveToFile)
+            if (!item.OwnsFile && item.FilePath != null)
             {
-                var settings = _services.Settings.Capture;
-                item.FilePath = Paths.ResolveSavePath(settings, new FileNameContext(), Paths.ImageExtension(settings), null, p => false);
-                item.Session!.ChangedSinceWrite = true;
+                SaveOutsideCopy(item, wait: false);
             }
-            Flush(item, wait: false);
+            else
+            {
+                if (item.FilePath == null && _services.Settings.Capture.SaveToFile)
+                {
+                    var settings = _services.Settings.Capture;
+                    item.FilePath = Paths.ResolveSavePath(settings, new FileNameContext(), Paths.ImageExtension(settings), null, p => false);
+                    item.Session!.ChangedSinceWrite = true;
+                }
+                Flush(item, wait: false);
+            }
             item.Session!.Dispose();
             item.Session = null;
             if (item.FilePath == null) _items.Remove(item);
@@ -246,6 +319,7 @@ internal sealed class Workspace
     {
         if (!_items.Contains(item)) return;
         item.FilePath = path;
+        item.OwnsFile = true;
         if (item.Session != null) item.Session.FilePath = path;
         // Marked up while the original was still being saved, and already left behind: write now.
         if (!ReferenceEquals(item, Current)) Flush(item, wait: false);

@@ -33,7 +33,7 @@ internal sealed class HomeSidebar : Grid
     /// <summary>The compact list; other Capture and Tools actions from features follow these.</summary>
     public static readonly string[] CompactIds =
     {
-        ActionIds.OpenImage, ActionIds.EditClipboard, ActionIds.PinClipboard, ActionIds.CaptureRegionEdit,
+        ActionIds.OpenImage, ActionIds.GuideOpen, ActionIds.EditClipboard, ActionIds.PinClipboard, ActionIds.CaptureRegionEdit,
     };
 
     private readonly AppServices _services;
