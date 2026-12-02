@@ -84,8 +84,8 @@ in this repository check the built exe for networking and hook imports on every 
 explains how to verify the claims yourself.
 
 Current test status: the app is built and unit-tested on Linux and on a GitHub-hosted Windows
-Server 2025 runner. On that runner the built-in self-test (36 checks) passes on a real desktop,
-including MP4 and GIF recording, scrolling capture, text recognition, the selection overlay and
+Server 2025 runner. On that runner the built-in self-test (52 checks) passes on a real desktop,
+including the Guide Builder, MP4 and GIF recording, scrolling capture, text recognition, the selection overlay and
 the editor's exported image and the main window. It has not yet been confirmed on a physical laptop, on mixed-DPI
 multi-monitor setups, under corporate endpoint protection, on Windows 10, or on ARM64.
 

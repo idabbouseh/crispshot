@@ -45,7 +45,7 @@ internal sealed class GuideView : UserControl
     private readonly ListBox _list = new ListBox();
     private readonly Grid _detail = new Grid();
     private readonly RunsTextBox _stepTitle = RunsTextBox.Create("Step title");
-    private readonly TextBox _description = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 60, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top };
+    private readonly TextBox _description = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 84, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top };
     private readonly Grid _evidencePanel = new Grid { Margin = new Thickness(0, 0, 0, 12) };
     private readonly TextBox _expected = Field("Expected result", multiline: true), _actual = Field("Actual result", multiline: true), _comment = Field("Comment");
     private readonly ComboBox _statusBox = new ComboBox { MinWidth = 140 };
@@ -192,8 +192,8 @@ internal sealed class GuideView : UserControl
         _evidencePanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _evidencePanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _evidencePanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        AddLabelled(_evidencePanel, "Expected result", _expected, 0, 0, new Thickness(0, 0, 6, 8));
-        AddLabelled(_evidencePanel, "Actual result", _actual, 0, 1, new Thickness(6, 0, 0, 8));
+        AddLabelled(_evidencePanel, "Expected result", _expected, 0, 0, new Thickness(0, 0, 6, 6));
+        AddLabelled(_evidencePanel, "Actual result", _actual, 0, 1, new Thickness(6, 0, 0, 6));
         foreach (StepStatus s in Enum.GetValues(typeof(StepStatus))) _statusBox.Items.Add(new ComboBoxItem { Content = EvidenceSummary.Label(s), Tag = s });
         AutomationProperties.SetName(_statusBox, "Status");
         var statusRow = new Grid();
@@ -223,6 +223,7 @@ internal sealed class GuideView : UserControl
 
         _panel = new SensitivePanel(services, host) { Visibility = Visibility.Collapsed };
         _panel.CloseRequested += (_, _) => ShowPanel(false);
+        _panel.Checked += (_, _) => Guard("Showing the guide", Refresh);
         Grid.SetColumn(_panel, 1);
         body.Children.Add(_panel);
 
@@ -593,7 +594,8 @@ internal sealed class GuideView : UserControl
             _statusBox.SelectedIndex = (int)step.Status;
             _editorFrame.Visibility = _session != null && _sessionStepId == step.Id ? Visibility.Visible : Visibility.Collapsed;
             _noteHint.Visibility = step.IsNote ? Visibility.Visible : Visibility.Collapsed;
-            _description.Height = step.IsNote ? 120 : 60;
+            _description.MinHeight = step.IsNote ? 120 : 0;
+            _description.MaxHeight = step.IsNote ? 240 : 84;
         }
         finally
         {
@@ -1082,7 +1084,8 @@ internal sealed class GuideView : UserControl
         {
             box.AcceptsReturn = true;
             box.TextWrapping = TextWrapping.Wrap;
-            box.Height = 52;
+            // One line to start with; grows with the text up to three lines.
+            box.MaxHeight = 76;
             box.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             box.VerticalContentAlignment = VerticalAlignment.Top;
         }

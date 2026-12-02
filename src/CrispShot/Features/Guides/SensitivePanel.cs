@@ -126,25 +126,33 @@ internal sealed class SensitivePanel : UserControl
         foot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         foot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         foot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _replace.VerticalAlignment = VerticalAlignment.Center;
+        foot.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        foot.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _replace.Margin = new Thickness(0, 0, 0, 12);
         AutomationProperties.SetName(_replace, "Also replace this text in step titles and descriptions");
+        Grid.SetColumnSpan(_replace, 3);
         foot.Children.Add(_replace);
         _again = Ui.Button("Check again", Glyphs.Refresh);
         _again.Margin = new Thickness(8, 0, 0, 0);
         _again.Click += (_, _) => _services.Guard("Checking for sensitive data", Run);
         Grid.SetColumn(_again, 1);
+        Grid.SetRow(_again, 1);
         foot.Children.Add(_again);
         _hide = Ui.Button("Hide selected", Glyphs.Hide, "AccentButtonStyle");
         _hide.Margin = new Thickness(8, 0, 0, 0);
         _hide.IsEnabled = false;
         _hide.Click += (_, _) => _services.Guard("Hiding sensitive data", () => HideSelected());
         Grid.SetColumn(_hide, 2);
+        Grid.SetRow(_hide, 1);
         foot.Children.Add(_hide);
         root.Children.Add(foot);
         Grid.SetRow(foot, 2);
     }
 
     public event EventHandler? CloseRequested;
+
+    /// <summary>A check finished (the guide now counts as checked).</summary>
+    public event EventHandler? Checked;
 
     /// <summary>Redactions were added (the selected step may need showing again).</summary>
     public event EventHandler? Hidden;
@@ -210,6 +218,7 @@ internal sealed class SensitivePanel : UserControl
             if (run != _run) return;
             _findings = found;
             ShowResults();
+            Checked?.Invoke(this, EventArgs.Empty);
         }
         catch (OperationCanceledException)
         {

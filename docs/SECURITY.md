@@ -53,8 +53,8 @@ given so you can check them too. Where something has not been verified, this doc
   file version. See [Updating: taking over from an older copy](#updating-taking-over-from-an-older-copy).
 - No third-party runtime libraries. Only .NET Framework 4.8 in-box assemblies and Windows APIs.
 - Test status: built and unit-tested on Linux and on a GitHub-hosted Windows Server 2025 runner.
-  On that runner the app's built-in self-test (36 checks) passes on a real desktop, including MP4
-  and GIF recording, scrolling capture, OCR, the selection overlay and the editor's exported
+  On that runner the app's built-in self-test (52 checks) passes on a real desktop, including the Guide
+  Builder, MP4 and GIF recording, scrolling capture, OCR, the selection overlay and the editor's exported
   image. Not yet confirmed on a physical laptop, on mixed-DPI multi-monitor setups, under
   corporate endpoint protection, on Windows 10, or on ARM64.
 
@@ -491,8 +491,15 @@ for tests only `Microsoft.NET.Test.Sdk` 18.12.0, `xunit` 2.9.3 and `xunit.runner
   window a command line, as a second instance does. The accepted commands are limited to starting
   a capture, recording or text grab, opening Settings, opening an image file in the main window, and
   showing the main window; self-test mode cannot be triggered this way.
+- **Guide exports have not been opened in Microsoft Word or PowerPoint by the test suite.** The
+  `.docx` and `.pptx` files are written by CrispShot itself; CI opens every sample with
+  `python-docx` and `python-pptx` and checks the package structure and the paragraph, image and
+  slide counts, which is a strong but not complete substitute.
+- **The sensitive data check is best effort.** It reads text with OCR and can miss text (small,
+  rotated, low-contrast or stylised) or flag harmless text. The panel says so; the user must
+  review every step before sharing.
 - **Not yet tested on real hardware.** Verification so far is unit tests on Linux and Windows and
-  the self-test (36 checks, all passing, including MP4 and GIF recording, scrolling capture, OCR,
+  the self-test (52 checks, all passing, including MP4 and GIF recording, scrolling capture, OCR,
   the overlay and the editor export) on a GitHub-hosted Windows Server 2025 runner. Behaviour on
   physical laptops, mixed-DPI multi-monitor setups, ARM64 devices, Windows 10, and under corporate
   endpoint protection or application control has not been confirmed.

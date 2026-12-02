@@ -218,7 +218,7 @@ internal sealed class GuideViewSelfTest : ISelfTest
             ctx.Check(doc.Guide.Steps[0].Title == original && view.StepTitle.Markup == original, "undo restores the title");
 
             // Evidence fields survive save and open.
-            view.Select(ids[2]);
+            view.Select(ids[3]);
             view.Expected.Text = "The dialog closes";
             view.Actual.Text = "The dialog closed";
             view.StatusBox.SelectedIndex = (int)StepStatus.Fail;
@@ -230,7 +230,7 @@ internal sealed class GuideViewSelfTest : ISelfTest
             string path = Path.Combine(ctx.WorkDir, "evidence" + GuidePackage.Extension);
             ctx.Require(GuideWorkspaceKit.Wait(ctx, host.SaveToAsync(path), "saving the guide"), "the guide saves");
             var (loaded, _) = GuideFiles.Read(path);
-            var s3 = loaded.Find(ids[2]);
+            var s3 = loaded.Find(ids[3]);
             ctx.Check(loaded.Mode == GuideMode.TestEvidence && loaded.Tester == "QA team" && loaded.Environment == "Test VM" && loaded.TestCase == "TC-12", "guide-level evidence fields round-trip");
             ctx.Check(s3 != null && s3.Expected == "The dialog closes" && s3.Actual == "The dialog closed" && s3.Status == StepStatus.Fail && s3.Comment == "Took 3 s", "step evidence fields round-trip");
             ctx.Check(!doc.IsDirty, "saving clears the unsaved state");
