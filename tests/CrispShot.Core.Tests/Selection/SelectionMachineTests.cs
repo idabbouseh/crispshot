@@ -174,6 +174,15 @@ public class SelectionMachineTests
     }
 
     [Fact]
+    public void HKeepsTheSelectionGoing()
+    {
+        var m = Create();
+        m.KeyDown(OverlayKey.H, false);
+        Assert.False(m.IsDone);
+        Assert.Equal(SelectionOutcome.None, m.Outcome);
+    }
+
+    [Fact]
     public void AdjustModeKeepsTheSelectionEditableUntilEnter()
     {
         var m = Create(adjust: true);

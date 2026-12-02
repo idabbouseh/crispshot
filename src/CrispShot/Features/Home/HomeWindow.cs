@@ -155,6 +155,7 @@ internal sealed class HomeWindow : FluentWindow
         _editor.MinimizeRequested += (_, _) => Minimize();
         _editor.Copied += (_, _) => _workspace.FlushCurrent();
         _editor.Saved += (_, _) => OnEditorSaved();
+        _editor.ImageMenuProvider = CaptureMenu;
         content.Children.Add(_editor);
         (_empty, _emptyText) = EmptyState();
         content.Children.Add(_empty);
@@ -714,9 +715,44 @@ internal sealed class HomeWindow : FluentWindow
         });
     }
 
-    private MenuItem MenuItem(string header, string glyph, Action action)
+    /// <summary>
+    /// The menu on the open capture (right-click the image): the toolbar's Copy, Save as and Pin,
+    /// then Recent's Show in folder and Delete. Null when no image is open.
+    /// </summary>
+    internal ContextMenu? CaptureMenu()
     {
-        var item = new MenuItem { Header = header, Icon = glyph };
+        var item = _workspace.Current;
+        if (item?.Session == null || GuideShown) return null;
+        var entry = new RecentEntry(item, item.FilePath, item.Thumbnail, item.IsRecording);
+        var menu = new ContextMenu();
+        menu.Items.Add(MenuItem("Copy", Glyphs.Copy, () => _editor.Copy(minimizeAfter: false), "Ctrl+C"));
+        menu.Items.Add(MenuItem("Save as\u2026", Glyphs.SaveAs, _editor.SaveAs, "Ctrl+Shift+S"));
+        menu.Items.Add(MenuItem("Pin", Glyphs.Pin, _editor.Pin));
+        string? path = item.FilePath;
+        var folder = MenuItem("Show in folder", Glyphs.FolderOpen, () => Paths.RevealInExplorer(path!));
+        // An unsaved capture (pasted, saving off, or its file still being written) has no folder.
+        folder.IsEnabled = path != null;
+        menu.Items.Add(folder);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuItem("Delete", Glyphs.Delete, () => DeleteAndShowNext(entry)));
+        return menu;
+    }
+
+    /// <summary>Recent's Delete for the open capture, then shows the next one in the Recent row
+    /// (else the one before it), or the empty state when none is left.</summary>
+    internal void DeleteAndShowNext(RecentEntry entry)
+    {
+        var entries = RecentEntries().Where(e => !e.IsGuide).ToList();
+        int index = entries.FindIndex(e => ReferenceEquals(e.Item, entry.Item));
+        RecentEntry? next = index < 0 ? null : index + 1 < entries.Count ? entries[index + 1] : index > 0 ? entries[index - 1] : null;
+        Delete(entry);
+        if (next == null || _workspace.Current != null || (entry.Item != null && _workspace.Items.Contains(entry.Item))) return;
+        _services.Guard("Opening the capture", () => Open(next));
+    }
+
+    private MenuItem MenuItem(string header, string glyph, Action action, string? gesture = null)
+    {
+        var item = new MenuItem { Header = header, Icon = glyph, InputGestureText = gesture ?? "" };
         item.Click += (_, _) => _services.Guard(header, action);
         return item;
     }

@@ -28,6 +28,12 @@ internal sealed class OverlayForm : WinForms.Form
     private OverlayState? _state;
     private bool _cloaked;
     private int _paints;
+    // The colour was copied at this point (H); the readout says so until the pointer moves or the timer ends.
+    private PointI? _copiedAt;
+    private WinForms.Timer? _copiedTimer;
+
+    /// <summary>How long the readout shows "Copied #RRGGBB".</summary>
+    internal static readonly TimeSpan CopiedFeedback = TimeSpan.FromMilliseconds(1200);
 
     public OverlayForm(SelectionMachine machine, OverlaySurface surface, OverlayRenderer renderer, bool magnifier, OverlayColors colors, Stopwatch sinceTrigger)
     {
@@ -96,6 +102,11 @@ internal sealed class OverlayForm : WinForms.Form
 
     internal void HandleKeyDown(OverlayKey key, bool shift)
     {
+        if (key == OverlayKey.H)
+        {
+            CopyColor();
+            return;
+        }
         PointI? moved = null;
         Apply(() => moved = Machine.KeyDown(key, shift));
         if (moved.HasValue && !IgnoreRealPointer && !Machine.IsDone)
@@ -119,9 +130,50 @@ internal sealed class OverlayForm : WinForms.Form
         UpdateView();
     }
 
+    /// <summary>Copies "#RRGGBB" of the pixel under the pointer as text and keeps the overlay
+    /// open; the magnifier's readout shows "Copied #RRGGBB" for a moment.</summary>
+    private void CopyColor()
+    {
+        if (Machine.IsDone) return;
+        var cursor = Machine.Cursor;
+        uint? argb = _surface.PixelAt(cursor);
+        if (!argb.HasValue) return;
+        try
+        {
+            ClipboardService.SetText(OverlayText.Color(argb.Value));
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Could not copy the colour to the clipboard.", ex);
+            return;
+        }
+        _copiedAt = cursor;
+        if (_copiedTimer == null)
+        {
+            _copiedTimer = new WinForms.Timer { Interval = (int)CopiedFeedback.TotalMilliseconds };
+            _copiedTimer.Tick += (_, _) =>
+            {
+                _copiedTimer.Stop();
+                _copiedAt = null;
+                if (!Machine.IsDone) UpdateView();
+            };
+        }
+        _copiedTimer.Stop();
+        _copiedTimer.Start();
+        UpdateView();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _copiedTimer?.Dispose();
+        base.Dispose(disposing);
+    }
+
     private void UpdateView()
     {
-        var state = OverlayState.From(Machine, _magnifier, _colors);
+        // The copied message belongs to the pixel that was copied: moving the pointer ends it.
+        if (_copiedAt.HasValue && _copiedAt.Value != Machine.Cursor) _copiedAt = null;
+        var state = OverlayState.From(Machine, _magnifier, _colors, colorCopied: _copiedAt.HasValue);
         var frame = _renderer.Compute(state, _surface);
         var dirty = OverlayRenderer.Dirty(_frame, frame, _bounds);
         _state = state;
@@ -343,6 +395,7 @@ internal sealed class OverlayForm : WinForms.Form
         WinForms.Keys.T => OverlayKey.T,
         WinForms.Keys.R => OverlayKey.R,
         WinForms.Keys.S => OverlayKey.S,
+        WinForms.Keys.H => OverlayKey.H,
         _ => null,
     };
 }

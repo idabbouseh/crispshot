@@ -855,6 +855,9 @@ internal sealed class EditorController
     /// <summary>True while a pan (middle-drag or Space-drag) is in progress.</summary>
     public bool IsPanning => _mode == Mode.Panning;
 
+    /// <summary>True while a drag (drawing, moving, resizing, cropping or panning) is in progress.</summary>
+    public bool IsInteracting => _mode != Mode.None;
+
     private void RemoveTextBox()
     {
         if (_textFrame != null)

@@ -58,9 +58,17 @@ internal partial class EditorView : UserControl
         FillPanel.Children.Add(_outlineRadio);
         FillPanel.Children.Add(_fillRadio);
         WireEvents();
+        // WPF raises ContextMenuOpening only for an element that has a menu; the handler replaces
+        // this placeholder with the host's menu, built fresh each time.
+        CanvasHost.ContextMenu = new ContextMenu();
+        CanvasHost.ContextMenuOpening += OnCanvasContextMenuOpening;
     }
 
     public AppServices? Services { get; set; }
+
+    /// <summary>Builds the menu shown when the image is right-clicked (null or unset: no menu).
+    /// The main window sets it; the guide's editor does not.</summary>
+    public Func<ContextMenu?>? ImageMenuProvider { get; set; }
 
     public EditorSession? Session => _session;
 
@@ -435,6 +443,30 @@ internal partial class EditorView : UserControl
         }
     }
 
+    private void OnCanvasContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        var menu = CanOpenImageMenu(e) ? ImageMenuProvider?.Invoke() : null;
+        if (menu == null)
+        {
+            e.Handled = true;
+            return;
+        }
+        CanvasHost.ContextMenu = menu;
+    }
+
+    /// <summary>The image menu opens over the image, never during a drag or while typing.</summary>
+    private bool CanOpenImageMenu(ContextMenuEventArgs e)
+    {
+        if (_session == null) return false;
+        var c = _session.Controller;
+        if (c.IsInteracting || c.IsEditingText || FromTextInput(e.OriginalSource)) return false;
+        // From the keyboard (Shift+F10, the menu key) the position is -1: no pointer to check.
+        if (e.CursorLeft < 0 || e.CursorTop < 0) return true;
+        var p = _session.Surface.ElementToImage(Mouse.GetPosition(_session.Surface));
+        var shown = _session.Surface.Extents;
+        return p.X >= shown.X && p.Y >= shown.Y && p.X < shown.Right && p.Y < shown.Bottom;
+    }
+
     private static bool FromTextInput(object source)
     {
         for (var d = source as DependencyObject; d != null; d = d is Visual ? VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
@@ -533,7 +565,7 @@ internal partial class EditorView : UserControl
         return ok;
     }
 
-    private void Pin()
+    public void Pin()
     {
         if (Services == null || _session == null) return;
         Guard("Pinning the image", () => Services.Pins.Pin(Export()));

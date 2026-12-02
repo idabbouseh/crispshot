@@ -90,6 +90,9 @@ Starting `CrispShot.exe` opens the main window. It has three parts:
   and open a panel with **Open**, **Show in folder**, **Copy file** and **Delete**. Right-click a
   thumbnail for **Copy**, **Pin**, **Show in folder** and **Delete** (Delete moves the file to the
   Recycle Bin).
+- **Right-click the screenshot** for **Copy**, **Save as…**, **Pin**, **Show in folder** and
+  **Delete**. Delete works as in Recent and then shows the next screenshot. Show in folder is
+  unavailable until the screenshot has a file.
 
 Keys in the window: **Enter** copies the screenshot and minimises the window so you can paste it
 (turn off Settings, Editor, **Minimise after copy** to keep the window open); **Esc** minimises
@@ -178,6 +181,7 @@ moves to the top when the pointer or the magnifier comes near it.
 | Enter | Capture the current rectangle. With nothing selected, capture the monitor under the pointer. |
 | Esc | Cancel. |
 | Right-click | While dragging: start the selection again. Otherwise: cancel. |
+| H | Copy the colour under the pointer as `#RRGGBB` and keep selecting. The magnifier shows **Copied #RRGGBB** for a moment. |
 | C | Copy the colour under the pointer as `#RRGGBB` and close. |
 | E | Switch to "capture, then edit". |
 | T | Switch to "grab text". |
@@ -186,8 +190,11 @@ moves to the top when the pointer or the magnifier comes near it.
 | Tab, Shift+Tab | Cycle through these modes. Pressing the key of the active mode again returns to a plain capture. |
 
 **The magnifier.** Next to the pointer, a zoomed grid of the pixels around it helps you start and
-end a selection on exactly the right pixel. It shows the position and the colour code underneath.
-Turn it off in Settings, Capture, **Show magnifier**.
+end a selection on exactly the right pixel. Underneath, it shows the pointer's screen position in
+pixels (for example **X 1234  Y 567**, counted from the top-left corner of the main monitor) and,
+on a second line, a swatch of the pixel's colour with its code (for example **#FFFFFF**). Press H
+to copy that code without ending the selection (the hint **H copies colour** reminds you); C copies
+it and closes. Turn the magnifier off in Settings, Capture, **Show magnifier**.
 
 **Adjust before capture.** If you prefer to fine-tune the rectangle before it is taken, turn on
 Settings, Capture, **Adjust before capture**. The selection then stays on screen with handles: drag

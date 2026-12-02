@@ -40,11 +40,13 @@ internal sealed class OverlayState
     public bool ShowHandles { get; set; }
     public bool ShowSizeLabel { get; set; }
     public bool ShowMagnifier { get; set; }
+    /// <summary>The colour under the pointer was just copied: the readout says "Copied #RRGGBB".</summary>
+    public bool ColorCopied { get; set; }
     /// <summary>Hint bar entries; empty hides the bar.</summary>
     public IReadOnlyList<HintItem> Hints { get; set; } = new HintItem[0];
     public OverlayColors Colors { get; set; } = new OverlayColors();
 
-    public static OverlayState From(SelectionMachine machine, bool magnifierEnabled, OverlayColors colors)
+    public static OverlayState From(SelectionMachine machine, bool magnifierEnabled, OverlayColors colors, bool colorCopied = false)
     {
         var phase = machine.Phase;
         var highlight = machine.Highlight;
@@ -63,6 +65,7 @@ internal sealed class OverlayState
                 ? new HintItem[0]
                 : HintBar.Build(machine.Options.AvailableModes, machine.Mode, machine.Options.AllowModeSwitch, phase),
             Colors = colors,
+            ColorCopied = colorCopied,
         };
     }
 }

@@ -179,7 +179,9 @@ internal sealed class GuideSessionSelfTest : ISelfTest
             if (fullImage != null && monitor.Contains(new PointI(hudBounds.X + 6, hudBounds.Y + hudBounds.Height / 2)))
             {
                 uint px = fullImage.GetPixel(hudBounds.X + 6 - monitor.X, hudBounds.Y + hudBounds.Height / 2 - monitor.Y);
-                ctx.Check(TestWindows.Near(px, behind, 8), "the HUD is not in the captured step (" + px.ToString("X8") + ")");
+                // The hosted runner can stack its own windows over the backdrop, so the check is that the
+                // HUD's own dark fill (#1A1A1A) is absent, not that the backdrop colour is present.
+                ctx.Check(!TestWindows.Near(px, Color.FromRgb(0x1A, 0x1A, 0x1A), 12), "the HUD is not in the captured step (" + px.ToString("X8") + ")");
             }
             backdrop.Close();
 

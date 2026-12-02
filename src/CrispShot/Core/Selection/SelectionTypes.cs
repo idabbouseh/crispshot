@@ -21,7 +21,7 @@ public enum SelectionPhase
 public enum PointerButton { Left, Right, Middle }
 
 /// <summary>The keys the overlay reacts to, independent of any UI framework.</summary>
-public enum OverlayKey { Escape, Enter, Space, Tab, Left, Up, Right, Down, C, E, T, R, S }
+public enum OverlayKey { Escape, Enter, Space, Tab, Left, Up, Right, Down, C, E, T, R, S, H }
 
 /// <summary>Part of a selection under the pointer in adjust mode.</summary>
 public enum HandleKind { None, Move, TopLeft, Top, TopRight, Right, BottomRight, Bottom, BottomLeft, Left }

@@ -211,6 +211,9 @@ public sealed class SelectionMachine
             case OverlayKey.C:
                 Finish(SelectionOutcome.CopyColor, RectI.Empty, -1);
                 return null;
+            case OverlayKey.H:
+                // Copies the colour without ending the selection; the overlay does the copying.
+                return null;
             case OverlayKey.Tab:
                 if (Options.AllowModeSwitch) Mode = NextMode(shift ? -1 : 1);
                 return null;
