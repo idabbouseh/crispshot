@@ -342,7 +342,7 @@ internal sealed class GuideSensitiveDataSelfTest : ISelfTest
             GuideWorkspaceKit.Close(ctx);
             ctx.Require(GuideWorkspaceKit.Wait(ctx, host.OpenFileAsync(path), "reopening the guide"), "the saved guide opens");
             var reopened = HomeTestKit.Ui(ctx).Window?.GuideView;
-            ctx.DoEvents();
+            ctx.WaitUntil(() => reopened?.Session != null, TimeSpan.FromSeconds(5));
             var session = reopened?.Session;
             ctx.Check(session != null && session.Controller.Document.Items.Any(a => a is RectangleAnnotation) &&
                       session.Controller.Document.Items.Any(a => a is ClickMarkerAnnotation), "after reopening, the marker and rectangle are editable annotations");

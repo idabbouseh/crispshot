@@ -59,6 +59,9 @@ internal sealed class GuideView : UserControl
 
     private GuideDocument? _doc;
     private string? _selectedId;
+    // The step the title, description and evidence boxes were filled from; typing is only ever
+    // written back to that step.
+    private string? _fieldsStepId;
     private EditorSession? _session;
     private string? _sessionStepId;
     private long _sessionRevision;
@@ -568,12 +571,16 @@ internal sealed class GuideView : UserControl
         {
             if (step == null || doc == null)
             {
+                _fieldsStepId = null;
                 _stepLabel.Text = "No steps";
                 _evidencePanel.Visibility = Visibility.Collapsed;
                 _editorFrame.Visibility = Visibility.Collapsed;
                 _noteHint.Visibility = Visibility.Collapsed;
                 return;
             }
+            bool other = _fieldsStepId != step.Id;
+            _fieldsStepId = step.Id;
+            if (other) ForceFields(step);
             int n = doc.Guide.NumberOf(step);
             _stepLabel.Text = step.IsNote ? "Note" : "Step " + n + " of " + (doc.Guide.NextNumber - 1) + " · " + EvidenceSummary.FormatTime(step.Time);
             if (!_stepTitle.IsKeyboardFocusWithin) _stepTitle.Markup = step.Title;
@@ -592,6 +599,16 @@ internal sealed class GuideView : UserControl
         {
             _refreshing = wasRefreshing;
         }
+    }
+
+    /// <summary>Fills the step boxes even when one has focus (another step was selected).</summary>
+    private void ForceFields(GuideStep step)
+    {
+        _stepTitle.Markup = step.Title;
+        _description.Text = step.Description;
+        _expected.Text = step.Expected;
+        _actual.Text = step.Actual;
+        _comment.Text = step.Comment;
     }
 
     /// <summary>Writes the selected step's markup from the editor into the guide when it changed.</summary>
@@ -669,7 +686,7 @@ internal sealed class GuideView : UserControl
         if (guideEdits.Count > 0) doc.Stack.Execute(new EditGuideCommand(x => guideEdits.ForEach(e => e(x)), guideEdits.Count == 1 && title != g.Title ? "Edit title" : "Edit guide details"));
 
         var step = _selectedId != null ? g.Find(_selectedId) : null;
-        if (step == null) return;
+        if (step == null || step.Id != _fieldsStepId) return;
         string stepTitle = _stepTitle.Markup.Trim(), description = _description.Text;
         var stepEdits = new List<Action<GuideStep>>();
         string name = "Edit step";
@@ -706,12 +723,16 @@ internal sealed class GuideView : UserControl
     internal bool Undo()
     {
         CommitAll();
+        // The boxes show the step as it is after the undo, even the one being typed in.
+        _fieldsStepId = null;
         return _doc?.Stack.Undo() == true;
     }
 
     internal bool Redo()
     {
         CommitAll();
+        // The boxes show the step as it is after the redo, even the one being typed in.
+        _fieldsStepId = null;
         return _doc?.Stack.Redo() == true;
     }
 
