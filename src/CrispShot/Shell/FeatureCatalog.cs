@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using CrispShot.Features.Guides;
 using CrispShot.Features.Home;
 using CrispShot.Features.Ocr;
 using CrispShot.Features.Overlay;
@@ -22,6 +23,7 @@ public static class FeatureCatalog
         new ScrollingModule(),
         new OcrModule(),
         new SettingsModule(),
+        new GuideModule(),
         new HomeModule(),
     };
 }

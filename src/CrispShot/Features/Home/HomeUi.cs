@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using CrispShot.Core.Geometry;
 using CrispShot.Core.Imaging;
@@ -77,6 +78,12 @@ internal sealed class HomeUi : IMainWindowService, IEditorService, IDisposable
         }
         Workspace.AddImage(image, full);
         Show();
+    }
+
+    public Task HideAsync()
+    {
+        var window = Window;
+        return window != null && window.IsVisible ? window.HideCompletelyAsync() : Task.FromResult(true);
     }
 
     public void ShowRecording(string path, PixelBuffer? firstFrame)

@@ -184,7 +184,39 @@ internal static class AnnotationRenderer
             case TextAnnotation text:
                 DrawText(dc, text, shadow);
                 break;
+            case ClickMarkerAnnotation marker:
+                DrawClickMarker(dc, marker, color, shadow);
+                break;
         }
+    }
+
+    /// <summary>A ring with a centre dot (a second, inner ring for a double-click). A light halo
+    /// under every part keeps the accent-coloured mark readable on dark and busy screens alike.</summary>
+    private static void DrawClickMarker(DrawingContext dc, ClickMarkerAnnotation marker, Brush color, bool shadow)
+    {
+        var c = P(marker.Center);
+        double r = marker.Radius;
+        double ring = Math.Max(2, Math.Round(r * 0.18, 1));
+        double halo = Math.Max(1.5, Math.Round(r * 0.12, 1));
+        double dot = Math.Max(2.5, r * 0.24);
+        bool twice = marker.Button == ClickMarkerButton.Double;
+        double inner = r * 0.62;
+        if (shadow)
+        {
+            var shadowPen = Frozen(new Pen(color, ring + halo));
+            dc.DrawEllipse(null, shadowPen, c, r, r);
+            dc.DrawEllipse(color, null, c, dot + halo, dot + halo);
+            return;
+        }
+        var haloBrush = Brush(AnnotationMetrics.White, 0xE6);
+        var haloPen = Frozen(new Pen(haloBrush, ring + 2 * halo));
+        dc.DrawEllipse(null, haloPen, c, r, r);
+        if (twice) dc.DrawEllipse(null, haloPen, c, inner, inner);
+        dc.DrawEllipse(haloBrush, null, c, dot + halo, dot + halo);
+        var ringPen = Frozen(new Pen(color, ring));
+        dc.DrawEllipse(null, ringPen, c, r, r);
+        if (twice) dc.DrawEllipse(null, ringPen, c, inner, inner);
+        dc.DrawEllipse(color, null, c, dot, dot);
     }
 
     private static void DrawText(DrawingContext dc, TextAnnotation t, bool shadow)
