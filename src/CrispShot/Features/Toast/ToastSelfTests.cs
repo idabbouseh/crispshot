@@ -112,7 +112,7 @@ internal sealed class ToastSelfTest : ISelfTest
         var monitor = Monitors.Primary;
         var work = monitor.WorkArea;
         var backdropRect = RectI.FromLTRB(Math.Max(work.X, work.Right - 760), Math.Max(work.Y, work.Bottom - 760), work.Right, work.Bottom);
-        var backdrop = TestWindows.ShowSolid(ctx, backdropRect, ScreenShots.Backdrop, topmost: false);
+        var backdrop = TestWindows.ShowSolid(ctx, backdropRect, ScreenShots.Backdrop, topmost: true);
         try
         {
             var capture = service.BuildCapture(SampleCapture(ctx, saved: true));
