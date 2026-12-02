@@ -19,6 +19,8 @@ internal static class TestWindows
     /// otherwise at the top of the topmost band, or of the normal band when
     /// <paramref name="topmost"/> is false (call <see cref="PlaceBehind"/> once the subject exists).
     /// A window that does not show on screen is a failure: the desktop could not be controlled.
+    /// It is shown activated as usual: on a desktop whose windows were minimised (CI), a window
+    /// shown without activation can stay off the screen.
     /// </summary>
     public static Window ShowSolid(SelfTestContext ctx, RectI bounds, Color color, bool topmost = true, Window? subject = null)
     {
@@ -28,7 +30,6 @@ internal static class TestWindows
             WindowStyle = WindowStyle.None,
             ResizeMode = ResizeMode.NoResize,
             ShowInTaskbar = false,
-            ShowActivated = false,
             Topmost = topmost,
             AllowsTransparency = false,
             Background = new SolidColorBrush(color),
