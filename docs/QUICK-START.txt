@@ -17,7 +17,7 @@ SHORTCUTS (to change them: "Change shortcuts" in the window)
   Shift+PrtScn       capture the monitor under the pointer
 
 WHILE SELECTING: drag a rectangle or click a window. Enter captures, Esc
-cancels. T grab text, R record, S scrolling capture, Tab cycles. H copies
+cancels. T grab text, R record, S scrolling capture, Tab cycles. C copies
 the colour under the pointer (#RRGGBB) and keeps selecting.
 
 UPDATE: just start the new CrispShot.exe. It closes the old copy and takes

@@ -18,9 +18,8 @@ public static class OverlayText
     public static string Position(PointI p) =>
         p.X.ToString(CultureInfo.InvariantCulture) + ", " + p.Y.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>The key that copies the colour under the pointer and keeps the overlay open
-    /// (C copies it and closes).</summary>
-    public const string CopyColorKey = "H";
+    /// <summary>The key that copies the colour under the pointer and keeps the overlay open.</summary>
+    public const string CopyColorKey = "C";
 
     /// <summary>"X 1234  Y 567": labelled, so it does not read as map coordinates.</summary>
     public static string Coordinates(PointI p) =>
@@ -29,7 +28,7 @@ public static class OverlayText
     /// <summary>"Copied #RRGGBB".</summary>
     public static string ColorCopied(uint argb) => "Copied " + Color(argb);
 
-    /// <summary>"H copies colour".</summary>
+    /// <summary>"C copies colour".</summary>
     public static string CopyColorHint => CopyColorKey + " copies colour";
 
     /// <summary>Opaque black or white, whichever stands out against the colour (alpha ignored):

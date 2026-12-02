@@ -267,7 +267,7 @@ The overlay decides how the product feels. It must appear instantly and never fl
   A size label ("1280 × 720") sits above the selection and flips inside when there is no room.
 - Magnifier (setting, default on): 8x zoom of the pixels under the cursor from the frozen image,
   with a pixel grid, the centre pixel marked, and coordinates plus `#RRGGBB` underneath. It flips
-  sides near screen edges. `C` copies the colour under the cursor as `#RRGGBB` and closes.
+  sides near screen edges. `C` copies the colour under the cursor as `#RRGGBB` and keeps the overlay open.
 - Default: the capture completes on mouse-up. With `Capture.AdjustBeforeCapture` on, the selection
   stays editable (handles, move, arrow nudge) until Enter or double-click.
 - Esc or right-click cancels (right-click during a drag only resets the drag). Enter with no

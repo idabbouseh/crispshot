@@ -28,7 +28,7 @@ internal sealed class OverlayForm : WinForms.Form
     private OverlayState? _state;
     private bool _cloaked;
     private int _paints;
-    // The colour was copied at this point (H); the readout says so until the pointer moves or the timer ends.
+    // The colour was copied at this point (C); the readout says so until the pointer moves or the timer ends.
     private PointI? _copiedAt;
     private WinForms.Timer? _copiedTimer;
 
@@ -102,7 +102,7 @@ internal sealed class OverlayForm : WinForms.Form
 
     internal void HandleKeyDown(OverlayKey key, bool shift)
     {
-        if (key == OverlayKey.H)
+        if (key == OverlayKey.C)
         {
             CopyColor();
             return;
@@ -395,7 +395,6 @@ internal sealed class OverlayForm : WinForms.Form
         WinForms.Keys.T => OverlayKey.T,
         WinForms.Keys.R => OverlayKey.R,
         WinForms.Keys.S => OverlayKey.S,
-        WinForms.Keys.H => OverlayKey.H,
         _ => null,
     };
 }

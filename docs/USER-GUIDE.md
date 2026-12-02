@@ -181,8 +181,7 @@ moves to the top when the pointer or the magnifier comes near it.
 | Enter | Capture the current rectangle. With nothing selected, capture the monitor under the pointer. |
 | Esc | Cancel. |
 | Right-click | While dragging: start the selection again. Otherwise: cancel. |
-| H | Copy the colour under the pointer as `#RRGGBB` and keep selecting. The magnifier shows **Copied #RRGGBB** for a moment. |
-| C | Copy the colour under the pointer as `#RRGGBB` and close. |
+| C | Copy the colour under the pointer as `#RRGGBB` and keep selecting. The magnifier shows **Copied #RRGGBB** for a moment. |
 | E | Switch to "capture, then edit". |
 | T | Switch to "grab text". |
 | R | Switch to "record the screen". |
@@ -192,9 +191,8 @@ moves to the top when the pointer or the magnifier comes near it.
 **The magnifier.** Next to the pointer, a zoomed grid of the pixels around it helps you start and
 end a selection on exactly the right pixel. Underneath, it shows the pointer's screen position in
 pixels (for example **X 1234  Y 567**, counted from the top-left corner of the main monitor) and,
-on a second line, a swatch of the pixel's colour with its code (for example **#FFFFFF**). Press H
-to copy that code without ending the selection (the hint **H copies colour** reminds you); C copies
-it and closes. Turn the magnifier off in Settings, Capture, **Show magnifier**.
+on a second line, a swatch of the pixel's colour with its code (for example **#FFFFFF**). Press C
+to copy that code without ending the selection (the hint **C copies colour** reminds you). Turn the magnifier off in Settings, Capture, **Show magnifier**.
 
 **Adjust before capture.** If you prefer to fine-tune the rectangle before it is taken, turn on
 Settings, Capture, **Adjust before capture**. The selection then stays on screen with handles: drag

@@ -391,7 +391,7 @@ internal sealed class OverlayLiveSelfTest : ISelfTest
         ctx.Check(result.Mode == SelectionMode.CaptureAndEdit, "the requested mode is kept");
     }
 
-    /// <summary>The copy-colour key (H; C copies and closes) puts "#RRGGBB" on the clipboard as
+    /// <summary>The copy-colour key (C) puts "#RRGGBB" on the clipboard as
     /// text, keeps the overlay open, and the readout says "Copied" for a moment.</summary>
     private static void CopyColourKeepsOpen(SelfTestContext ctx, OverlayRegionSelector selector, RectI target)
     {
@@ -401,7 +401,7 @@ internal sealed class OverlayLiveSelfTest : ISelfTest
         var result = Drive(ctx, selector, new SelectionRequest(SelectionMode.Capture), form =>
         {
             form.HandlePointerMove(point);
-            form.HandleKeyDown(OverlayKey.H, false);
+            form.HandleKeyDown(OverlayKey.C, false);
             ctx.DoEvents();
             ctx.Check(!form.Machine.IsDone && form.Visible, "the copy-colour key keeps the overlay open");
             ctx.Check(ClipboardService.GetText() == expected, "the copy-colour key copies " + expected + " as text (got " + ClipboardService.GetText() + ")");

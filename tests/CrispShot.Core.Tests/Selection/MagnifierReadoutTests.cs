@@ -21,7 +21,7 @@ public class MagnifierReadoutTests
         var r = MagnifierReadout.For(new PointI(1234, 567), 0x00FFFFFF, copied: false);
         Assert.Equal("X 1234  Y 567", r.Coordinates);
         Assert.Equal("#FFFFFF", r.ColorText);
-        Assert.Equal("H copies colour", r.Hint);
+        Assert.Equal("C copies colour", r.Hint);
         Assert.Equal(OverlayText.CopyColorKey + " copies colour", r.Hint);
         Assert.Equal(0xFFFFFFFFu, r.Swatch);
         Assert.Equal(0xFF000000u, r.SwatchOutline);
@@ -52,6 +52,5 @@ public class MagnifierReadoutTests
     public void CopyColorKeyIsNotAModeKey()
     {
         foreach (var mode in HintBar.ModeOrder) Assert.NotEqual(OverlayText.CopyColorKey, HintBar.KeyFor(mode));
-        Assert.NotEqual("C", OverlayText.CopyColorKey);
     }
 }
