@@ -137,10 +137,8 @@ internal sealed class GuideView : UserControl
         rowB.Children.Add(actions);
         header.Children.Add(rowB);
 
-        for (int i = 0; i < 3; i++) _guideFields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        AddLabelled(_guideFields, "Tester", _tester, 0, 0, new Thickness(0, 0, 8, 0));
-        AddLabelled(_guideFields, "Environment", _environment, 0, 1, new Thickness(4, 0, 4, 0));
-        AddLabelled(_guideFields, "Test case", _testCase, 0, 2, new Thickness(8, 0, 0, 0));
+        // Labels beside the boxes, so test evidence leaves the screenshot as much room as it can.
+        InlineFields(_guideFields, new[] { ("Tester", (FrameworkElement)_tester), ("Environment", _environment), ("Test case", _testCase) });
         header.Children.Add(_guideFields);
 
         var headerFrame = new Border { Child = header, BorderThickness = new Thickness(0, 0, 0, 1) };
@@ -188,22 +186,11 @@ internal sealed class GuideView : UserControl
         Grid.SetRow(_description, 2);
         _detail.Children.Add(_description);
 
-        _evidencePanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _evidencePanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _evidencePanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _evidencePanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        AddLabelled(_evidencePanel, "Expected result", _expected, 0, 0, new Thickness(0, 0, 6, 6));
-        AddLabelled(_evidencePanel, "Actual result", _actual, 0, 1, new Thickness(6, 0, 0, 6));
-        foreach (StepStatus s in Enum.GetValues(typeof(StepStatus))) _statusBox.Items.Add(new ComboBoxItem { Content = EvidenceSummary.Label(s), Tag = s });
+        foreach (StepStatus st in Enum.GetValues(typeof(StepStatus))) _statusBox.Items.Add(new ComboBoxItem { Content = EvidenceSummary.Label(st), Tag = st });
         AutomationProperties.SetName(_statusBox, "Status");
-        var statusRow = new Grid();
-        statusRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        statusRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        AddLabelled(statusRow, "Status", _statusBox, 0, 0, new Thickness(0, 0, 12, 0));
-        AddLabelled(statusRow, "Comment", _comment, 0, 1, new Thickness(0));
-        Grid.SetRow(statusRow, 1);
-        Grid.SetColumnSpan(statusRow, 2);
-        _evidencePanel.Children.Add(statusRow);
+        _statusBox.HorizontalAlignment = HorizontalAlignment.Left;
+        InlineFields(_evidencePanel, new[] { ("Expected", (FrameworkElement)_expected), ("Actual", _actual) });
+        InlineFields(_evidencePanel, new[] { ("Status", (FrameworkElement)_statusBox), ("Comment", _comment) }, row: 1);
         Grid.SetRow(_evidencePanel, 3);
         _detail.Children.Add(_evidencePanel);
 
@@ -685,10 +672,18 @@ internal sealed class GuideView : UserControl
             if (env != g.Environment) guideEdits.Add(x => x.Environment = env);
             if (tc != g.TestCase) guideEdits.Add(x => x.TestCase = tc);
         }
-        if (guideEdits.Count > 0) doc.Stack.Execute(new EditGuideCommand(x => guideEdits.ForEach(e => e(x)), guideEdits.Count == 1 && title != g.Title ? "Edit title" : "Edit guide details"));
+        // Every box is read before anything is executed: an edit refreshes the view, which shows
+        // the model's values in the boxes that do not have focus.
+        IGuideCommand? guideCommand = guideEdits.Count > 0
+            ? new EditGuideCommand(x => guideEdits.ForEach(e => e(x)), guideEdits.Count == 1 && title != g.Title ? "Edit title" : "Edit guide details")
+            : null;
 
         var step = _selectedId != null ? g.Find(_selectedId) : null;
-        if (step == null || step.Id != _fieldsStepId) return;
+        if (step == null || step.Id != _fieldsStepId)
+        {
+            if (guideCommand != null) doc.Stack.Execute(guideCommand);
+            return;
+        }
         string stepTitle = _stepTitle.Markup.Trim(), description = _description.Text;
         var stepEdits = new List<Action<GuideStep>>();
         string name = "Edit step";
@@ -712,6 +707,7 @@ internal sealed class GuideView : UserControl
             if (status != step.Status) stepEdits.Add(s => s.Status = status);
             if (stepEdits.Count > 0 && stepTitle == step.Title && description == step.Description) name = "Edit test result";
         }
+        if (guideCommand != null) doc.Stack.Execute(guideCommand);
         if (stepEdits.Count > 0) doc.Stack.Execute(new EditStepCommand(step.Id, s => stepEdits.ForEach(e => e(s)), name));
     }
 
@@ -1093,15 +1089,32 @@ internal sealed class GuideView : UserControl
         return box;
     }
 
-    private static void AddLabelled(Grid grid, string label, FrameworkElement control, int row, int column, Thickness margin)
+    /// <summary>Label and box pairs side by side in one row of <paramref name="grid"/>.</summary>
+    private static void InlineFields(Grid grid, (string Label, FrameworkElement Control)[] fields, int row = 0)
     {
-        var panel = new StackPanel { Margin = margin };
-        var text = Ui.Text(label, "CaptionSecondaryTextStyle");
-        text.Margin = new Thickness(0, 0, 0, 4);
-        panel.Children.Add(text);
-        panel.Children.Add(control);
-        Grid.SetRow(panel, row);
-        Grid.SetColumn(panel, column);
-        grid.Children.Add(panel);
+        if (grid.ColumnDefinitions.Count == 0)
+        {
+            foreach (var _ in fields)
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            }
+        }
+        while (grid.RowDefinitions.Count <= row) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        for (int i = 0; i < fields.Length; i++)
+        {
+            var label = Ui.Text(fields[i].Label, "BodySecondaryTextStyle");
+            label.VerticalAlignment = VerticalAlignment.Center;
+            label.Margin = new Thickness(i == 0 ? 0 : 16, row == 0 ? 0 : 8, 8, 0);
+            Grid.SetRow(label, row);
+            Grid.SetColumn(label, i * 2);
+            grid.Children.Add(label);
+            var control = fields[i].Control;
+            control.Margin = new Thickness(0, row == 0 ? 0 : 8, 0, 0);
+            control.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetRow(control, row);
+            Grid.SetColumn(control, i * 2 + 1);
+            grid.Children.Add(control);
+        }
     }
 }
