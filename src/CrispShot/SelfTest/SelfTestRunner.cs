@@ -117,6 +117,7 @@ public sealed class SelfTestRunner
             Environment.Exit(3);
         }) { IsBackground = true, Name = "SelfTestWatchdog" };
         watchdog.Start();
+        var before = WindowLeakCheck.Snapshot();
         try
         {
             test.Run(ctx);
@@ -137,6 +138,7 @@ public sealed class SelfTestRunner
         {
             done.Set();
         }
+        if (CheckLeftovers(ctx, before) && record.Outcome == SelfTestOutcome.Passed) record.Outcome = SelfTestOutcome.Failed;
         lock (_gate)
         {
             record.DurationMs = sw.ElapsedMilliseconds;
@@ -145,6 +147,39 @@ public sealed class SelfTestRunner
             record.Snapshots.AddRange(ctx.Snapshots);
         }
         Log.Info("Self-test " + test.Name + ": " + record.Outcome + " in " + record.DurationMs + " ms.");
+    }
+
+    /// <summary>
+    /// Reports and closes the windows the test left on screen (toasts close by themselves, so
+    /// they are only noted). Also notes when the test leaves another app in the foreground, which
+    /// lets that app cover the next test's windows. Returns true when a leftover window was found.
+    /// </summary>
+    private static bool CheckLeftovers(SelfTestContext ctx, HashSet<IntPtr> before)
+    {
+        bool leaked = false;
+        try
+        {
+            ctx.PumpFor(TimeSpan.FromMilliseconds(150));
+            foreach (var h in WindowLeakCheck.Snapshot().Where(h => !before.Contains(h)).ToList())
+            {
+                string what = WindowLeakCheck.Describe(h);
+                if (what.StartsWith("ToastWindow", StringComparison.Ordinal)) ctx.Note("A toast was still showing and was closed: " + what);
+                else
+                {
+                    ctx.Check(false, "the test left a window open: " + what);
+                    leaked = true;
+                }
+                Log.Warn("Self-test " + ctx.TestName + " left a window open: " + what);
+                WindowLeakCheck.Close(h);
+            }
+            ctx.PumpFor(TimeSpan.FromMilliseconds(100));
+            if (!WindowLeakCheck.OwnsForeground()) ctx.Note("After this test another app's window is in the foreground.");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("The leftover window check failed (" + ex.GetType().Name + ").");
+        }
+        return leaked;
     }
 
     private void WriteReports()

@@ -45,7 +45,7 @@ internal sealed class PinSelfTest : ISelfTest
                 var work = Monitors.Primary.WorkArea;
                 var at = new PointI(work.X + 120, work.Y + 120);
                 var backdrop = TestWindows.ShowSolid(ctx, new RectI(work.X + 40, work.Y + 40, image.Width + 160, image.Height + 160),
-                    ScreenShots.Backdrop, topmost: true);
+                    ScreenShots.Backdrop, topmost: false);
                 backdrops.Add(backdrop);
                 var pin = service.PinWindow(image, at);
                 ScreenShots.Capture(ctx, "pin-screen-" + theme, false, pin);
