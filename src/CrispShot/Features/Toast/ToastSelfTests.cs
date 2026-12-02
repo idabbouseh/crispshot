@@ -117,7 +117,6 @@ internal sealed class ToastSelfTest : ISelfTest
         {
             var capture = service.BuildCapture(SampleCapture(ctx, saved: true));
             service.Present(capture, monitor);
-            TestWindows.PlaceBehind(ctx, backdrop, capture);
             ScreenShots.Capture(ctx, "toast-screen-capture-" + theme, true, capture);
             capture.SetHover(true);
             ctx.DoEvents();

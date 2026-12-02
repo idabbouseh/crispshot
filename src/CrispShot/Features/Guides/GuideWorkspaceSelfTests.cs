@@ -105,13 +105,12 @@ internal static class GuideWorkspaceKit
     }
 
     /// <summary>Opens <paramref name="doc"/> in the main window at a fixed place over a backdrop.</summary>
-    public static (HomeWindow Window, GuideView View) Open(SelfTestContext ctx, GuideDocument doc, RectI area, Window? backdrop = null)
+    public static (HomeWindow Window, GuideView View) Open(SelfTestContext ctx, GuideDocument doc, RectI area)
     {
         var ui = HomeTestKit.Ui(ctx);
         var host = Host(ctx);
         Wait(ctx, host.OpenDocumentAsync(doc), "opening the guide");
         var window = HomeTestKit.Open(ctx, ui, new PointI(area.X + 40, area.Y + 40));
-        if (backdrop != null) TestWindows.PlaceBehind(ctx, backdrop, window);
         var view = window.GuideView;
         ctx.Require(view != null, "the main window has a Guide view");
         ctx.DoEvents();
@@ -173,7 +172,7 @@ internal sealed class GuideViewSelfTest : ISelfTest
         {
             backdrop = TestWindows.ShowSolid(ctx, area, HomeTestKit.Backdrop, topmost: false);
             var doc = GuideWorkspaceKit.Make();
-            var (window, view) = GuideWorkspaceKit.Open(ctx, doc, area, backdrop);
+            var (window, view) = GuideWorkspaceKit.Open(ctx, doc, area);
             var ids = doc.Guide.Steps.Select(s => s.Id).ToList();
             ctx.Check(window.GuideShown, "a finished or opened guide shows in the main window");
             ctx.Check(view.Steps.Items.Count == 4, "one list item per step and note (" + view.Steps.Items.Count + ")");
@@ -291,7 +290,7 @@ internal sealed class GuideSensitiveDataSelfTest : ISelfTest
             backdrop = TestWindows.ShowSolid(ctx, area, HomeTestKit.Backdrop, topmost: false);
             var doc = GuideWorkspaceKit.Make();
             doc.Guide.AlwaysHide.Add(GuideWorkspaceKit.Term);
-            var (window, view) = GuideWorkspaceKit.Open(ctx, doc, area, backdrop);
+            var (window, view) = GuideWorkspaceKit.Open(ctx, doc, area);
             ctx.Check(!doc.CheckIsCurrent, "a new guide has not been checked");
 
             view.ShowPanel(true, run: true);

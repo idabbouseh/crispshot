@@ -21,14 +21,10 @@ internal sealed class WindowChromeSelfTest : ISelfTest
 
     public string Name => "Foundation.WindowChrome";
 
-    // Placed directly beneath each sample window once it shows.
-    private static Window? _backdrop;
-
     public void Run(SelfTestContext ctx)
     {
         var area = TestWindows.CentredRect(1000, 560);
         var backdrop = TestWindows.ShowSolid(ctx, area, Backdrop, topmost: false);
-        _backdrop = backdrop;
         try
         {
             foreach (bool dark in new[] { true, false })
@@ -75,7 +71,6 @@ internal sealed class WindowChromeSelfTest : ISelfTest
             window.Show();
             WindowUtil.SetBoundsPhysical(window, requested);
             window.Activate();
-            if (_backdrop != null) TestWindows.PlaceBehind(ctx, _backdrop, window);
             ctx.DoEvents();
 
             // A new window is white until WPF presents its first frame, which can take a while with
@@ -134,7 +129,6 @@ internal sealed class WindowChromeSelfTest : ISelfTest
         try
         {
             window.Show();
-            if (_backdrop != null) TestWindows.PlaceBehind(ctx, _backdrop, window);
             ctx.DoEvents();
             ctx.PumpFor(TimeSpan.FromMilliseconds(500));
 
