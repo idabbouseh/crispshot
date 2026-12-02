@@ -41,7 +41,7 @@ public sealed class GuideModule : IFeatureModule, IDisposable
             Description = "Adds a step to the guide being recorded, or starts a new guide with the first step.",
             ShowInTray = false,
         },
-        new AppAction(ActionIds.GuideOpen, "Open guide", Glyphs.FolderOpen, ActionGroups.App, 25, () => _host?.PromptOpen())
+        new AppAction(ActionIds.GuideOpen, "Open guide", Glyphs.FolderOpen, ActionGroups.Tools, 25, () => _host?.PromptOpen())
         {
             Description = "Opens a saved guide (.crispguide) to edit, check or export it.",
             ShowInTray = false,

@@ -19,7 +19,8 @@ network access.
   instead, with copy, edit, pin, save as, open folder and drag-out.
 - The main window: large capture buttons with their shortcuts on the left, the current screenshot
   with its editing tools on the right, recent captures along the bottom. Earlier screenshots of
-  the session stay editable, and their files are kept up to date with the markup.
+  the session stay editable, and their files are kept up to date with the markup. An image you
+  opened from another folder is only changed when you press Save.
 - Annotation tools: arrows, lines, rectangles, ellipses, text, numbered steps, highlighter, pen,
   crop, and redaction by pixelate, blur or solid fill. Everything stays editable, with unlimited
   undo.
@@ -28,6 +29,12 @@ network access.
 - Scrolling capture of long pages, stitched into one tall image.
 - Grab text from the screen with the offline text recognition built into Windows.
 - Pin an image as an always-on-top window.
+- Guide Builder: record a task step by step (a shortcut per step, or optionally every mouse
+  click) and get an editable how-to guide or test-evidence pack, with a click marker and an
+  auto-written title per step. Edit, reorder and annotate the steps, check every screenshot for
+  email addresses, phone numbers, long numbers and your own words, hide them with one click, and
+  export to Word, PowerPoint, a web page, Markdown, or paste into Word or Outlook. Fully offline;
+  guides save as `.crispguide` files.
 - Rebindable global shortcuts, light and dark mode, and a portable mode that keeps settings next to
   the exe.
 
@@ -68,7 +75,8 @@ changed: select **Change shortcuts** in the main window (Settings, Hotkeys).
 ## Is it safe?
 
 CrispShot has no network code: no uploads, no update checks, no telemetry. It uses no keyboard or
-mouse hooks, never asks for elevation, and writes only to your captures folder, its own settings
+mouse hooks (only while you record a guide with click capture switched on does it receive mouse
+button events, never typing), never asks for elevation, and writes only to your captures folder, its own settings
 and log folders, one registry value under HKCU (only if you turn on Start with Windows) and one
 Start menu shortcut (only if you turn on Show in Start menu). Tests
 in this repository check the built exe for networking and hook imports on every build.

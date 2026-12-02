@@ -17,6 +17,7 @@ It ends with how to remove CrispShot completely. You do not need to be a develop
 - [Capture a long scrolling page](#capture-a-long-scrolling-page)
 - [Grab text from the screen](#grab-text-from-the-screen)
 - [Pin an image to the screen](#pin-an-image-to-the-screen)
+- [Guide Builder: record a how-to guide or test evidence](#guide-builder-record-a-how-to-guide-or-test-evidence)
 - [The main window, taskbar and Start menu](#the-main-window-taskbar-and-start-menu)
 - [Update CrispShot](#update-crispshot)
 - [Change shortcuts](#change-shortcuts)
@@ -305,7 +306,10 @@ Things to watch:
   Enter) so the clipboard holds the redacted version. The saved file is overwritten with the
   redacted version when you copy, switch to another screenshot, minimise or exit (or press
   **Ctrl+S** to do it at once); the redaction is then final in the file. If you used Save as,
-  delete the original file from the captures folder.
+  delete the original file from the captures folder. An image you opened from another folder is
+  different: CrispShot never overwrites it by itself. Press **Ctrl+S** to save your changes into
+  it; if you do not, a marked-up copy is saved in the captures folder when you exit, and the
+  original stays as it was.
 - **Check the whole image** before sharing, including the window title, tabs, the address bar and
   any notifications that were on screen.
 - **Previews and pins** made before you redacted still show the original.
@@ -408,6 +412,91 @@ menu.
 | Ctrl+0 | Back to actual size. |
 | Right-click | Menu: Copy, Save as, Edit, Actual size, Close. |
 | Double-click or Esc | Close it. |
+
+## Guide Builder: record a how-to guide or test evidence
+
+The Guide Builder records a task step by step and turns it into a document you can edit and
+share: a how-to guide, or a test-evidence pack with expected and actual results. Everything
+happens on your PC; nothing is uploaded.
+
+### Record
+
+1. Choose **New guide** in the main window (or in the tray menu). A small panel asks for a title
+   (optional), the mode (**How-to** or **Test evidence**), what each step captures (the active
+   window, the full screen of the monitor under the pointer, or a region you choose once), and
+   whether to **Capture a step on every mouse click**. That switch is off by default and off again
+   for every new guide. While it is on, CrispShot sees mouse clicks, never typing.
+2. Choose **Start**. The main window hides and a small dark bar shows the step count with **Add
+   step**, **Add note**, **Undo last**, **Pause** and **Finish**.
+3. Do the task. Press **Ctrl+Alt+PrtScn** (or **Add step**) for each step, or just click if click
+   capture is on. Each step gets a click marker where the pointer was and a title written for you,
+   such as "Click **Save**." Any normal capture you take meanwhile also becomes a step.
+   **Ctrl+Alt+PrtScn** with no guide running starts one with your default settings.
+4. Choose **Finish**. The guide opens in the main window.
+
+### Edit
+
+The Guide view replaces the screenshot editor while a guide is open:
+
+- **Header:** the guide's title, the **How-to / Test evidence** switch, **Undo** and **Redo**,
+  **Check for sensitive data**, **Save**, **Export**, and **Close guide**. A line tells you whether
+  the guide is saved and whether it has been checked since the last change.
+- **Steps on the left:** numbered, with a small picture. Drag a step to move it, or select it and
+  press **Alt+Up** / **Alt+Down**. **Delete** removes it. Right-click for **Insert note above**,
+  **Insert note below** and **Delete**. A note is a step with text only; it is not numbered.
+- **The selected step on the right:** its title (words between `**` show in bold; select words
+  and press **Ctrl+B**), an optional description, and its screenshot in the same editor as any
+  capture, with every tool. The click marker is a normal annotation: move it or delete it.
+- **Undo:** Ctrl+Z in the step list or the header undoes guide changes (titles, order, notes,
+  evidence fields). In the screenshot, Ctrl+Z undoes markup.
+- **Test evidence:** each step gets **Expected result**, **Actual result**, **Status** (Not run,
+  Pass, Fail, Blocked) and **Comment**, and the guide gets **Tester**, **Environment** and **Test
+  case**. Exports then start with a summary table of every step's status.
+
+To look at another screenshot while a guide is open, use any capture button or the Recent row;
+the guide stays open and is first in the Recent row, so one click brings it back.
+
+### Check for sensitive data
+
+**Check for sensitive data** reads the text in every step's screenshot (with the text
+recognition built into Windows, on your PC) and lists what it finds: email addresses, phone
+numbers, long numbers (6 or more digits, not dates or times) and the words you always hide. Each
+match has a small picture and a check box. **Hide selected** covers every selected match in every
+step with a solid box and, if you leave the option on, replaces the same text in the step titles
+and descriptions with `[hidden]`.
+
+Detection is best effort: it can miss text (small, rotated or low-contrast text, text in
+pictures) and flag things that are fine. Always look through the steps yourself before you share.
+
+The words you always hide: add words for this guide in the panel, one per line, or for every
+guide in **Settings, Guides, Always hide** (for example a customer name or project code).
+
+### Export
+
+**Export** offers **Word document**, **PowerPoint**, **Web page** (one file with the pictures
+inside), **Markdown** (a folder with `guide.md` and an `images` folder) and **Copy for Word or
+Outlook** (paste the guide into a document or an email). Every picture is exported flattened, so
+hidden areas cannot be uncovered in the output. Word pages are A4, or Letter where your region uses
+it. If the guide changed since the last check for sensitive data, Export asks whether to check
+first. With **Open the file after export** on (Settings, Guides), the file opens when it is ready.
+
+### Save, open and recover
+
+**Save** (Ctrl+S) writes a `.crispguide` file, by default in the `Guides` folder of your captures
+folder. When you save, hidden areas are burned into the screenshots for good and the hiding boxes
+are removed; all other markup stays editable. Open a guide again with **Open guide** in the main
+window, by dropping the file on the window, or with `CrispShot.exe edit <file>`.
+
+While a guide is open, CrispShot keeps a working copy in `%LOCALAPPDATA%\CrispShot\guides`
+(hidden areas burned in, like a saved guide). If CrispShot or Windows stops before you close the
+guide, the main window offers to **Recover** it next time. **Close guide** asks to save unsaved
+changes and removes the working copy.
+
+### Settings
+
+**Settings, Guides:** what each step captures by default, whether steps get a click marker, the
+default mode, the tester name for test evidence, the words you always hide, and whether to open
+the file after export.
 
 ## Change shortcuts
 

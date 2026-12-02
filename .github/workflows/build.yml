@@ -107,6 +107,19 @@ jobs:
           "dir=$out" | Add-Content $env:GITHUB_OUTPUT
           exit $p.ExitCode
 
+      # The Guide Builder's Word and PowerPoint files are written by hand; open the ones the
+      # self-test exported with the real Office libraries and check their counts.
+      - name: Validate Office exports
+        if: ${{ !cancelled() && steps.selftest.outcome != 'skipped' }}
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "selftest/guide-exports"
+          if (-not (Test-Path $dir)) { Write-Error "The self-test exported no guide samples to $dir."; exit 1 }
+          python -m pip install --disable-pip-version-check --quiet "python-docx==1.2.0" "python-pptx==1.0.2"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/validate-office-exports.py $dir
+          exit $LASTEXITCODE
+
       - name: Upload exe
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
