@@ -26,7 +26,7 @@ public sealed class GuideModule : IFeatureModule, IDisposable
 
     public IEnumerable<AppAction> Actions => new[]
     {
-        new AppAction(ActionIds.GuideStart, "New guide", Glyphs.Document, ActionGroups.Tools, 10, () => _controller?.StartOrFinish())
+        new AppAction(ActionIds.GuideStart, "New guide", Glyphs.Document, ActionGroups.Tools, 15, () => _controller?.StartOrFinish())
         {
             Description = "Record a task step by step and get an editable how-to guide.",
             TitleProvider = () => _controller?.TrayTitle,
