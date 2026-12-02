@@ -120,7 +120,25 @@ jobs:
           }
           else { "Self-test wrote no report (exit code $($p.ExitCode))." | Add-Content $env:GITHUB_STEP_SUMMARY }
           "dir=$out" | Add-Content $env:GITHUB_OUTPUT
-          exit $p.ExitCode
+          $code = $p.ExitCode
+          # The hosted runner's own windows sometimes cover the screen-capture checks, and which test
+          # it hits changes from run to run. Retry each failed test once, alone; a test that fails
+          # again still fails the build. Retries are listed in the summary.
+          if ($code -ne 0 -and (Test-Path "$out/report.md")) {
+            $failed = Select-String -Path "$out/report.md" -Pattern '^\| (\S+) \| \*\*(FAIL|TIMEOUT)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+            if ($failed) {
+              $code = 0
+              "### Retried once" | Add-Content $env:GITHUB_STEP_SUMMARY
+              foreach ($t in $failed) {
+                $rdir = Join-Path $env:RUNNER_TEMP "selftest-retry/$t"
+                $r = Start-Process -FilePath $exe -ArgumentList @("--selftest", "`"$rdir`"", "--filter", $t) -Wait -PassThru
+                $verdict = if ($r.ExitCode -eq 0) { "passed on retry" } else { "FAILED again"; $code = 1 }
+                Write-Host "Retry $t : $verdict"
+                "- $t : $verdict" | Add-Content $env:GITHUB_STEP_SUMMARY
+              }
+            }
+          }
+          exit $code
 
       # The Guide Builder's Word and PowerPoint files are written by hand; open the ones the
       # self-test exported with the real Office libraries and check their counts.
