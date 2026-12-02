@@ -17,6 +17,62 @@ public static class OverlayText
     /// <summary>"x, y".</summary>
     public static string Position(PointI p) =>
         p.X.ToString(CultureInfo.InvariantCulture) + ", " + p.Y.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>The key that copies the colour under the pointer and keeps the overlay open.</summary>
+    public const string CopyColorKey = "C";
+
+    /// <summary>"X 1234  Y 567": labelled, so it does not read as map coordinates.</summary>
+    public static string Coordinates(PointI p) =>
+        "X " + p.X.ToString(CultureInfo.InvariantCulture) + "  Y " + p.Y.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>"Copied #RRGGBB".</summary>
+    public static string ColorCopied(uint argb) => "Copied " + Color(argb);
+
+    /// <summary>"C copies colour".</summary>
+    public static string CopyColorHint => CopyColorKey + " copies colour";
+
+    /// <summary>Opaque black or white, whichever stands out against the colour (alpha ignored):
+    /// the 1 px outline of the colour swatch.</summary>
+    public static uint ContrastOutline(uint argb)
+    {
+        uint r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
+        // Rec. 601 luma, in thousandths.
+        return 299 * r + 587 * g + 114 * b >= 128000 ? 0xFF000000u : 0xFFFFFFFFu;
+    }
+}
+
+/// <summary>
+/// The magnifier's readout: "X 1234  Y 567" on the first line; on the second a swatch of the
+/// pixel's colour, "#RRGGBB" (or "Copied #RRGGBB" just after a copy) and the copy hint in the
+/// secondary text style (hidden while "Copied" shows).
+/// </summary>
+public sealed class MagnifierReadout
+{
+    private MagnifierReadout(string coordinates, string colorText, string hint, uint swatch, uint swatchOutline)
+    {
+        Coordinates = coordinates;
+        ColorText = colorText;
+        Hint = hint;
+        Swatch = swatch;
+        SwatchOutline = swatchOutline;
+    }
+
+    public string Coordinates { get; }
+    public string ColorText { get; }
+    /// <summary>The copy hint; empty while the copied message shows.</summary>
+    public string Hint { get; }
+    /// <summary>The swatch fill: the pixel's colour, opaque.</summary>
+    public uint Swatch { get; }
+    /// <summary>The swatch's 1 px outline, black or white against the fill.</summary>
+    public uint SwatchOutline { get; }
+
+    public static MagnifierReadout For(PointI cursor, uint argb, bool copied) =>
+        new MagnifierReadout(
+            OverlayText.Coordinates(cursor),
+            copied ? OverlayText.ColorCopied(argb) : OverlayText.Color(argb),
+            copied ? "" : OverlayText.CopyColorHint,
+            argb | 0xFF000000u,
+            OverlayText.ContrastOutline(argb));
 }
 
 /// <summary>One entry of the overlay's hint bar.</summary>

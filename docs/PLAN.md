@@ -26,11 +26,15 @@ steps, redact customer data, paste into Word, PowerPoint, Teams or a ticket.
 1. No network code of any kind: no upload, no update check, no telemetry, no HTTP, no sockets.
 2. No third-party runtime dependencies. Only .NET Framework 4.8 in-box assemblies and Win32/WinRT
    APIs. Test-only NuGet packages are fine.
-3. No keyboard or mouse hooks (`SetWindowsHookEx`). Global hotkeys use `RegisterHotKey` only.
+3. No keyboard or mouse hooks (`SetWindowsHookEx`). Global hotkeys use `RegisterHotKey`. Only
+   while a guide is being recorded with automatic capture switched on, mouse button events come
+   through Raw Input (`RegisterRawInputDevices`, mouse only); never keyboard input. The guard
+   tests enforce no `SetWindowsHookEx`, and a unit test checks that the Raw Input registration
+   requests the mouse only.
 4. No elevation, drivers, services, code injection, or reading other processes' memory. Standard
    capture APIs only; never try to defeat capture-protected windows.
 5. Writes only to: the captures folder, `%APPDATA%\CrispShot` (settings),
-   `%LOCALAPPDATA%\CrispShot` (logs, temp), the HKCU `Run` value, only when the user turns on
+   `%LOCALAPPDATA%\CrispShot` (logs, temp, the open guide's working copy), the HKCU `Run` value, only when the user turns on
    "Start with Windows", and the Start menu shortcut
    `%APPDATA%\Microsoft\Windows\Start Menu\Programs\CrispShot.lnk`, only when the user turns on
    "Show in Start menu". (Windows itself stores the app's taskbar jump list.)
@@ -73,7 +77,7 @@ src/CrispShot/
   Platform/    Windows services (capture, monitors, windows, clipboard, codecs, hotkeys, log, paths)
   Shell/       app composition (services, feature catalog, actions, capture coordinator, tray, CLI)
   Themes/      design system (resource dictionaries, ThemeManager, FluentWindow, Glyphs, gallery)
-  Features/    Overlay/ Toast/ Pin/ Editor/ Recording/ Scrolling/ Ocr/ Settings/
+  Features/    Overlay/ Toast/ Pin/ Editor/ Recording/ Scrolling/ Ocr/ Settings/ Home/ Guides/
   SelfTest/    on-Windows self-test harness (feature self-tests live in their feature folder)
 tests/CrispShot.Core.Tests/    one folder per Core area
 ```
@@ -189,7 +193,8 @@ sealed class SelfTestContext { string OutputDir; SaveSnapshot(name, Visual | Bit
 ```
 
 **Feature plug-in model.** `Shell/FeatureCatalog.cs` lists every module once: Overlay, Toast, Pin,
-Recording, Scrolling, Ocr, Settings, Home (the main window, added in 0.2; since 0.3 it also hosts
+Recording, Scrolling, Ocr, Settings, Guide (the Guide Builder, 0.4: recording and the Guide view;
+it is the `IGuideWorkspace`), Home (the main window, added in 0.2; since 0.3 it also hosts
 the editor and is the `IEditorService`, so there is no Editor module; `Features/Editor` holds the
 editor view, controller and canvas). WP0 creates each `Features/<Name>/<Name>Module.cs` as a
 compiling stub, plus working fallbacks so the app is usable before the features land: toasts fall
@@ -262,7 +267,7 @@ The overlay decides how the product feels. It must appear instantly and never fl
   A size label ("1280 × 720") sits above the selection and flips inside when there is no room.
 - Magnifier (setting, default on): 8x zoom of the pixels under the cursor from the frozen image,
   with a pixel grid, the centre pixel marked, and coordinates plus `#RRGGBB` underneath. It flips
-  sides near screen edges. `C` copies the colour under the cursor as `#RRGGBB` and closes.
+  sides near screen edges. `C` copies the colour under the cursor as `#RRGGBB` and keeps the overlay open.
 - Default: the capture completes on mouse-up. With `Capture.AdjustBeforeCapture` on, the selection
   stays editable (handles, move, arrow nudge) until Enter or double-click.
 - Esc or right-click cancels (right-click during a drag only resets the drag). Enter with no
@@ -314,11 +319,15 @@ toast, the main window, or "Pin clipboard image".
   remembered (hidden settings `General.MainWindowBounds`, `MainWindowMaximized`; off-screen falls
   back to the primary monitor, `Core/Workspace/WindowPlacement`).
 - Workspace: each capture or opened image is an item holding its base image, annotation document
-  and undo history in memory (`EditorSession`). Switching items keeps them editable. The flattened
-  image is written to the item's file when the user switches away, copies, minimises or exits
-  (encoded on a background thread). Base images and annotation documents are never written to
-  disk. At most 12 items or 300 MB stay editable (`Core/Workspace/SessionBudget`); an evicted item
-  is flattened to its file and becomes a plain image.
+  and undo history in memory (`EditorSession`). Switching items keeps them editable. For
+  CrispShot's own captures (files in the captures folder) the flattened image is written to the
+  item's file when the user switches away, copies, minimises or exits (encoded on a background
+  thread). An image opened from outside the captures folder is never overwritten automatically
+  (0.4): only Save or Save as write it, and when it is evicted or the app exits with unsaved
+  markup, a marked-up copy is saved as a new file in the captures folder. Base images and
+  annotation documents are never written to disk (guides excepted, see 5.11). At most 12 items or
+  300 MB stay editable (`Core/Workspace/SessionBudget`); an evicted item is flattened to its file
+  and becomes a plain image.
 - The editor view (`EditorView`, a `UserControl`): tool strip with Copy (accent), Save, Save as,
   Pin at the right, properties strip (colour swatches, thickness S/M/L/XL, text size, fill or
   outline, shadow on/off), canvas, status line (zoom %, image size). Tool keys work only while
@@ -414,7 +423,7 @@ toast, the main window, or "Pin clipboard image".
 ### 5.9 Settings, welcome, about (WP6)
 
 - A `FluentWindow` with a left navigation list (General, Capture, Hotkeys, Editor, Recording,
-  Scrolling, Text, About) and pages made of cards, like Windows 11 Settings.
+  Scrolling, Text, Guides, About) and pages made of cards, like Windows 11 Settings.
 - Pages are generated from the `[SettingsSection]` and `[Setting]` metadata: bool gives a toggle,
   enum a combo box, a ranged number a slider with a value, a folder path a path box with a modern
   folder picker (`IFileOpenDialog`), free text a text box. A property added to a settings class
@@ -444,9 +453,20 @@ toast, the main window, or "Pin clipboard image".
 | Recording | Format (Mp4), Mp4Fps (30), GifFps (15), CaptureCursor (true), CountdownSeconds (0), Quality (Normal), MaxDurationMinutes (30) |
 | Scrolling | Method (MouseWheel), WheelNotches (3), SettleTimeoutMs (700), MaxHeightPx (30000), MaxFrames (200) |
 | Ocr | Language ("" = automatic), AutoCopy (true), Upscale (true) |
+| Guides | DefaultScope (ActiveWindow), ClickMarker (true), DefaultMode (HowTo), TesterName (""), AlwaysHide ("", one term per line, a multi-line text setting), OpenAfterExport (true) |
 
 Settings live in `%APPDATA%\CrispShot\settings.json`. If a `settings.json` sits next to the exe, that
 file is used instead (portable mode, handy for handing teammates a pre-configured folder).
+
+### 5.11 Guide Builder (0.4)
+
+Specified in [GUIDE-BUILDER.md](GUIDE-BUILDER.md). Core model, `.crispguide` package, step text,
+sensitive-text matcher and exporters in `Core/Guides`; recording (session, HUD, start panel,
+shortcut and Raw Input click capture, UI Automation step titles) and the Guide view (steps,
+editor, test evidence fields, sensitive data check, export, save and open, autosave to
+`%LOCALAPPDATA%\CrispShot\guides` with recovery at the next start) in `Features/Guides`. A saved
+guide and its working copy hold each step's screenshot with redactions burned in plus its other
+markup as editable annotations.
 
 ## 6. Design system (WP1)
 
@@ -569,9 +589,9 @@ network code is added by either part.
 
 ### 11.1 Decisions the owner makes before any of this is built
 
-1. Which features are Pro. Recommendation: everything in v1 stays free; Pro is new work (a
-   step-guide builder that turns a run of captures into a numbered Word or PowerPoint document)
-   plus business extras (deployable installer, policy-locked settings).
+1. Which features are Pro. Recommendation: everything in v1 stays free, including the Guide
+   Builder (0.4); Pro is business extras (deployable installer, policy-locked settings, a branded
+   guide template).
 2. Licence terms: one-time or yearly, per user or per seat.
 3. The final product name. The Store identity and the licence format both carry it.
 4. Where Pro is sold. Recommendation: keys sold on the owner's own checkout page, so one key works

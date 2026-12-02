@@ -145,7 +145,15 @@ internal sealed class OverlaySnapshotSelfTest : ISelfTest
             frame.MagnifierGrid.Y + half * frame.MagnifierCell + frame.MagnifierCell / 2);
         ctx.Check(OverlayScenes.Near(image.GetPixel(centre.X, centre.Y), frozen.GetPixel(700, 520), 0),
             "the magnifier's centre cell shows the pixel under the cursor");
-        ctx.Check(frame.MagnifierText.EndsWith(OverlayText.Color(frozen.GetPixel(700, 520)), StringComparison.Ordinal), "the magnifier shows the colour code");
+        var readout = frame.Readout;
+        ctx.Check(readout != null && readout.Coordinates == "X 700  Y 520", "the magnifier's readout labels the position X 700  Y 520");
+        ctx.Check(readout != null && readout.ColorText == OverlayText.Color(frozen.GetPixel(700, 520)), "the magnifier shows the colour code");
+        ctx.Check(readout != null && readout.Hint == OverlayText.CopyColorHint, "the readout shows the copy hint");
+        var sw = frame.ReadoutSwatch;
+        ctx.Check(!sw.IsEmpty && OverlayScenes.Near(image.GetPixel(sw.X + sw.Width / 2, sw.Y + sw.Height / 2), frozen.GetPixel(700, 520) | 0xFF000000, 0),
+            "the readout's swatch is filled with the pixel's colour");
+        ctx.Check(!sw.IsEmpty && OverlayScenes.Near(image.GetPixel(sw.X - 1, sw.Y + sw.Height / 2), OverlayText.ContrastOutline(frozen.GetPixel(700, 520)), 0),
+            "the swatch has a contrasting 1 px outline");
 
         // Near the bottom-right corner the magnifier flips to the other side, and at the top edge
         // the label moves inside the selection.
@@ -278,6 +286,7 @@ internal sealed class OverlayLiveSelfTest : ISelfTest
             Cancel(ctx, selector);
             EnterTakesMonitor(ctx, selector);
             ClickSelectsOwnWindow(ctx, selector, target, window);
+            CopyColourKeepsOpen(ctx, selector, target);
         }
         finally
         {
@@ -338,7 +347,8 @@ internal sealed class OverlayLiveSelfTest : ISelfTest
             var origin = target.Inflate(40, 40).Intersect(Monitors.VirtualScreen).Location;
             uint testArgb = 0xFF000000 | (uint)TestColor.R << 16 | (uint)TestColor.G << 8 | TestColor.B;
             uint insideSel = screen.GetPixel(expected.X + 20 - origin.X, expected.Bottom - 20 - origin.Y);
-            uint outsideSel = screen.GetPixel(target.Right - 20 - origin.X, target.Bottom - 20 - origin.Y);
+            // Top-right corner: the magnifier and its taller readout sit below and right of the pointer.
+            uint outsideSel = screen.GetPixel(target.Right - 20 - origin.X, target.Y + 20 - origin.Y);
             ctx.Check(OverlayScenes.Near(insideSel, testArgb, 6), "on screen, the selection shows the window at full brightness");
             ctx.Check(OverlayScenes.Near(outsideSel, OverlayScenes.Dimmed(testArgb), 6), "on screen, the rest of the window is dimmed");
             uint border = screen.GetPixel(expected.X - 2 - origin.X, expected.Y + expected.Height / 2 - origin.Y);
@@ -380,6 +390,35 @@ internal sealed class OverlayLiveSelfTest : ISelfTest
         ctx.Require(result != null, "Enter returned a selection");
         ctx.Check(result!.Rect == Monitors.FromPoint(cursor).Bounds, "Enter with no selection takes the monitor under the cursor");
         ctx.Check(result.Mode == SelectionMode.CaptureAndEdit, "the requested mode is kept");
+    }
+
+    /// <summary>The copy-colour key (C) puts "#RRGGBB" on the clipboard as
+    /// text, keeps the overlay open, and the readout says "Copied" for a moment.</summary>
+    private static void CopyColourKeepsOpen(SelfTestContext ctx, OverlayRegionSelector selector, RectI target)
+    {
+        string expected = OverlayText.Color(0xFF000000 | (uint)TestColor.R << 16 | (uint)TestColor.G << 8 | TestColor.B);
+        var point = target.Center;
+        ClipboardService.SetText("before");
+        var result = Drive(ctx, selector, new SelectionRequest(SelectionMode.Capture), form =>
+        {
+            form.HandlePointerMove(point);
+            form.HandleKeyDown(OverlayKey.C, false);
+            ctx.DoEvents();
+            ctx.Check(!form.Machine.IsDone && form.Visible, "the copy-colour key keeps the overlay open");
+            ctx.Check(ClipboardService.GetText() == expected, "the copy-colour key copies " + expected + " as text (got " + ClipboardService.GetText() + ")");
+            var readout = form.CurrentFrame?.Readout;
+            if (readout != null)
+            {
+                ctx.Check(readout.ColorText == "Copied " + expected, "the readout says Copied " + expected + " (" + readout.ColorText + ")");
+                ctx.Check(readout.Hint.Length == 0, "the hint makes room for the copied message");
+                ctx.PumpFor(OverlayForm.CopiedFeedback + TimeSpan.FromMilliseconds(600));
+                ctx.Check(form.CurrentFrame?.Readout?.ColorText == expected, "after a moment the readout shows the colour code again");
+            }
+            else ctx.Note("The magnifier is off; the readout was not checked.");
+            ctx.Check(!form.Machine.IsDone, "the overlay is still open after the message");
+            form.HandleKeyDown(OverlayKey.Escape, false);
+        });
+        ctx.Check(result == null, "Esc still cancels after copying a colour");
     }
 
     private static void ClickSelectsOwnWindow(SelfTestContext ctx, OverlayRegionSelector selector, RectI target, System.Windows.Window window)

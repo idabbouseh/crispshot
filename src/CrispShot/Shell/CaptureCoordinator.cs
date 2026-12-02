@@ -32,6 +32,10 @@ public sealed class CaptureCoordinator
 
     public bool IsBusy => _busyReasons.Count > 0;
 
+    /// <summary>While a guide is being recorded, finished captures are offered here first. When
+    /// it returns true the capture became a guide step: no clipboard, file, window or preview.</summary>
+    public Func<CaptureResult, bool>? StepSink { get; set; }
+
     /// <summary>What holds the coordinator, for logs (null when idle).</summary>
     public string? BusyReason => _busyReasons.Count > 0 ? _busyReasons[_busyReasons.Count - 1] : null;
 
@@ -135,6 +139,12 @@ public sealed class CaptureCoordinator
     public void Complete(CaptureResult result, bool openEditor = false, bool quick = false)
     {
         if (result == null) throw new ArgumentNullException(nameof(result));
+        if (StepSink is { } sink && sink(result))
+        {
+            Log.Info("Capture " + result.Kind + " " + result.Image.Width + "x" + result.Image.Height + " became a guide step.");
+            result.MarkNotSaved();
+            return;
+        }
         var settings = _services.Settings.Capture;
         bool open = OpensWindow(settings, openEditor, quick);
         Log.Info("Capture " + result.Kind + " " + result.Image.Width + "x" + result.Image.Height + (quick ? " (quick)" : open ? " (open)" : "") + ".");

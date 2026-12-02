@@ -13,7 +13,7 @@ namespace CrispShot.Features.Editor;
 /// </summary>
 internal sealed class EditorSession : IDisposable
 {
-    public EditorSession(PixelBuffer image, AppServices? services, string? filePath = null)
+    public EditorSession(PixelBuffer image, AppServices? services, string? filePath = null, Core.Annotations.AnnotationDocument? annotations = null)
     {
         if (image == null) throw new ArgumentNullException(nameof(image));
         FilePath = filePath;
@@ -22,8 +22,13 @@ internal sealed class EditorSession : IDisposable
         Host = new Grid();
         Host.Children.Add(Surface);
         Host.Children.Add(Overlay);
-        Controller = new EditorController(image, Surface, Overlay, services);
-        Controller.Document.Changed += (_, _) => ChangedSinceWrite = true;
+        Controller = new EditorController(image, Surface, Overlay, services, annotations);
+        Controller.Document.Changed += (_, _) =>
+        {
+            ChangedSinceWrite = true;
+            ChangedSinceThumbnail = true;
+            Revision++;
+        };
         Bytes = SessionBudget.EstimateBytes(image.Width, image.Height);
     }
 
@@ -39,6 +44,13 @@ internal sealed class EditorSession : IDisposable
 
     /// <summary>The annotations or crop changed since the file was last written.</summary>
     public bool ChangedSinceWrite { get; set; }
+
+    /// <summary>The annotations or crop changed since the thumbnail was last made (an image
+    /// opened from outside the captures folder keeps unsaved markup without writing its file).</summary>
+    public bool ChangedSinceThumbnail { get; set; }
+
+    /// <summary>Counts every change of the annotations or crop.</summary>
+    public long Revision { get; private set; }
 
     /// <summary>Memory this session holds, for the workspace budget.</summary>
     public long Bytes { get; }

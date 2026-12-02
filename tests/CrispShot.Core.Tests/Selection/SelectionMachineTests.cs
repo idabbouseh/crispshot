@@ -166,11 +166,12 @@ public class SelectionMachineTests
     }
 
     [Fact]
-    public void CCopiesTheColour()
+    public void CCopiesTheColourAndKeepsTheSelectionGoing()
     {
         var m = Create();
         m.KeyDown(OverlayKey.C, false);
-        Assert.Equal(SelectionOutcome.CopyColor, m.Outcome);
+        Assert.False(m.IsDone);
+        Assert.Equal(SelectionOutcome.None, m.Outcome);
     }
 
     [Fact]

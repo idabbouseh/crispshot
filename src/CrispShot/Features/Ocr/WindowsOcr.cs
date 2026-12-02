@@ -40,6 +40,9 @@ internal sealed class OcrOutcome
     public string LanguageTag { get; }
     public int LineCount { get; }
     public IReadOnlyList<OcrLanguage> Languages { get; }
+
+    /// <summary>The lines with their word boxes in pixels of the image passed in. Never log the text.</summary>
+    public IReadOnlyList<OcrLineBox> Lines { get; internal set; } = new OcrLineBox[0];
 }
 
 internal enum OcrFailure { EngineUnavailable, NoLanguage, Failed }
@@ -139,7 +142,7 @@ internal static class WindowsOcr
             var lines = ReadLines(api, result);
             string text = OcrTextAssembler.Assemble(lines);
             Log.Info("Text grab: " + lines.Count + " line(s), " + text.Length + " character(s), " + usedTag + ", scale " + scale.ToString("0.##") + ".");
-            return new OcrOutcome(text, usedTag, lines.Count, languages);
+            return new OcrOutcome(text, usedTag, lines.Count, languages) { Lines = scale == 1 ? lines : Unscale(lines, scale) };
         }
         catch (OcrException)
         {
@@ -229,6 +232,9 @@ internal static class WindowsOcr
         }
         return lines;
     }
+
+    private static List<OcrLineBox> Unscale(List<OcrLineBox> lines, double scale) =>
+        lines.Select(l => new OcrLineBox(l.Words.Select(w => new OcrWordBox(w.Text, w.X / scale, w.Y / scale, w.Width / scale, w.Height / scale)), l.Text)).ToList();
 
     private static OcrException Unavailable() =>
         new OcrException(OcrFailure.EngineUnavailable, "Windows text recognition is not available on this PC" + (_loadError != null ? ": " + _loadError : "."));

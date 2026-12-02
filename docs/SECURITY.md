@@ -28,8 +28,12 @@ given so you can check them too. Where something has not been verified, this doc
   manifest level `asInvoker`.
 - No network code. No uploads, update checks or telemetry. A test fails the build if the exe
   references networking types, assemblies or DLLs.
-- No keyboard or mouse hooks. Global shortcuts use `RegisterHotKey`. A test fails the build if the
-  exe imports `SetWindowsHookEx`.
+- No keyboard or mouse hooks. Global shortcuts use `RegisterHotKey`. Only while a guide is being
+  recorded with **Capture a step on every mouse click** switched on (off by default, chosen per
+  guide), CrispShot registers for mouse button events through Raw Input; it never registers for
+  keyboard input. See [Guide Builder](#guide-builder-raw-input-ui-automation-and-ocr). A test
+  fails the build if the exe imports `SetWindowsHookEx`, and a unit test checks that the Raw Input
+  registration asks for the mouse only.
 - Writes only to: the captures folder (default `Pictures\CrispShot`), `%APPDATA%\CrispShot` (or a
   `settings.json` next to the exe), `%LOCALAPPDATA%\CrispShot`, one HKCU `Run` value that
   exists only while the user has turned on Start with Windows, and one Start menu shortcut that
@@ -38,15 +42,19 @@ given so you can check them too. Where something has not been verified, this doc
 - Synthetic input (`SendInput`) is sent only during a scrolling capture the user started.
 - Screenshots being marked up (the unmarked image, the drawings and the undo history) are held in
   memory only. Only the flattened image (what the user sees, redactions burned in) is written,
-  to the capture's own file. No annotation sidecar, no unredacted copy, no temp copy.
+  to the capture's own file, and only for CrispShot's own captures: an image opened from outside
+  the captures folder is written only by an explicit Save or Save as (unsaved markup goes into a
+  new copy in the captures folder). No annotation sidecar, no unredacted copy, no temp copy.
+  The exception is a guide (Guide Builder): its `.crispguide` file and its working copy keep each
+  step's screenshot and its editable markup, with every redaction burned into the screenshot.
 - Starting a newer version asks an older running copy to exit, over CrispShot's own message
   window. A copy older than 0.3, which does not understand the request, is ended with
   `TerminateProcess` after two seconds, but only when its exe has the same file name and a lower
   file version. See [Updating: taking over from an older copy](#updating-taking-over-from-an-older-copy).
 - No third-party runtime libraries. Only .NET Framework 4.8 in-box assemblies and Windows APIs.
 - Test status: built and unit-tested on Linux and on a GitHub-hosted Windows Server 2025 runner.
-  On that runner the app's built-in self-test (36 checks) passes on a real desktop, including MP4
-  and GIF recording, scrolling capture, OCR, the selection overlay and the editor's exported
+  On that runner the app's built-in self-test (52 checks) passes on a real desktop, including the Guide
+  Builder, MP4 and GIF recording, scrolling capture, OCR, the selection overlay and the editor's exported
   image. Not yet confirmed on a physical laptop, on mixed-DPI multi-monitor setups, under
   corporate endpoint protection, on Windows 10, or on ARM64.
 
@@ -63,7 +71,11 @@ CrispShot runs as a tray icon. On a global shortcut or a tray menu choice it can
 - capture a long page by scrolling the window under the selection and stitching the frames;
 - recognise text in a region with the Windows built-in OCR engine (`Windows.Media.Ocr`) and copy
   it to the clipboard;
-- show an image as an always-on-top "pinned" window.
+- show an image as an always-on-top "pinned" window;
+- record a task as a guide (Guide Builder): one screenshot per step, taken on a shortcut or, when
+  the user switches it on for that guide, on every mouse click; edit it; check it for sensitive
+  text with the same OCR engine; save it as a `.crispguide` file; and export it as Word,
+  PowerPoint, a web page, Markdown, or rich text on the clipboard.
 
 Nothing is captured unless the user starts a capture with a shortcut, the tray icon or the command
 line.
@@ -83,7 +95,8 @@ Captured content goes only where the user's action or settings send it:
 |---|---|---|
 | Clipboard | After each screenshot (setting **Copy to clipboard**, on by default); on Copy (or Enter) in the main window, preview or pin; after text grab (setting **Copy text automatically**, on by default); "Copy file" for recordings (as a file drop); the overlay's colour picker (a `#RRGGBB` string). | Standard clipboard. Images are placed as a 32-bit device-independent bitmap (`CF_DIB`, built directly from the pixels with opaque alpha) plus a `PNG` stream, copied into the clipboard so they survive CrispShot exiting. If the user has turned on Windows clipboard history or cloud clipboard, Windows handles that copy; CrispShot does not set the clipboard formats that opt out of clipboard history. |
 | Captures folder | After each screenshot (setting **Save to file**, on by default); every finished recording. | Default `Pictures\CrispShot\<yyyy>-<MM>`. See the OneDrive caveat in [Known limitations](#known-limitations-and-caveats). |
-| A file the user chooses | Save as in the main window, preview or pin window. | Standard Save dialog. |
+| A file the user chooses | Save as in the main window, preview or pin window; Save for a guide (`.crispguide`); Export of a guide (`.docx`, `.pptx`, `.html`, or a folder with `guide.md` and `images/`). | Standard Save dialog. Exports are local files only: nothing is uploaded or shared by CrispShot. Every exported picture is flattened, so redactions are final. With **Open the file after export** (on by default) the file is opened in the app Windows associates with it. |
+| Clipboard (guides) | "Copy for Word or Outlook" in the Guide view. | Rich text (`CF_RTF`, pictures embedded as PNG) plus plain text. |
 | Another app | Only when the user drags the preview into it, or pastes. | The drag provides a PNG file path (the saved capture, or a copy in the temp folder). |
 | Log file | Always, for events and errors. | Contains timings, sizes, counts, error messages and file paths. By design it does not contain window titles, clipboard contents, recognised text or image content (`src/CrispShot/Platform/Log.cs`). File paths include the Windows user name and, if the user put `{title}` in the file name pattern, a window title. |
 
@@ -94,6 +107,30 @@ file name pattern. The default pattern uses neither.
 Text recognition uses `Windows.Media.Ocr`, the on-device engine that ships with Windows, called
 through reflection (see [Windows Runtime](#windows-runtime-ocr)). CrispShot passes it the selected
 pixels and receives text; no other component is involved.
+
+### Guide Builder: Raw Input, UI Automation and OCR
+
+- **Raw Input (mouse buttons only).** What: `RegisterRawInputDevices` for usage page 1, usage 2
+  (the mouse) with `RIDEV_INPUTSINK`, delivered to a hidden, zero-size window of CrispShot's
+  own; `GetRawInputData` reads the report and only the button-down flags are used. Movement and
+  the wheel are ignored; the keyboard is never registered. When: only while a guide is being
+  recorded with **Capture a step on every mouse click** switched on (off by default, and off
+  again for every new guide); the registration is removed (`RIDEV_REMOVE`) when the recording
+  pauses or finishes. Why: so a step is captured at the moment of the click, before the clicked
+  app reacts. Raw Input is a notification: it cannot block, change or inject input, and it is not
+  a hook. Clicks on CrispShot's own windows are ignored. Source: `Features/Guides/GuideRawMouse.cs`
+  (the whole mechanism, in one small file) and `Core/Guides/ClickCapture.cs`.
+- **UI Automation.** When a guide step is captured, CrispShot asks UI Automation
+  (`AutomationElement.FromPoint`, in-box `UIAutomationClient`) for the name and control type of the
+  control under the pointer, off the UI thread with a 400 ms limit, to write a step title such as
+  "Click **Save**." It reads nothing else from the other app, and the window title and process
+  name it also notes are used only while recording and never saved. Source:
+  `Features/Guides/StepTargetResolver.cs`.
+- **OCR over step images.** When UI Automation gives no name, a small area of the step image
+  around the click is recognised to find the nearest word. "Check for sensitive data" recognises
+  the text of every step image, on a background thread, to find email addresses, phone numbers,
+  long numbers and the user's always-hide words. Both use the same on-device engine as text grab.
+- None of these names, titles or recognised texts are written to the log.
 
 ## Where it writes
 
@@ -107,7 +144,9 @@ These are all the locations CrispShot writes to in normal use. They come from
 
 | Location | Contents | Written when |
 |---|---|---|
-| Captures folder: setting `Capture.SaveFolder`; empty (default) means `Pictures\CrispShot`, following a redirected Pictures folder. Monthly subfolder `<yyyy>-<MM>` unless `Capture.MonthlySubfolders` is off. A relative path is resolved against the exe's folder; environment variables are expanded. | Screenshots (`Screenshot <date> <time>.png` or `.jpg` by default) and recordings (`Recording <date> <time>.mp4` or `.gif`). Images are written to a hidden `.<guid>.tmp` file in the same folder and then renamed. | Every screenshot when **Save to file** is on; every finished recording; the flattened, marked-up image written back over the item's file when the user switches to another item, copies, minimises the main window, exits, or presses Save. The same write-back applies to an image the user opened from another folder. A pasted image that leaves the in-memory set (more than 12 items or about 300 MB) is saved here as a new screenshot when **Save to file** is on. |
+| Captures folder: setting `Capture.SaveFolder`; empty (default) means `Pictures\CrispShot`, following a redirected Pictures folder. Monthly subfolder `<yyyy>-<MM>` unless `Capture.MonthlySubfolders` is off. A relative path is resolved against the exe's folder; environment variables are expanded. | Screenshots (`Screenshot <date> <time>.png` or `.jpg` by default) and recordings (`Recording <date> <time>.mp4` or `.gif`). Images are written to a hidden `.<guid>.tmp` file in the same folder and then renamed. | Every screenshot when **Save to file** is on; every finished recording; the flattened, marked-up image written back over the item's file when the user switches to another item, copies, minimises the main window, exits, or presses Save. An image the user opened from outside the captures folder is never written automatically: only Save or Save as write it, and markup that was not saved when the image leaves the in-memory set or the app exits is saved here as a new file (the original is left unchanged). A pasted image that leaves the in-memory set (more than 12 items or about 300 MB) is saved here as a new screenshot when **Save to file** is on. |
+| `<captures folder>\Guides\*.crispguide` (default for guides; the user can choose any folder) | A zip with `guide.json` (title, mode, step titles and descriptions, times, test evidence fields, the guide's always-hide words), `steps/NNN.png` (each step's screenshot with every redaction burned in) and `steps/NNN.annotations.json` (the other markup, still editable). No window titles or app names. | On Save in the Guide view. A finished recording opens in the Guide view unsaved; when another guide is opened while one has unsaved changes, the open one is saved here first so nothing is lost. |
+| `%LOCALAPPDATA%\CrispShot\guides\<id>.crispguide` and `<id>.crispguide.origin` | The working copy of the guide that is open, in the same format as a saved guide (redactions burned in), and the path of the file it was opened from, if any. | About two seconds after each change while a guide is open, and at exit. Removed when the guide is closed, or after it is recovered or discarded at the next start. |
 | `%APPDATA%\CrispShot\settings.json` | Preferences only: switches, numbers, hotkey bindings, the last colour and size per editor tool, the OCR language tag, the captures folder path. No captured content. | Shortly after a setting changes, and on exit. Written to `settings.json.<ticks>.tmp` and then swapped in (`File.Replace`). |
 | `%APPDATA%\CrispShot\settings.json.bad` | A copy of a settings file that could not be parsed. | Only when the settings file is corrupt. |
 | `settings.json` next to `CrispShot.exe` (portable mode) | Same as above. Used instead of `%APPDATA%` only if this file already exists; CrispShot never creates it. | Same as above. |
@@ -153,11 +192,12 @@ the startup repair in `Shell/AppHost.cs`, both skipped in self-test mode.
 | The Start menu shortcut `CrispShot.lnk` (exists, target, AppUserModelID) | Show the real Show in Start menu state; repair it when the exe has moved. | `Platform/StartMenuShortcut.cs` |
 | The captures folder and its first level of subfolders (file names, dates, and small decoded thumbnails of the 8 newest images) | The main window's Recent captures row. Nothing is logged about the files. | `Features/Home/RecentCaptureLoader.cs` |
 | Monitor layout and DPI; free disk space of the recording folders | Placement and scaling; stop recording below 200 MB free. | `Platform/Monitors.cs`, `Features/Recording/RecordingSession.cs` |
-| Installed OCR languages | Text grab. | `Features/Ocr/WindowsOcr.cs` |
+| Installed OCR languages | Text grab, guide step titles, the sensitive data check. | `Features/Ocr/WindowsOcr.cs` |
+| Mouse button presses anywhere on the desktop (Raw Input), the name and control type of the control under the pointer (UI Automation), and the title and process name of the window under it | Only while a guide is being recorded: button presses only with **Capture a step on every mouse click** on; the control name for the step title. Never the keyboard, never typed text. Not logged. | `Features/Guides/GuideRawMouse.cs`, `Features/Guides/StepTargetResolver.cs`, `Features/Guides/GuideController.cs` |
 
 ## Windows APIs used
 
-This list was generated from every `[DllImport]` and `[ComImport]` declaration in `src/` (93
+This list was generated from every `[DllImport]` and `[ComImport]` declaration in `src/` (105
 `DllImport` declarations). To regenerate it: `grep -rn "DllImport\|ComImport" src`. All calls are
 made from the CrispShot process on its own behalf; none targets another process except where noted.
 
@@ -173,6 +213,7 @@ made from the CrispShot process on its own behalf; none targets another process 
 | user32 | `SetWindowPos`, `SetWindowLong`, `ShowWindow`, `SetWindowDisplayAffinity`, `PostMessage` | CrispShot's own windows only: placement in physical pixels, no-activate style, hiding, excluding its own transient windows from capture (`WDA_EXCLUDEFROMCAPTURE`), closing the tray menu. |
 | user32 | `SetForegroundWindow` | Bringing the overlay and tray menu forward; giving focus back to the previously active window after the overlay closes; in the Page Down / Down arrow scrolling method, refocusing the window being captured. |
 | user32 | `FindWindowEx`, `SendMessageTimeout`, `AllowSetForegroundWindow`, `GetWindowThreadProcessId` | A second instance forwarding its command line, or a handover request, to the first (`WM_COPYDATA` to CrispShot's own message window); finding the running copy's process. |
+| user32 | `RegisterRawInputDevices`, `GetRegisteredRawInputDevices`, `GetRawInputData` (in `Features/Guides/GuideRawMouse.cs`); `GetDoubleClickTime` (in `Features/Guides/GuideController.cs`) | Guide Builder, only while a guide is recorded with automatic click capture on: mouse button-down events (usage page 1, usage 2; never the keyboard), and removing the registration when the recording pauses or finishes; the system double-click time, so a double-click is one step. See [Guide Builder](#guide-builder-raw-input-ui-automation-and-ocr). |
 | user32 | `SendInput`, `SetCursorPos`, `MapVirtualKey` | Scrolling capture only: mouse-wheel or Page Down / Down arrow input, pointer parked in the capture area and restored afterwards. `Features/Scrolling/ScrollDrivers.cs`. |
 | user32 | `EnumThreadWindows`, `GetClassName`, `PostMessage` (in `Features/Settings/SettingsSelfTestSupport.cs`) | Self-test only: closing a dialog of CrispShot's own UI thread if a test leaves one open. |
 | gdi32 | `BitBlt`, `CreateCompatibleDC`, `CreateDIBSection`, `SelectObject`, `DeleteDC`, `DeleteObject`, `GdiFlush` | Screen capture and the overlay surface. |
@@ -294,7 +335,7 @@ process's memory.
 | Claim | How it is achieved | Enforced by |
 |---|---|---|
 | No network access of any kind: no HTTP, sockets, uploads, update checks or telemetry. | No networking code is written; no networking assembly is referenced. Media Foundation starts with `MFSTARTUP_NOSOCKET`. | Guard tests on the built exe (below). |
-| No keyboard or mouse hooks. | Global shortcuts use `RegisterHotKey`; the shortcut editor in Settings records keys from normal key events of its own focused window. The word "hook" in the source refers to WPF `HwndSource.AddHook`, which is a window procedure for CrispShot's own windows. | Guard test (no `SetWindowsHookEx` import). |
+| No keyboard or mouse hooks; never sees typing. | Global shortcuts use `RegisterHotKey`; the shortcut editor in Settings records keys from normal key events of its own focused window. The word "hook" in the source refers to WPF `HwndSource.AddHook`, which is a window procedure for CrispShot's own windows. Mouse button events through Raw Input are received only while a guide is recorded with automatic click capture switched on; the keyboard is never registered. | Guard test (no `SetWindowsHookEx` import); unit test of the Raw Input registration (mouse only). |
 | No elevation. | Manifest `requestedExecutionLevel level="asInvoker" uiAccess="false"` (`src/CrispShot/app.manifest`). No `runas`. | Review. |
 | No drivers, services, scheduled tasks, code injection, or reading other processes' memory. | None of the APIs that would do this are declared (no `WriteProcessMemory`, `CreateRemoteThread`, `ReadProcessMemory`, `LoadLibrary`, service or task APIs). `OpenProcess` asks for `PROCESS_QUERY_LIMITED_INFORMATION` (with `SYNCHRONIZE` for the running CrispShot copy), and for `PROCESS_TERMINATE` only to end an older CrispShot copy as described below. | Review of the API list above. |
 | Never ends a process other than an older copy of itself. | `TerminateProcess` is called from one place, `Shell/Takeover.cs`, under the conditions in [Updating](#updating-taking-over-from-an-older-copy). | Review; unit tests of `Core/Instances/TakeoverPolicy.cs`. |
@@ -450,8 +491,15 @@ for tests only `Microsoft.NET.Test.Sdk` 18.12.0, `xunit` 2.9.3 and `xunit.runner
   window a command line, as a second instance does. The accepted commands are limited to starting
   a capture, recording or text grab, opening Settings, opening an image file in the main window, and
   showing the main window; self-test mode cannot be triggered this way.
+- **Guide exports have not been opened in Microsoft Word or PowerPoint by the test suite.** The
+  `.docx` and `.pptx` files are written by CrispShot itself; CI opens every sample with
+  `python-docx` and `python-pptx` and checks the package structure and the paragraph, image and
+  slide counts, which is a strong but not complete substitute.
+- **The sensitive data check is best effort.** It reads text with OCR and can miss text (small,
+  rotated, low-contrast or stylised) or flag harmless text. The panel says so; the user must
+  review every step before sharing.
 - **Not yet tested on real hardware.** Verification so far is unit tests on Linux and Windows and
-  the self-test (36 checks, all passing, including MP4 and GIF recording, scrolling capture, OCR,
+  the self-test (52 checks, all passing, including MP4 and GIF recording, scrolling capture, OCR,
   the overlay and the editor export) on a GitHub-hosted Windows Server 2025 runner. Behaviour on
   physical laptops, mixed-DPI multi-monitor setups, ARM64 devices, Windows 10, and under corporate
   endpoint protection or application control has not been confirmed.

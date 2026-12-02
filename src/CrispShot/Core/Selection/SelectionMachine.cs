@@ -209,7 +209,7 @@ public sealed class SelectionMachine
                 if (Phase == SelectionPhase.Dragging) SpaceHeld = true;
                 return null;
             case OverlayKey.C:
-                Finish(SelectionOutcome.CopyColor, RectI.Empty, -1);
+                // Copies the colour without ending the selection; the overlay does the copying.
                 return null;
             case OverlayKey.Tab:
                 if (Options.AllowModeSwitch) Mode = NextMode(shift ? -1 : 1);

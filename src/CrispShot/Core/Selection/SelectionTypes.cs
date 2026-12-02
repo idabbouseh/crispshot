@@ -14,7 +14,7 @@ public enum SelectionPhase
     Dragging,
     /// <summary>A selection exists and stays editable (handles, move, nudge) until Enter.</summary>
     Adjusting,
-    /// <summary>Committed, cancelled or colour copied: see <see cref="SelectionMachine.Outcome"/>.</summary>
+    /// <summary>Committed or cancelled: see <see cref="SelectionMachine.Outcome"/>.</summary>
     Done,
 }
 
@@ -26,4 +26,4 @@ public enum OverlayKey { Escape, Enter, Space, Tab, Left, Up, Right, Down, C, E,
 /// <summary>Part of a selection under the pointer in adjust mode.</summary>
 public enum HandleKind { None, Move, TopLeft, Top, TopRight, Right, BottomRight, Bottom, BottomLeft, Left }
 
-public enum SelectionOutcome { None, Commit, Cancel, CopyColor }
+public enum SelectionOutcome { None, Commit, Cancel }

@@ -138,15 +138,6 @@ internal sealed class OverlayRegionSelector : IRegionSelector, IDisposable
                 Log.Info("Selected " + machine.Result.Width + "x" + machine.Result.Height + (window != null ? " (a window)" : "") +
                          " in mode " + machine.Mode + ".");
                 return new SelectionResult(machine.Result, ToSelectionMode(machine.Mode), frozen, bounds, window);
-            case SelectionOutcome.CopyColor:
-                var p = machine.Cursor;
-                string hex = OverlayText.Color(frozen.GetPixel(p.X - bounds.X, p.Y - bounds.Y));
-                _services.Guard("Copying the colour", () =>
-                {
-                    ClipboardService.SetText(hex);
-                    _services.Toasts.ShowMessage("Colour copied", hex + " is on the clipboard.", ToastKind.Success);
-                });
-                return null;
             default:
                 return null;
         }

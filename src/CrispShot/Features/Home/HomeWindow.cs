@@ -15,6 +15,7 @@ using System.Windows.Media.Imaging;
 using CrispShot.Core.Imaging;
 using CrispShot.Core.Naming;
 using CrispShot.Features.Editor;
+using CrispShot.Features.Guides;
 using CrispShot.Features.Settings;
 using CrispShot.Features.Toast;
 using CrispShot.Platform;
@@ -26,8 +27,9 @@ namespace CrispShot.Features.Home;
 /// <summary>One thumbnail in the Recent row: an item of this run, or a file from the captures folder.</summary>
 internal sealed class RecentEntry
 {
-    public RecentEntry(WorkspaceItem? item, string? path, BitmapSource? thumbnail, bool isRecording)
+    public RecentEntry(WorkspaceItem? item, string? path, BitmapSource? thumbnail, bool isRecording, bool isGuide = false)
     {
+        IsGuide = isGuide;
         Item = item;
         Path = path;
         Thumbnail = thumbnail;
@@ -38,6 +40,8 @@ internal sealed class RecentEntry
     public string? Path { get; }
     public BitmapSource? Thumbnail { get; }
     public bool IsRecording { get; }
+    /// <summary>The open guide (shown first while one is open).</summary>
+    public bool IsGuide { get; }
     public string Name => Item?.Name ?? System.IO.Path.GetFileName(Path ?? "");
 }
 
@@ -60,6 +64,10 @@ internal sealed class HomeWindow : FluentWindow
     private readonly Workspace _workspace;
     private readonly HomeSidebar _sidebar;
     private readonly InfoBar _startMenuOffer;
+    private readonly InfoBar _recoverOffer;
+    private readonly GuideHost? _guides;
+    private readonly GuideView? _guideView;
+    private readonly Border _recentFrame;
     private readonly EditorView _editor;
     private readonly FrameworkElement _empty;
     private readonly TextBlock _emptyText;
@@ -114,7 +122,31 @@ internal sealed class HomeWindow : FluentWindow
         add.Click += (_, _) => AcceptStartMenuOffer();
         _startMenuOffer.Content = add;
         _startMenuOffer.Closed += (_, _) => DismissStartMenuOffer();
-        pane.Children.Add(_startMenuOffer);
+        _recoverOffer = new InfoBar
+        {
+            Severity = InfoBarSeverity.Warning,
+            Title = "Recover your guide?",
+            Message = "A guide was still open when " + AppInfo.Name + " last closed. Its working copy has your latest changes.",
+            IsClosable = false,
+            Margin = new Thickness(12, 12, 12, 0),
+        };
+        var recoverButtons = new StackPanel { Orientation = Orientation.Horizontal };
+        var recover = Ui.Button("Recover", null, "AccentButtonStyle");
+        recover.Click += (_, _) => _services.Guard("Recovering the guide", RecoverGuide);
+        var discard = Ui.Button("Discard");
+        discard.Margin = new Thickness(8, 0, 0, 0);
+        discard.Click += (_, _) => _services.Guard("Discarding the guide", () =>
+        {
+            _guides?.DiscardRecoverable();
+            UpdateRecoverOffer();
+        });
+        recoverButtons.Children.Add(recover);
+        recoverButtons.Children.Add(discard);
+        _recoverOffer.Content = recoverButtons;
+        var offers = new StackPanel();
+        offers.Children.Add(_startMenuOffer);
+        offers.Children.Add(_recoverOffer);
+        pane.Children.Add(offers);
 
         var content = new Grid();
         Grid.SetRow(content, 1);
@@ -123,11 +155,18 @@ internal sealed class HomeWindow : FluentWindow
         _editor.MinimizeRequested += (_, _) => Minimize();
         _editor.Copied += (_, _) => _workspace.FlushCurrent();
         _editor.Saved += (_, _) => OnEditorSaved();
+        _editor.ImageMenuProvider = CaptureMenu;
         content.Children.Add(_editor);
         (_empty, _emptyText) = EmptyState();
         content.Children.Add(_empty);
         _recording = new Grid { Visibility = Visibility.Collapsed, Margin = new Thickness(24) };
         content.Children.Add(_recording);
+        _guides = services.GuideWorkspace as GuideHost;
+        if (_guides != null)
+        {
+            _guideView = new GuideView(services, _guides) { Visibility = Visibility.Collapsed };
+            content.Children.Add(_guideView);
+        }
 
         var recent = new StackPanel { Margin = new Thickness(12, 8, 12, 8) };
         var header = Ui.Text("Recent", "CaptionSecondaryTextStyle");
@@ -148,19 +187,21 @@ internal sealed class HomeWindow : FluentWindow
         _recentEmpty.Margin = new Thickness(4, 4, 0, 4);
         _recentEmpty.Height = ThumbHeight + 8;
         recent.Children.Add(_recentEmpty);
-        var recentFrame = new Border { Child = recent, BorderThickness = new Thickness(0, 1, 0, 0) };
-        recentFrame.SetResourceReference(Border.BorderBrushProperty, "StrokeBrush");
-        recentFrame.SetResourceReference(Border.BackgroundProperty, "SurfaceAltBrush");
-        Grid.SetRow(recentFrame, 2);
-        pane.Children.Add(recentFrame);
+        _recentFrame = new Border { Child = recent, BorderThickness = new Thickness(0, 1, 0, 0) };
+        _recentFrame.SetResourceReference(Border.BorderBrushProperty, "StrokeBrush");
+        _recentFrame.SetResourceReference(Border.BackgroundProperty, "SurfaceAltBrush");
+        Grid.SetRow(_recentFrame, 2);
+        pane.Children.Add(_recentFrame);
         Content = root;
 
         UpdateStartMenuOffer();
+        UpdateRecoverOffer();
         UpdateEmptyText();
         ShowCurrent();
         _services.HotkeysChanged += OnHotkeysChanged;
         _services.Store.Changed += OnSettingsChanged;
         _workspace.Changed += OnWorkspaceChanged;
+        if (_guides != null) _guides.StateChanged += OnGuideChanged;
         SourceInitialized += (_, _) => HomeNative.DisableTransitions(new WindowInteropHelper(this).Handle);
         IsVisibleChanged += (_, _) =>
         {
@@ -180,13 +221,16 @@ internal sealed class HomeWindow : FluentWindow
         Drop += OnDrop;
         Loaded += (_, _) =>
         {
-            if (_workspace.Current?.Session != null) _editor.FocusCanvas();
+            if (GuideShown) _guideView!.Steps.Focus();
+            else if (_workspace.Current?.Session != null) _editor.FocusCanvas();
             else Tiles.FirstOrDefault()?.Focus();
         };
         Closing += OnClosingWindow;
         Closed += (_, _) =>
         {
             _editor.Attach(null);
+            _guideView?.Detach();
+            if (_guides != null) _guides.StateChanged -= OnGuideChanged;
             _services.HotkeysChanged -= OnHotkeysChanged;
             _services.Store.Changed -= OnSettingsChanged;
             _workspace.Changed -= OnWorkspaceChanged;
@@ -205,6 +249,14 @@ internal sealed class HomeWindow : FluentWindow
     internal EditorView Editor => _editor;
 
     internal bool EmptyStateShown => _empty.Visibility == Visibility.Visible;
+
+    /// <summary>The Guide view, when the Guide module is installed.</summary>
+    internal GuideView? GuideView => _guideView;
+
+    /// <summary>The right pane shows the open guide.</summary>
+    internal bool GuideShown => _guides?.Shown == true && _guides.Current != null && _guideView != null;
+
+    internal InfoBar RecoverOffer => _recoverOffer;
 
     internal bool RecordingShown => _recording.Visibility == Visibility.Visible;
 
@@ -234,7 +286,7 @@ internal sealed class HomeWindow : FluentWindow
             Topmost = true;
             Topmost = false;
         }
-        if (_workspace.Current?.Session != null) _editor.FocusCanvas();
+        if (!GuideShown && _workspace.Current?.Session != null) _editor.FocusCanvas();
     }
 
     /// <summary>Minimises the window (Esc, or Enter with "Minimise after copy").</summary>
@@ -301,22 +353,40 @@ internal sealed class HomeWindow : FluentWindow
         ShowRecent();
     });
 
+    private void OnGuideChanged(object? sender, EventArgs e) => _services.Guard("Updating the main window", () =>
+    {
+        ShowCurrent();
+        ShowRecent();
+        UpdateRecoverOffer();
+    });
+
     private void ShowCurrent()
     {
-        var item = _workspace.Current;
+        bool guide = GuideShown;
+        if (_guideView != null) _guideView.Visibility = guide ? Visibility.Visible : Visibility.Collapsed;
+        // The guide has its own list of steps; the Recent row (with the guide first) comes back with an image.
+        _recentFrame.Visibility = guide ? Visibility.Collapsed : Visibility.Visible;
+        var item = guide ? null : _workspace.Current;
         bool image = item?.Session != null;
         bool recording = item?.IsRecording == true;
         _editor.Attach(image ? item!.Session : null);
         _editor.Visibility = image ? Visibility.Visible : Visibility.Collapsed;
         _recording.Visibility = recording ? Visibility.Visible : Visibility.Collapsed;
-        _empty.Visibility = !image && !recording ? Visibility.Visible : Visibility.Collapsed;
+        _empty.Visibility = !image && !recording && !guide ? Visibility.Visible : Visibility.Collapsed;
         if (recording) BuildRecordingPanel(item!);
     }
 
     private void OnEditorSaved()
     {
         var item = _workspace.Current;
-        if (item?.Session != null && item.FilePath != item.Session.FilePath) item.FilePath = item.Session.FilePath;
+        if (item?.Session != null && item.FilePath != item.Session.FilePath)
+        {
+            // Save as: the new file holds the markup. Whether it may be written automatically
+            // from now on depends on where it is.
+            item.FilePath = item.Session.FilePath;
+            item.OwnsFile = item.FilePath != null && _workspace.IsCaptureFile(item.FilePath);
+            item.Session.ChangedSinceWrite = false;
+        }
         if (item?.Session != null) _workspace.FlushCurrent();
         ShowRecent();
     }
@@ -442,6 +512,7 @@ internal sealed class HomeWindow : FluentWindow
     internal IReadOnlyList<RecentEntry> RecentEntries()
     {
         var list = _workspace.Items.Select(i => new RecentEntry(i, i.FilePath, i.Thumbnail, i.IsRecording)).ToList();
+        if (_guides?.Current is GuideDocument doc) list.Insert(0, new RecentEntry(null, doc.FilePath, null, isRecording: false, isGuide: true));
         foreach (var f in _folderItems)
         {
             if (_workspace.Find(f.Path) != null) continue;
@@ -465,6 +536,7 @@ internal sealed class HomeWindow : FluentWindow
 
     private Button RecentButton(RecentEntry entry)
     {
+        if (entry.IsGuide) return GuideButton();
         double height = _thumbHeight, k = height / ThumbHeight;
         double width = height * 16 / 9;
         if (entry.Thumbnail != null && entry.Thumbnail.PixelHeight > 0)
@@ -536,6 +608,47 @@ internal sealed class HomeWindow : FluentWindow
         return button;
     }
 
+    /// <summary>The open guide in the Recent row: a document tile with its title.</summary>
+    private Button GuideButton()
+    {
+        var doc = _guides!.Current!;
+        string title = doc.Guide.Title.Trim().Length > 0 ? doc.Guide.Title.Trim() : "Untitled guide";
+        double height = _thumbHeight;
+        var box = new StackPanel { Width = Math.Round(height * 4 / 3), Height = height, VerticalAlignment = VerticalAlignment.Center };
+        var glyph = Ui.Icon(Glyphs.Document, "AccentTextBrush");
+        glyph.FontSize = 28;
+        glyph.HorizontalAlignment = HorizontalAlignment.Center;
+        glyph.Margin = new Thickness(0, height / 2 - 30, 0, 6);
+        box.Children.Add(glyph);
+        var name = Ui.Text(title, "CaptionTextStyle");
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        name.HorizontalAlignment = HorizontalAlignment.Center;
+        name.Margin = new Thickness(6, 0, 6, 0);
+        box.Children.Add(name);
+        var frame = new Border { Child = box, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), Padding = new Thickness(1) };
+        frame.SetResourceReference(Border.BorderBrushProperty, "StrokeBrush");
+        frame.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
+        var button = new Button { Content = frame, Padding = new Thickness(3), Margin = new Thickness(0, 0, 6, 0), ToolTip = "Guide: " + title, Tag = new RecentEntry(null, doc.FilePath, null, false, isGuide: true) };
+        button.SetResourceReference(StyleProperty, "SubtleButtonStyle");
+        AutomationProperties.SetName(button, "Guide: " + title + ", open");
+        AutomationProperties.SetHelpText(button, "Shows the guide.");
+        button.Click += (_, _) => _services.Guard("Showing the guide", () => _guides.Show());
+        return button;
+    }
+
+    private void UpdateRecoverOffer()
+    {
+        _recoverOffer.IsOpen = _guides != null && _guides.Current == null && _guides.Recoverable().Count > 0;
+    }
+
+    private void RecoverGuide()
+    {
+        var files = _guides?.Recoverable();
+        if (files == null || files.Count == 0) return;
+        _recoverOffer.IsOpen = false;
+        _ = _guides!.RecoverAsync(files[0]);
+    }
+
     private void Open(RecentEntry entry)
     {
         if (entry.Item != null)
@@ -602,9 +715,44 @@ internal sealed class HomeWindow : FluentWindow
         });
     }
 
-    private MenuItem MenuItem(string header, string glyph, Action action)
+    /// <summary>
+    /// The menu on the open capture (right-click the image): the toolbar's Copy, Save as and Pin,
+    /// then Recent's Show in folder and Delete. Null when no image is open.
+    /// </summary>
+    internal ContextMenu? CaptureMenu()
     {
-        var item = new MenuItem { Header = header, Icon = glyph };
+        var item = _workspace.Current;
+        if (item?.Session == null || GuideShown) return null;
+        var entry = new RecentEntry(item, item.FilePath, item.Thumbnail, item.IsRecording);
+        var menu = new ContextMenu();
+        menu.Items.Add(MenuItem("Copy", Glyphs.Copy, () => _editor.Copy(minimizeAfter: false), "Ctrl+C"));
+        menu.Items.Add(MenuItem("Save as\u2026", Glyphs.SaveAs, _editor.SaveAs, "Ctrl+Shift+S"));
+        menu.Items.Add(MenuItem("Pin", Glyphs.Pin, _editor.Pin));
+        string? path = item.FilePath;
+        var folder = MenuItem("Show in folder", Glyphs.FolderOpen, () => Paths.RevealInExplorer(path!));
+        // An unsaved capture (pasted, saving off, or its file still being written) has no folder.
+        folder.IsEnabled = path != null;
+        menu.Items.Add(folder);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuItem("Delete", Glyphs.Delete, () => DeleteAndShowNext(entry)));
+        return menu;
+    }
+
+    /// <summary>Recent's Delete for the open capture, then shows the next one in the Recent row
+    /// (else the one before it), or the empty state when none is left.</summary>
+    internal void DeleteAndShowNext(RecentEntry entry)
+    {
+        var entries = RecentEntries().Where(e => !e.IsGuide).ToList();
+        int index = entries.FindIndex(e => ReferenceEquals(e.Item, entry.Item));
+        RecentEntry? next = index < 0 ? null : index + 1 < entries.Count ? entries[index + 1] : index > 0 ? entries[index - 1] : null;
+        Delete(entry);
+        if (next == null || _workspace.Current != null || (entry.Item != null && _workspace.Items.Contains(entry.Item))) return;
+        _services.Guard("Opening the capture", () => Open(next));
+    }
+
+    private MenuItem MenuItem(string header, string glyph, Action action, string? gesture = null)
+    {
+        var item = new MenuItem { Header = header, Icon = glyph, InputGestureText = gesture ?? "" };
         item.Click += (_, _) => _services.Guard(header, action);
         return item;
     }
@@ -632,7 +780,7 @@ internal sealed class HomeWindow : FluentWindow
         var files = DroppedImages(e);
         if (files.Count == 0) return;
         e.Handled = true;
-        foreach (var f in files) _services.Guard("Opening the image", () => _services.Editor.OpenFile(f));
+        foreach (var f in files) _services.Guard("Opening the file", () => _services.Editor.OpenFile(f));
     }
 
     private static List<string> DroppedImages(DragEventArgs e)
@@ -641,7 +789,11 @@ internal sealed class HomeWindow : FluentWindow
         if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return list;
         if (e.Data.GetData(DataFormats.FileDrop) is string[] files)
         {
-            foreach (var f in files) if (ImageCodec.IsSupportedImageFile(f) && File.Exists(f)) list.Add(f);
+            foreach (var f in files)
+            {
+                bool guide = string.Equals(Path.GetExtension(f), Core.Guides.GuidePackage.Extension, StringComparison.OrdinalIgnoreCase);
+                if ((guide || ImageCodec.IsSupportedImageFile(f)) && File.Exists(f)) list.Add(f);
+            }
         }
         return list;
     }

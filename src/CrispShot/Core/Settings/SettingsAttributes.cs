@@ -13,6 +13,8 @@ public enum SettingKind
     Slider,
     Number,
     Text,
+    /// <summary>Several lines of free text (a list, one item per line).</summary>
+    MultilineText,
     FolderPath,
     /// <summary>Stored but not shown (internal state such as FirstRunDone).</summary>
     Hidden,

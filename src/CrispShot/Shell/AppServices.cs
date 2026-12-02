@@ -32,6 +32,7 @@ public sealed class AppServices
         Pins = unavailable;
         SettingsUi = unavailable;
         MainWindow = new TrayOnlyMainWindow(this);
+        GuideWorkspace = new SavingGuideWorkspace(this);
         Current = this;
     }
 
@@ -55,6 +56,7 @@ public sealed class AppServices
     public IPinService Pins { get; set; }
     public ISettingsUi SettingsUi { get; set; }
     public IMainWindowService MainWindow { get; set; }
+    public IGuideWorkspace GuideWorkspace { get; set; }
 
     /// <summary>True while the self-test harness runs the app.</summary>
     public bool IsSelfTest { get; internal set; }

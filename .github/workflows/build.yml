@@ -95,6 +95,21 @@ jobs:
         run: |
           $out = Join-Path $env:RUNNER_TEMP "selftest"
           $exe = (Resolve-Path .artifacts/bin/CrispShot/release/CrispShot.exe).Path
+          # The hosted runner's own console window can sit on top of the desktop and cover the
+          # windows the self-test captures from the screen. Minimise other apps' windows one by
+          # one (not "minimise all", which leaves the shell showing the desktop and keeps windows
+          # that are shown without activation off screen).
+          try {
+            Add-Type -Namespace Native -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);'
+            Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -ne 'explorer' } | ForEach-Object {
+              if ([Native.Win]::IsWindowVisible($_.MainWindowHandle)) {
+                [void][Native.Win]::ShowWindow($_.MainWindowHandle, 6)
+                Write-Host "Minimised a window of $($_.ProcessName)"
+              }
+            }
+            Start-Sleep -Seconds 1
+          }
+          catch { Write-Warning "Could not minimise other apps' windows: $_" }
           $p = Start-Process -FilePath $exe -ArgumentList @("--selftest", "`"$out`"") -Wait -PassThru
           Write-Host "Self-test exit code: $($p.ExitCode)"
           if (Test-Path "$out/report.md") {
@@ -105,7 +120,38 @@ jobs:
           }
           else { "Self-test wrote no report (exit code $($p.ExitCode))." | Add-Content $env:GITHUB_STEP_SUMMARY }
           "dir=$out" | Add-Content $env:GITHUB_OUTPUT
-          exit $p.ExitCode
+          $code = $p.ExitCode
+          # The hosted runner's own windows sometimes cover the screen-capture checks, and which test
+          # it hits changes from run to run. Retry each failed test once, alone; a test that fails
+          # again still fails the build. Retries are listed in the summary.
+          if ($code -ne 0 -and (Test-Path "$out/report.md")) {
+            $failed = Select-String -Path "$out/report.md" -Pattern '^\| (\S+) \| \*\*(FAIL|TIMEOUT)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+            if ($failed) {
+              $code = 0
+              "### Retried once" | Add-Content $env:GITHUB_STEP_SUMMARY
+              foreach ($t in $failed) {
+                $rdir = Join-Path $env:RUNNER_TEMP "selftest-retry/$t"
+                $r = Start-Process -FilePath $exe -ArgumentList @("--selftest", "`"$rdir`"", "--filter", $t) -Wait -PassThru
+                $verdict = if ($r.ExitCode -eq 0) { "passed on retry" } else { "FAILED again"; $code = 1 }
+                Write-Host "Retry $t : $verdict"
+                "- $t : $verdict" | Add-Content $env:GITHUB_STEP_SUMMARY
+              }
+            }
+          }
+          exit $code
+
+      # The Guide Builder's Word and PowerPoint files are written by hand; open the ones the
+      # self-test exported with the real Office libraries and check their counts.
+      - name: Validate Office exports
+        if: ${{ !cancelled() && steps.selftest.outcome != 'skipped' }}
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "selftest/guide-exports"
+          if (-not (Test-Path $dir)) { Write-Error "The self-test exported no guide samples to $dir."; exit 1 }
+          python -m pip install --disable-pip-version-check --quiet "python-docx==1.2.0" "python-pptx==1.0.2"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/validate-office-exports.py $dir
+          exit $LASTEXITCODE
 
       - name: Upload exe
         if: always()

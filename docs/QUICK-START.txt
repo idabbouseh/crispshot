@@ -17,14 +17,15 @@ SHORTCUTS (to change them: "Change shortcuts" in the window)
   Shift+PrtScn       capture the monitor under the pointer
 
 WHILE SELECTING: drag a rectangle or click a window. Enter captures, Esc
-cancels. T grab text, R record, S scrolling capture, Tab cycles.
+cancels. T grab text, R record, S scrolling capture, Tab cycles. C copies
+the colour under the pointer (#RRGGBB) and keeps selecting.
 
 UPDATE: just start the new CrispShot.exe. It closes the old copy and takes
 its place, including Start with Windows. Then delete the old exe.
 
+GUIDES: "New guide" records a task step by step; edit, check and export it.
 Works fully offline: no uploads, no telemetry, no network updates.
 
 REMOVE: Settings, General, turn off Start with Windows and Show in Start menu;
-Exit from the tray menu; delete CrispShot.exe (and settings.json next to it,
-if present), then %APPDATA%\CrispShot and %LOCALAPPDATA%\CrispShot.
-Your captures stay in Pictures\CrispShot until you delete them.
+Exit from the tray menu; delete CrispShot.exe (and settings.json next to it),
+%APPDATA%\CrispShot and %LOCALAPPDATA%\CrispShot. Your captures are kept.

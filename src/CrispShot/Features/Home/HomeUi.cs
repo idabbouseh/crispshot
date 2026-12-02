@@ -1,10 +1,12 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using CrispShot.Core.Geometry;
 using CrispShot.Core.Imaging;
 using CrispShot.Core.Workspace;
+using CrispShot.Features.Guides;
 using CrispShot.Platform;
 using CrispShot.Shell;
 
@@ -24,7 +26,19 @@ internal sealed class HomeUi : IMainWindowService, IEditorService, IDisposable
     {
         _services = services;
         Workspace = new Workspace(services);
+        // Opening or switching to an image shows it instead of the guide (the guide stays open).
+        Workspace.Changed += (_, _) =>
+        {
+            if (ReferenceEquals(Workspace.Current, _lastCurrent)) return;
+            _lastCurrent = Workspace.Current;
+            if (Workspace.Current != null) Guides?.Hide();
+        };
     }
+
+    private WorkspaceItem? _lastCurrent;
+
+    /// <summary>The open guide's host (the Guide module installs it).</summary>
+    public GuideHost? Guides => _services.GuideWorkspace as GuideHost;
 
     public Workspace Workspace { get; }
 
@@ -56,6 +70,11 @@ internal sealed class HomeUi : IMainWindowService, IEditorService, IDisposable
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("No file given.", nameof(path));
         string full = Path.GetFullPath(path);
+        if (string.Equals(Path.GetExtension(full), Core.Guides.GuidePackage.Extension, StringComparison.OrdinalIgnoreCase) && Guides is { } guides)
+        {
+            _ = guides.OpenFileAsync(full);
+            return;
+        }
         var existing = Workspace.Find(full);
         if (existing != null && !existing.IsRecording)
         {
@@ -75,8 +94,14 @@ internal sealed class HomeUi : IMainWindowService, IEditorService, IDisposable
             _services.Toasts.ShowMessage("Could not open the image", "The file is missing, locked or not an image " + AppInfo.Name + " can read.", ToastKind.Error);
             return;
         }
-        Workspace.AddImage(image, full);
+        Workspace.AddImage(image, full, ownsFile: Workspace.IsCaptureFile(full));
         Show();
+    }
+
+    public Task HideAsync()
+    {
+        var window = Window;
+        return window != null && window.IsVisible ? window.HideCompletelyAsync() : Task.FromResult(true);
     }
 
     public void ShowRecording(string path, PixelBuffer? firstFrame)

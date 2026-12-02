@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using CrispShot.Core.Annotations;
 using CrispShot.Core.Geometry;
@@ -255,6 +256,78 @@ internal sealed class HomeKeysSelfTest : ISelfTest
             target.RaiseEvent(down);
         }
         ctx.DoEvents();
+    }
+}
+
+/// <summary>The menu on the open capture: Copy, Save as, Pin, Show in folder, a separator and
+/// Delete, in that order, with their shortcuts; Show in folder only for a saved capture. Delete
+/// removes the file and the Recent entry and shows the next capture.</summary>
+[SelfTestTimeout(60)]
+internal sealed class HomeCaptureMenuSelfTest : ISelfTest
+{
+    public string Name => "Home.CaptureMenu";
+
+    public void Run(SelfTestContext ctx)
+    {
+        var ui = HomeTestKit.Ui(ctx);
+        var unsaved = ui.Workspace.AddImage(EditorTestKit.Screenshot(400, 260, seed: 41), null);
+        string file = Path.Combine(ctx.WorkDir, "capture-menu.png");
+        ImageCodec.Save(EditorTestKit.Screenshot(420, 280, seed: 42), file, 90);
+        WorkspaceItem? saved = null;
+        try
+        {
+            ui.Show();
+            ctx.DoEvents();
+            var window = ui.Window!;
+            ctx.Check(window.Editor.ImageMenuProvider != null, "right-clicking the image opens the capture menu");
+
+            var menu = window.CaptureMenu();
+            ctx.Require(menu != null, "an open capture has a menu");
+            Expect(ctx, menu!, showInFolder: false, "an unsaved capture");
+
+            saved = ui.Workspace.AddImage(ImageCodec.Load(file), file, ownsFile: false);
+            ctx.DoEvents();
+            menu = window.CaptureMenu();
+            ctx.Require(menu != null, "a saved capture has a menu");
+            Expect(ctx, menu!, showInFolder: true, "a saved capture");
+
+            var delete = menu!.Items.OfType<MenuItem>().Last();
+            delete.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            ctx.DoEvents();
+            ctx.Check(!File.Exists(file), "Delete removes the file");
+            ctx.Check(!ui.Workspace.Items.Contains(saved), "Delete removes the Recent entry");
+            ctx.Check(!window.RecentEntries().Any(e => string.Equals(e.Path, file, StringComparison.OrdinalIgnoreCase)), "the deleted file is not in Recent");
+            ctx.Check(ReferenceEquals(ui.Workspace.Current, unsaved) && window.Editor.Session == unsaved.Session, "the next capture is shown");
+            saved = null;
+        }
+        finally
+        {
+            if (saved != null) ui.Workspace.Remove(saved);
+            ui.Workspace.Remove(unsaved);
+            HomeTestKit.Close(ctx, ui);
+        }
+    }
+
+    private static void Expect(SelfTestContext ctx, ContextMenu menu, bool showInFolder, string what)
+    {
+        var items = menu.Items.Cast<object>().ToList();
+        string[] headers = { "Copy", "Save as\u2026", "Pin", "Show in folder", "", "Delete" };
+        bool[] enabled = { true, true, true, showInFolder, true, true };
+        string[] gestures = { "Ctrl+C", "Ctrl+Shift+S", "", "", "", "" };
+        ctx.Check(items.Count == headers.Length, what + ": the menu has six items (" + items.Count + ")");
+        for (int i = 0; i < Math.Min(items.Count, headers.Length); i++)
+        {
+            if (headers[i].Length == 0)
+            {
+                ctx.Check(items[i] is Separator, what + ": item " + (i + 1) + " is a separator");
+                continue;
+            }
+            var mi = items[i] as MenuItem;
+            ctx.Check(mi != null && (string)mi.Header == headers[i], what + ": item " + (i + 1) + " is " + headers[i]);
+            if (mi == null) continue;
+            ctx.Check(mi.IsEnabled == enabled[i], what + ": " + headers[i] + (enabled[i] ? " is enabled" : " is disabled"));
+            ctx.Check((mi.InputGestureText ?? "") == gestures[i], what + ": " + headers[i] + " shows the shortcut '" + gestures[i] + "'");
+        }
     }
 }
 

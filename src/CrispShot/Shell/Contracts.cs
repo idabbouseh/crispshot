@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using CrispShot.Core.Geometry;
+using CrispShot.Core.Guides;
 using CrispShot.Core.Imaging;
 
 namespace CrispShot.Shell;
@@ -59,6 +61,19 @@ public interface IMainWindowService
 
     /// <summary>Shows a finished recording in the main window (its first frame when known).</summary>
     void ShowRecording(string path, PixelBuffer? firstFrame);
+
+    /// <summary>Hides the main window (when it is open) and completes once it is off the screen,
+    /// so a flow that starts next does not capture it.</summary>
+    Task HideAsync();
+}
+
+/// <summary>Receives a finished guide recording. The fallback saves it as a .crispguide file in
+/// the Guides folder; the Guide view replaces it and opens the guide for editing.</summary>
+public interface IGuideWorkspace
+{
+    /// <summary>Called on the UI thread when a recording session finishes. <paramref name="content"/>
+    /// holds every step's PNG and annotations, keyed by step id.</summary>
+    void Open(Guide guide, IStepContent content);
 }
 
 public interface ISettingsUi

@@ -4,7 +4,10 @@ using CrispShot.Core.Settings;
 
 namespace CrispShot.Core.Annotations;
 
-public enum AnnotationKind { Arrow, Line, Rectangle, Ellipse, Text, Step, Highlight, Pen, Redact }
+public enum AnnotationKind { Arrow, Line, Rectangle, Ellipse, Text, Step, Highlight, Pen, Redact, ClickMarker }
+
+/// <summary>Which click a <see cref="ClickMarkerAnnotation"/> shows.</summary>
+public enum ClickMarkerButton { Left, Right, Double }
 
 /// <summary>
 /// One mark on the image. Coordinates are image pixels of the base (uncropped) image. Instances
@@ -224,6 +227,23 @@ public sealed class StepAnnotation : Annotation
     public override RectD RenderBounds => Bounds.Inflate(ShadowOffset + 3);
 
     public override bool HitTest(PointD p, double tolerance) => PointD.Distance(p, Center) <= Radius + tolerance;
+
+    public override void Translate(double dx, double dy) => Center = Center.Offset(dx, dy);
+}
+
+/// <summary>Where the pointer clicked when a guide step was captured: a ring around the point.
+/// It moves and deletes like any mark but has no resize handles; its size comes from the size
+/// step. Hit-testing covers the whole disc so the small ring is easy to grab.</summary>
+public sealed class ClickMarkerAnnotation : Annotation
+{
+    public override AnnotationKind Kind => AnnotationKind.ClickMarker;
+    public PointD Center { get; set; }
+    public ClickMarkerButton Button { get; set; }
+    public double Radius => AnnotationMetrics.ClickMarkerRadius(Size);
+
+    public override RectD Bounds => new RectD(Center.X - Radius, Center.Y - Radius, Radius * 2, Radius * 2);
+
+    public override bool HitTest(PointD p, double tolerance) => PointD.Distance(p, Center) <= Radius + StrokeWidth / 2 + tolerance;
 
     public override void Translate(double dx, double dy) => Center = Center.Offset(dx, dy);
 }

@@ -90,11 +90,16 @@ internal sealed class ToastService : IToastService
         var toast = new ToastWindow { CloseAfter = Duration(1) };
         toast.SetPreview(thumbnail, Glyphs.Video);
         toast.SetText(string.IsNullOrEmpty(title) ? "File saved" : title, Path.GetFileName(path));
-        toast.AddAction(Glyphs.OpenFile, "Open", () => Run("Opening the file", () =>
+        // Windows has no app for a guide file until the Guide view opens it, so only offer to show it.
+        bool guide = string.Equals(Path.GetExtension(path), Core.Guides.GuidePackage.Extension, StringComparison.OrdinalIgnoreCase);
+        if (!guide)
         {
-            toast.Close();
-            Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
-        }));
+            toast.AddAction(Glyphs.OpenFile, "Open", () => Run("Opening the file", () =>
+            {
+                toast.Close();
+                Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+            }));
+        }
         toast.AddAction(Glyphs.FolderOpen, "Open folder", () => Run("Opening the folder", () => Paths.RevealInExplorer(path)));
         toast.AddAction(Glyphs.Copy, "Copy file", () => Run("Copying the file", () =>
         {

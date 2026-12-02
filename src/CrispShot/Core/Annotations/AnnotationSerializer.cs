@@ -80,6 +80,10 @@ public static class AnnotationSerializer
             case StepAnnotation step:
                 o.Set("center", Pt(step.Center));
                 break;
+            case ClickMarkerAnnotation marker:
+                o.Set("center", Pt(marker.Center));
+                o.Set("button", marker.Button.ToString());
+                break;
             case PenAnnotation pen:
                 var pts = new List<object?>();
                 foreach (var p in pen.Points)
@@ -132,6 +136,12 @@ public static class AnnotationSerializer
                 break;
             case AnnotationKind.Step:
                 a = new StepAnnotation { Center = ReadPt(o, "center") };
+                break;
+            case AnnotationKind.ClickMarker:
+                var marker = new ClickMarkerAnnotation { Center = ReadPt(o, "center") };
+                if (o.TryGetValue("button", out var bt) && bt is string bs && Enum.TryParse(bs, out ClickMarkerButton button) &&
+                    Enum.IsDefined(typeof(ClickMarkerButton), button)) marker.Button = button;
+                a = marker;
                 break;
             case AnnotationKind.Pen:
                 var pen = new PenAnnotation();

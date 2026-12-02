@@ -10,6 +10,9 @@ public static class ActionIds
     public const string CaptureScroll = "capture.scroll";
     public const string Record = "tools.record";
     public const string GrabText = "tools.ocr";
+    public const string GuideStart = "guide.start";
+    public const string GuideStep = "guide.step";
+    public const string GuideOpen = "guide.open";
     public const string PinClipboard = "tools.pin-clipboard";
     public const string EditClipboard = "tools.edit-clipboard";
     public const string OpenImage = "tools.open-image";

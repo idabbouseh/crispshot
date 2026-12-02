@@ -44,9 +44,14 @@ internal sealed class OverlayFrame
     public RectI MagnifierGrid { get; set; }
     public int MagnifierCell { get; set; }
     public RectI MagnifierInfo { get; set; }
-    public string MagnifierText { get; set; } = "";
+    /// <summary>The readout's text and swatch colours (null without a magnifier).</summary>
+    public MagnifierReadout? Readout { get; set; }
     public uint MagnifierColor { get; set; }
     public float MagnifierFontPx { get; set; }
+    /// <summary>Inside <see cref="MagnifierInfo"/>: the two text lines and the swatch.</summary>
+    public RectI ReadoutLine1 { get; set; }
+    public RectI ReadoutLine2 { get; set; }
+    public RectI ReadoutSwatch { get; set; }
     public PointI Cursor { get; set; }
     public RectI HintBar { get; set; }
     public List<HintBox> Hints { get; } = new List<HintBox>();
@@ -170,6 +175,7 @@ internal sealed class OverlayRenderer : IDisposable
         rects.AddRange(DirtyRegion.ForHighlightChange(before.Highlight, after.Highlight, BorderThickness + 1));
         bool decorationsChanged = before.Cursor != after.Cursor || before.Highlight != after.Highlight ||
             before.SizeText != after.SizeText || before.HintBar != after.HintBar || before.Handles.Count != after.Handles.Count ||
+            before.Readout?.ColorText != after.Readout?.ColorText ||
             HintsDiffer(before, after);
         if (decorationsChanged)
         {
@@ -299,17 +305,27 @@ internal sealed class OverlayRenderer : IDisposable
         frame.MagnifierColor = color;
         frame.MagnifierCell = cell;
         frame.MagnifierFontPx = (float)(12 * monitor.Scale);
-        frame.MagnifierText = OverlayText.Position(state.Cursor) + "   " + OverlayText.Color(color);
-        var text = Measure(frame.MagnifierText, frame.MagnifierFontPx, false);
-        int infoHeight = monitor.Px(24);
-        int swatch = monitor.Px(12);
-        int infoWidth = (int)Math.Ceiling(text.Width) + swatch + monitor.Px(6) + 2 * monitor.Px(8);
+        var readout = MagnifierReadout.For(state.Cursor, color, state.ColorCopied);
+        frame.Readout = readout;
+        // Two lines: "X 1234  Y 567", then [swatch] "#RRGGBB"  "H copies colour" (secondary).
+        int pad = monitor.Px(8), vpad = monitor.Px(4), lineHeight = monitor.Px(18);
+        int swatch = monitor.Px(12), swatchGap = monitor.Px(6), hintGap = monitor.Px(10);
+        int line1 = (int)Math.Ceiling(Measure(readout.Coordinates, frame.MagnifierFontPx, false).Width);
+        int colorWidth = (int)Math.Ceiling(Measure(readout.ColorText, frame.MagnifierFontPx, false).Width);
+        int hintWidth = readout.Hint.Length == 0 ? 0 : (int)Math.Ceiling(Measure(readout.Hint, frame.MagnifierFontPx, false).Width) + hintGap;
+        int line2 = swatch + swatchGap + colorWidth + hintWidth;
+        int infoWidth = Math.Max(line1, line2) + 2 * pad;
+        int infoHeight = 2 * lineHeight + 2 * vpad;
         int width = Math.Max(gridSize, infoWidth);
         int gap = monitor.Px(4);
         var block = OverlayPlacement.Magnifier(state.Cursor, new SizeI(width, gridSize + gap + infoHeight), monitor.Bounds, monitor.Px(20));
         frame.Magnifier = block;
         frame.MagnifierGrid = new RectI(block.X + (width - gridSize) / 2, block.Y, gridSize, gridSize);
-        frame.MagnifierInfo = new RectI(block.X + (width - infoWidth) / 2, block.Y + gridSize + gap, infoWidth, infoHeight);
+        var info = new RectI(block.X + (width - infoWidth) / 2, block.Y + gridSize + gap, infoWidth, infoHeight);
+        frame.MagnifierInfo = info;
+        frame.ReadoutLine1 = new RectI(info.X + pad, info.Y + vpad, info.Width - 2 * pad, lineHeight);
+        frame.ReadoutLine2 = new RectI(info.X + pad, info.Y + vpad + lineHeight, info.Width - 2 * pad, lineHeight);
+        frame.ReadoutSwatch = new RectI(info.X + pad, frame.ReadoutLine2.Y + (lineHeight - swatch) / 2, swatch, swatch);
     }
 
     private void DrawMagnifier(Graphics g, OverlayFrame frame, OverlaySurface surface)
@@ -354,17 +370,26 @@ internal sealed class OverlayRenderer : IDisposable
         g.SmoothingMode = oldSmoothing;
 
         var info = frame.MagnifierInfo;
-        FillPill(g, info, PillBack, info.Height / 2f);
-        int pad = Math.Max(1, (int)Math.Round(frame.MagnifierFontPx * 8 / 12));
-        int swatch = Math.Max(1, (int)Math.Round(frame.MagnifierFontPx));
-        var swatchRect = new RectI(info.X + pad, info.Y + (info.Height - swatch) / 2, swatch, swatch);
-        _brush.Color = Color.White;
-        g.FillRectangle(_brush, swatchRect.X - 1, swatchRect.Y - 1, swatchRect.Width + 2, swatchRect.Height + 2);
-        _brush.Color = Color.FromArgb(unchecked((int)(frame.MagnifierColor | 0xFF000000)));
-        g.FillRectangle(_brush, swatchRect.X, swatchRect.Y, swatchRect.Width, swatchRect.Height);
-        int textX = swatchRect.Right + Math.Max(1, pad * 3 / 4);
-        DrawCentred(g, frame.MagnifierText, frame.MagnifierFontPx, false, PillText,
-            RectI.FromLTRB(textX, info.Top, info.Right - pad, info.Bottom), alignLeft: true);
+        var readout = frame.Readout;
+        if (readout == null) return;
+        FillPill(g, info, PillBack, Math.Min(info.Height / 2f, frame.MagnifierFontPx * 0.75f));
+        DrawCentred(g, readout.Coordinates, frame.MagnifierFontPx, false, PillText, frame.ReadoutLine1, alignLeft: true);
+        // The swatch with a 1 px outline that contrasts with its colour.
+        var sw = frame.ReadoutSwatch;
+        g.SmoothingMode = SmoothingMode.None;
+        _brush.Color = Color.FromArgb(unchecked((int)readout.SwatchOutline));
+        g.FillRectangle(_brush, sw.X - 1, sw.Y - 1, sw.Width + 2, sw.Height + 2);
+        _brush.Color = Color.FromArgb(unchecked((int)readout.Swatch));
+        g.FillRectangle(_brush, sw.X, sw.Y, sw.Width, sw.Height);
+        g.SmoothingMode = oldSmoothing;
+        var line2 = frame.ReadoutLine2;
+        int textX = sw.Right + Math.Max(1, (int)Math.Round(frame.MagnifierFontPx / 2));
+        DrawCentred(g, readout.ColorText, frame.MagnifierFontPx, false, PillText, RectI.FromLTRB(textX, line2.Top, line2.Right, line2.Bottom), alignLeft: true);
+        if (readout.Hint.Length > 0)
+        {
+            int hintX = line2.Right - (int)Math.Ceiling(Measure(readout.Hint, frame.MagnifierFontPx, false).Width);
+            DrawCentred(g, readout.Hint, frame.MagnifierFontPx, false, PillTextSecondary, RectI.FromLTRB(hintX, line2.Top, line2.Right, line2.Bottom), alignLeft: true);
+        }
     }
 
     private void LayoutHints(OverlayState state, OverlayFrame frame)

@@ -11,7 +11,7 @@ public class SettingsSchemaTests
     public void EverySectionIsDiscoveredInOrder()
     {
         var names = SettingsSchema.Sections.Select(s => s.Name).ToArray();
-        Assert.Equal(new[] { "General", "Capture", "Hotkeys", "Toast", "Editor", "Recording", "Scrolling", "Ocr" }, names);
+        Assert.Equal(new[] { "General", "Capture", "Hotkeys", "Toast", "Editor", "Recording", "Scrolling", "Ocr", "Guides" }, names);
         Assert.All(SettingsSchema.Sections, s =>
         {
             Assert.False(string.IsNullOrEmpty(s.Attribute.Title));

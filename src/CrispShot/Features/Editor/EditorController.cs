@@ -49,13 +49,19 @@ internal sealed class EditorController
     private bool _textIsNew;
     private bool _committingText;
 
-    public EditorController(PixelBuffer image, AnnotationCanvas canvas, Canvas overlay, AppServices? services)
+    public EditorController(PixelBuffer image, AnnotationCanvas canvas, Canvas overlay, AppServices? services, AnnotationDocument? initial = null)
     {
         Image = image ?? throw new ArgumentNullException(nameof(image));
         _canvas = canvas;
         _overlay = overlay;
         _memory = new ToolMemory(services);
         Document = new AnnotationDocument(image.Size);
+        // Saved annotations (a guide step) start the document; they are not an undoable edit.
+        if (initial != null)
+        {
+            foreach (var a in initial.Items) Document.Insert(int.MaxValue, a.Clone());
+            if (initial.IsCropped) Document.SetCrop(initial.Crop);
+        }
         Stack = new CommandStack(Document);
         _effects = new EffectCache(image, canvas.Dispatcher);
         _canvas.Load(image, Document, _effects);
@@ -848,6 +854,9 @@ internal sealed class EditorController
 
     /// <summary>True while a pan (middle-drag or Space-drag) is in progress.</summary>
     public bool IsPanning => _mode == Mode.Panning;
+
+    /// <summary>True while a drag (drawing, moving, resizing, cropping or panning) is in progress.</summary>
+    public bool IsInteracting => _mode != Mode.None;
 
     private void RemoveTextBox()
     {

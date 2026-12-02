@@ -76,6 +76,8 @@ internal abstract class SettingEditor
                 return new FolderEditor(setting, commit, folderPlaceholder);
             case SettingKind.Text when type == typeof(string):
                 return new TextEditor(setting, commit);
+            case SettingKind.MultilineText when type == typeof(string):
+                return new MultilineTextEditor(setting, commit);
             default:
                 return new FallbackEditor(setting, commit);
         }
@@ -322,6 +324,36 @@ internal sealed class TextEditor : SettingEditor
     public TextEditor(SettingInfo setting, Action<object?> commit) : base(setting, commit)
     {
         _box = new TextBox { Width = 300 };
+        Label(_box);
+        _box.TextChanged += (_, _) => Changed(_box.Text);
+    }
+
+    public override FrameworkElement Control => _box;
+
+    protected override void Show(object? value)
+    {
+        string text = value as string ?? "";
+        if (_box.IsKeyboardFocusWithin || _box.Text == text) return;
+        _box.Text = text;
+    }
+}
+
+/// <summary>A list, one item per line; applies as you type like <see cref="TextEditor"/>.</summary>
+internal sealed class MultilineTextEditor : SettingEditor
+{
+    private readonly TextBox _box;
+
+    public MultilineTextEditor(SettingInfo setting, Action<object?> commit) : base(setting, commit)
+    {
+        _box = new TextBox
+        {
+            Width = 300,
+            Height = 112,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalContentAlignment = VerticalAlignment.Top,
+        };
         Label(_box);
         _box.TextChanged += (_, _) => Changed(_box.Text);
     }
