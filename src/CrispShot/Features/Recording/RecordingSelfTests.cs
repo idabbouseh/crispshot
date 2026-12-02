@@ -476,7 +476,8 @@ internal sealed class RecordingOverlayOnScreenSelfTest : ISelfTest
         var region = SelfTest.Foundation.TestWindows.CentredRect(400, 220);
         var area = new RectI(region.X - 80, region.Y - 80, region.Width + 160, region.Height + 220);
         bool? previous = ThemeManager.Preference;
-        var backdrop = SelfTest.Foundation.TestWindows.ShowSolid(ctx, area, Backdrop, topmost: false);
+        // Topmost: the recording frame and bar are topmost too and open above it.
+        var backdrop = SelfTest.Foundation.TestWindows.ShowSolid(ctx, area, Backdrop, topmost: true);
         try
         {
             ctx.Require(ctx.WaitUntil(() => Near(ScreenCapturer.Capture(new RectI(region.Center.X, region.Center.Y, 1, 1)).GetPixel(0, 0), Backdrop), TimeSpan.FromSeconds(5)),

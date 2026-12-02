@@ -168,7 +168,7 @@ internal sealed class GuideSessionSelfTest : ISelfTest
             // A known colour behind the HUD shows whether the HUD made it into the capture.
             var hudBounds = WindowUtil.GetBoundsPhysical(controller.Hud);
             var behind = Color.FromRgb(0xC0, 0x30, 0xC0);
-            backdrop = TestWindows.ShowSolid(ctx, hudBounds.Inflate(16, 16).Intersect(Monitors.VirtualScreen), behind, topmost: false);
+            backdrop = TestWindows.ShowSolid(ctx, hudBounds.Inflate(16, 16).Intersect(Monitors.VirtualScreen), behind, subject: controller.Hud);
             services.Capture.CaptureFullScreen();
             ctx.WaitUntil(() => session.StepCount == 4, TimeSpan.FromSeconds(5));
             var s4 = session.LastStep;

@@ -48,6 +48,7 @@ internal sealed class PinSelfTest : ISelfTest
                     ScreenShots.Backdrop, topmost: false);
                 backdrops.Add(backdrop);
                 var pin = service.PinWindow(image, at);
+                TestWindows.PlaceBehind(ctx, backdrop, pin);
                 ScreenShots.Capture(ctx, "pin-screen-" + theme, false, pin);
                 ctx.Check(pin.ImageBounds == new RectI(at.X, at.Y, image.Width, image.Height),
                     "the image sits where it was pinned at its pixel size (" + pin.ImageBounds + ")");
