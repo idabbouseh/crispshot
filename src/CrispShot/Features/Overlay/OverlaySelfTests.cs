@@ -347,7 +347,8 @@ internal sealed class OverlayLiveSelfTest : ISelfTest
             var origin = target.Inflate(40, 40).Intersect(Monitors.VirtualScreen).Location;
             uint testArgb = 0xFF000000 | (uint)TestColor.R << 16 | (uint)TestColor.G << 8 | TestColor.B;
             uint insideSel = screen.GetPixel(expected.X + 20 - origin.X, expected.Bottom - 20 - origin.Y);
-            uint outsideSel = screen.GetPixel(target.Right - 20 - origin.X, target.Bottom - 20 - origin.Y);
+            // Top-right corner: the magnifier and its taller readout sit below and right of the pointer.
+            uint outsideSel = screen.GetPixel(target.Right - 20 - origin.X, target.Y + 20 - origin.Y);
             ctx.Check(OverlayScenes.Near(insideSel, testArgb, 6), "on screen, the selection shows the window at full brightness");
             ctx.Check(OverlayScenes.Near(outsideSel, OverlayScenes.Dimmed(testArgb), 6), "on screen, the rest of the window is dimmed");
             uint border = screen.GetPixel(expected.X - 2 - origin.X, expected.Y + expected.Height / 2 - origin.Y);
