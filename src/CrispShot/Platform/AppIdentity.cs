@@ -9,9 +9,12 @@ namespace CrispShot.Platform;
 public static class AppIdentity
 {
     /// <summary>Sets the ID. Must run before the first window exists, or that window keeps the
-    /// default, exe-derived identity and gets a taskbar button of its own.</summary>
+    /// default, exe-derived identity and gets a taskbar button of its own. The Store copy keeps
+    /// the ID Windows gives its package, which its Start menu entry and taskbar pin carry; setting
+    /// another one would split its windows from that entry.</summary>
     public static bool Apply()
     {
+        if (PackageInfo.IsPackaged) return true;
         try
         {
             int hr = SetCurrentProcessExplicitAppUserModelID(AppInfo.AppUserModelId);
@@ -25,7 +28,11 @@ public static class AppIdentity
         return false;
     }
 
-    /// <summary>The ID in effect for this process, or null when none was set.</summary>
+    /// <summary>The ID this process should carry: <see cref="AppInfo.AppUserModelId"/> for the
+    /// portable copy, the package's ID for the Store copy.</summary>
+    public static string Expected => PackageInfo.AppUserModelId ?? AppInfo.AppUserModelId;
+
+    /// <summary>The ID in effect for this process: the explicit one when set, else the package's.</summary>
     public static string? Current
     {
         get
@@ -33,7 +40,7 @@ public static class AppIdentity
             IntPtr text = IntPtr.Zero;
             try
             {
-                if (GetCurrentProcessExplicitAppUserModelID(out text) < 0 || text == IntPtr.Zero) return null;
+                if (GetCurrentProcessExplicitAppUserModelID(out text) < 0 || text == IntPtr.Zero) return PackageInfo.AppUserModelId;
                 return Marshal.PtrToStringUni(text);
             }
             catch (Exception ex) when (ex is EntryPointNotFoundException || ex is DllNotFoundException)

@@ -5,3 +5,4 @@ obj/
 .vs/
 *_wpftmp.csproj
 selftest-out/
+__pycache__/

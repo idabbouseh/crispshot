@@ -23,6 +23,9 @@ internal static class Program
         AppIdentity.Apply();
 
         var request = CommandLineParser.Parse(args);
+        // The Store copy's startup task passes no arguments; Windows says how it started the app.
+        if (request.Kind == CommandKind.None && !request.StartedAtSignIn && PackageInfo.IsPackaged && PackagedStartup.WasStartedAtSignIn())
+            request = CommandLineRequest.None(startedAtSignIn: true);
         if (request.Kind == CommandKind.SelfTest) return RunApp(request, null);
         if (request.Kind == CommandKind.Edit)
         {

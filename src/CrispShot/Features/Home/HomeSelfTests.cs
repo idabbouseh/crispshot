@@ -330,7 +330,7 @@ internal sealed class HomeTaskbarSelfTest : ISelfTest
     public void Run(SelfTestContext ctx)
     {
         string? id = AppIdentity.Current;
-        ctx.Check(id == AppInfo.AppUserModelId, "the process AppUserModelID is " + AppInfo.AppUserModelId + " (got " + (id ?? "none") + ")");
+        ctx.Check(id == AppIdentity.Expected, "the process AppUserModelID is " + AppIdentity.Expected + " (got " + (id ?? "none") + ")");
 
         var tasks = AppJumpList.Read(AppJumpList.Current);
         ctx.Check(tasks.Select(t => t.Key).SequenceEqual(AppJumpList.Tasks.Select(t => t.Key)),

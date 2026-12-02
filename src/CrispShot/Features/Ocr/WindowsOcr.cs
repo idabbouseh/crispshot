@@ -325,31 +325,10 @@ internal static class WindowsOcr
         public OcrLanguage Describe(object language) =>
             new OcrLanguage((string?)LanguageTag.GetValue(language) ?? "", (string?)DisplayName.GetValue(language) ?? "");
 
-        // WinRT types resolve by namespace through the WinRT binder; the assembly part of the name
-        // differs between documentation and Windows versions, so try the known spellings.
-        private static Type WinRtType(string fullName)
-        {
-            Exception? last = null;
-            foreach (var assembly in new[] { "Windows.Foundation", "Windows", "Windows.Foundation.UniversalApiContract" })
-            {
-                try
-                {
-                    var type = Type.GetType(fullName + ", " + assembly + ", ContentType=WindowsRuntime", throwOnError: false);
-                    if (type != null) return type;
-                }
-                catch (Exception ex)
-                {
-                    last = ex;
-                }
-            }
-            throw new TypeLoadException("The Windows Runtime type " + fullName + " could not be loaded.", last!);
-        }
+        private static Type WinRtType(string fullName) => WinRt.Type(fullName);
 
-        private static PropertyInfo Property(Type type, string name) =>
-            type.GetProperty(name) ?? throw new MissingMemberException(type.FullName, name);
+        private static PropertyInfo Property(Type type, string name) => WinRt.Property(type, name);
 
-        private static MethodInfo Method(Type type, string name, int parameters) =>
-            type.GetMethods().FirstOrDefault(m => m.Name == name && m.GetParameters().Length == parameters)
-            ?? throw new MissingMethodException(type.FullName, name);
+        private static MethodInfo Method(Type type, string name, int parameters) => WinRt.Method(type, name, parameters);
     }
 }

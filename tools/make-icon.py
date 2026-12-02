@@ -85,13 +85,18 @@ def render(s):
 
 
 def png_bytes(rows):
-    s = len(rows)
+    return png_bytes_rect(rows)
+
+
+def png_bytes_rect(rows):
+    """RGBA PNG of rows (top-down lists of (r, g, b, a)); any width and height."""
+    height, width = len(rows), len(rows[0])
     raw = b"".join(b"\x00" + bytes(c for px in row for c in px) for row in rows)
 
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
 
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", s, s, 8, 6, 0, 0, 0)) +
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)) +
             chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 

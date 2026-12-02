@@ -76,6 +76,7 @@ internal sealed class AboutPage : SettingsPage
         string commit = plus > 0 ? info!.Substring(plus + 1) : "";
         if (commit.Length > 12) commit = commit.Substring(0, 12);
         string runtime = ".NET Framework " + Environment.Version + ", " + (Environment.Is64BitProcess ? "64-bit" : "32-bit");
+        if (PackageInfo.IsPackaged) runtime += " · Microsoft Store";
         return commit.Length > 0 ? "Commit " + commit + " · " + runtime : runtime;
     }
 

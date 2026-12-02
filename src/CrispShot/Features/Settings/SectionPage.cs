@@ -54,6 +54,8 @@ internal sealed class SectionPage : SettingsPage
         foreach (var setting in _section.Settings)
         {
             if (setting.Kind == SettingKind.Hidden) continue;
+            // The Store copy is in the Start menu through its package; there is no shortcut to manage.
+            if (IsStartMenu(setting) && PackageInfo.IsPackaged && !_services.IsSelfTest) continue;
             var editor = SettingEditor.Create(setting, value => Write(setting, value), FolderPlaceholder(setting));
             _editors.Add(editor);
             var card = Ui.Card(Ui.Row(setting.Attribute.Title, setting.Attribute.Description, editor.Control));
@@ -130,13 +132,24 @@ internal sealed class SectionPage : SettingsPage
     private void UpdateAutostartNote()
     {
         if (_autostartNote == null || _services.IsSelfTest) return;
-        bool otherCopy = Autostart.IsEnabled && !Autostart.PointsToThisExe;
-        if (otherCopy)
+        string? other = Autostart.OtherCopyCommand;
+        if (other != null)
         {
-            _autostartNote.Message = "Windows starts " + (Core.CommandLine.AutostartCommand.GetPath(Autostart.RegisteredCommand) ?? "another file") +
-                                     ". Turn Start with Windows off and on again to start this copy instead.";
+            string path = Core.CommandLine.AutostartCommand.GetPath(other) ?? "another file";
+            if (PackageInfo.IsPackaged)
+            {
+                // The Store copy cannot remove the portable copy's Run value (the write would be virtualised).
+                _autostartNote.Title = "Another copy also starts with Windows";
+                _autostartNote.Message = "Windows also starts " + path + " at sign-in. Turn Start with Windows off in that copy, " +
+                                         "or turn " + AppInfo.Name + " off in Task Manager > Startup apps, so only this copy starts.";
+            }
+            else
+            {
+                _autostartNote.Title = "Start with Windows opens another copy";
+                _autostartNote.Message = "Windows starts " + path + ". Turn Start with Windows off and on again to start this copy instead.";
+            }
         }
-        _autostartNote.IsOpen = otherCopy;
+        _autostartNote.IsOpen = other != null;
     }
 
     private string? FolderPlaceholder(SettingInfo setting)

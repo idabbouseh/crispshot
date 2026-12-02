@@ -32,12 +32,21 @@ public sealed class AppHost : IDisposable
         Log.Info(AppInfo.Name + " " + AppInfo.Version + " starting" + (isSelfTest ? " (self-test)" : "") +
                  (Paths.IsPortable ? " in portable mode" : "") + ".");
         ErrorGuard.InstallDispatcherHandler(app);
+        if (store == null && !isSelfTest) ErrorGuard.Run("Importing the portable copy's settings", () => Paths.ImportUnpackagedSettings());
         store ??= SettingsStore.Load();
 
         // The registry and the shortcut file are the truth for "Start with Windows" and "Show in
         // Start menu"; the settings mirror them. Entries from an older version or for a moved exe
         // are brought up to date (the self-test never writes either).
-        if (!isSelfTest)
+        if (!isSelfTest && PackageInfo.IsPackaged)
+        {
+            // The Store copy: Windows owns the Start menu entry (the package) and the sign-in start
+            // (the startup task), so there is nothing to repair; a portable copy's shortcut and Run
+            // value are left to that copy.
+            Log.Info("Running from the Microsoft Store package " + PackageInfo.FamilyName + ".");
+            store.Current.General.ShowInStartMenu = false;
+        }
+        else if (!isSelfTest)
         {
             // After replacing an older copy, entries for it now belong to this exe.
             if (Takeover.TookOver) ErrorGuard.Run("Updating the startup entry", Autostart.PointAtThisExe);
@@ -154,16 +163,19 @@ public sealed class AppHost : IDisposable
         Services.Guard("Registering hotkeys", Services.SyncHotkeys);
         if (Services.IsSelfTest) return;
         ApplySystemSetting(s.General.StartWithWindows, Autostart.IsEnabled, Autostart.Set,
-            () => s.General.StartWithWindows = Autostart.IsEnabled, "Start with Windows", "the startup entry");
+            () => s.General.StartWithWindows = Autostart.IsEnabled, "Start with Windows", "the startup entry", () => Autostart.LastBlockedReason);
+        if (PackageInfo.IsPackaged) return;
         ApplySystemSetting(s.General.ShowInStartMenu, StartMenuShortcut.Exists(StartMenuShortcut.DefaultPath), StartMenuShortcut.Set,
             () => s.General.ShowInStartMenu = StartMenuShortcut.Exists(StartMenuShortcut.DefaultPath), "Show in Start menu", "the Start menu shortcut");
     }
 
     /// <summary>Makes a setting that mirrors something in Windows (the Run value, the Start menu
     /// shortcut) true. When Windows refuses, the setting goes back to the real state.</summary>
-    private void ApplySystemSetting(bool wanted, bool actual, Func<bool, bool> set, Action revert, string title, string what)
+    private void ApplySystemSetting(bool wanted, bool actual, Func<bool, bool> set, Action revert, string title, string what,
+        Func<string?>? reason = null)
     {
         if (wanted == actual || set(wanted)) return;
+        string message = reason?.Invoke() ?? "Windows did not allow the change to " + what + ". Details are in the log.";
         // Put the setting back to the real state and raise Changed (after this handler returns) so
         // an open settings page corrects its toggle, then tell the user.
         revert();
@@ -172,7 +184,7 @@ public sealed class AppHost : IDisposable
             Services.Guard("Saving settings", Services.Store.Save);
             Services.Guard("Showing a message", () => Services.Toasts.ShowMessage(
                 (wanted ? "Could not turn on " : "Could not turn off ") + title,
-                "Windows did not allow the change to " + what + ". Details are in the log.", ToastKind.Warning));
+                message, ToastKind.Warning));
         }));
     }
 

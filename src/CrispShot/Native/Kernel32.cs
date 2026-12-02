@@ -18,4 +18,15 @@ internal static class Kernel32
     [DllImport(Dll, CharSet = CharSet.Unicode, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool QueryFullProcessImageName(IntPtr hProcess, uint dwFlags, StringBuilder lpExeName, ref uint lpdwSize);
+
+    /// <summary>Returned by the package identity functions when the process has no package.</summary>
+    public const int APPMODEL_ERROR_NO_PACKAGE = 15700;
+    public const int APPMODEL_ERROR_NO_APPLICATION = 15703;
+    public const int ERROR_INSUFFICIENT_BUFFER = 122;
+
+    [DllImport(Dll, CharSet = CharSet.Unicode, ExactSpelling = true)]
+    public static extern int GetCurrentPackageFamilyName(ref uint packageFamilyNameLength, StringBuilder? packageFamilyName);
+
+    [DllImport(Dll, CharSet = CharSet.Unicode, ExactSpelling = true)]
+    public static extern int GetCurrentApplicationUserModelId(ref uint applicationUserModelIdLength, StringBuilder? applicationUserModelId);
 }

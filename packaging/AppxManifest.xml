@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MSIX manifest for the Microsoft Store copy of CrispShot. tools/package-msix.ps1 fills the
+     dollar-sign placeholders from packaging/store-identity.json and Directory.Build.props. The startup task id
+     and the execution alias must match Core/Packaging/StartupTaskRules.cs (a unit test checks). -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 uap5 desktop rescap">
+
+  <Identity Name="$IdentityName$" Publisher="$Publisher$" Version="$Version$" ProcessorArchitecture="$Architecture$" />
+
+  <Properties>
+    <DisplayName>CrispShot</DisplayName>
+    <PublisherDisplayName>$PublisherDisplayName$</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>Fast, offline screenshot, annotation and screen recording tool.</Description>
+  </Properties>
+
+  <!-- 17763 (Windows 10 1809) is the oldest build with every extension below and with
+       AppInstance.GetActivatedEventArgs for packaged desktop apps. -->
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="CrispShot.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="CrispShot"
+        Description="Screenshots, annotations and screen recordings for Windows."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square71x71Logo="Assets\Square71x71Logo.png"
+                         Square310x310Logo="Assets\Square310x310Logo.png" ShortName="CrispShot" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- "Start with Windows" in the Store copy. Off until the user turns it on in Settings. -->
+        <uap5:Extension Category="windows.startupTask" Executable="CrispShot.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="CrispShotStartup" Enabled="false" DisplayName="CrispShot" />
+        </uap5:Extension>
+        <!-- "crispshot" on the command line and in jump list tasks starts the app with its package identity. -->
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="CrispShot.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="crispshot.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- Required for every desktop (Win32) app in an MSIX package. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

@@ -682,7 +682,8 @@ internal sealed class HomeWindow : FluentWindow
     private void UpdateStartMenuOffer()
     {
         var general = _services.Settings.General;
-        _startMenuOffer.IsOpen = !general.ShowInStartMenu && !general.StartMenuOfferDone;
+        // The Store copy is in the Start menu through its package.
+        _startMenuOffer.IsOpen = !general.ShowInStartMenu && !general.StartMenuOfferDone && (!PackageInfo.IsPackaged || _services.IsSelfTest);
     }
 
     private void AcceptStartMenuOffer()

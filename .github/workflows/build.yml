@@ -76,6 +76,13 @@ jobs:
           Get-ChildItem bundle | Format-Table Name, Length | Out-Host
           "name=CrispShot-$version" | Add-Content $env:GITHUB_OUTPUT
 
+      # The Microsoft Store package. Until packaging/store-identity.json holds the Partner Center
+      # identity, this is a local test package (*-dev.msix) that Partner Center would reject.
+      - name: MSIX package
+        id: msix
+        shell: pwsh
+        run: ./tools/package-msix.ps1 -Dev
+
       - name: XAML resource lint
         shell: pwsh
         run: python tools/check-xaml-resources.py
@@ -121,6 +128,14 @@ jobs:
         with:
           name: ${{ steps.bundle.outputs.name }}
           path: bundle/
+          if-no-files-found: error
+
+      - name: Upload MSIX package
+        if: ${{ always() && steps.msix.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CrispShot-msix
+          path: ${{ steps.msix.outputs.msix }}
           if-no-files-found: error
 
       - name: Upload self-test results

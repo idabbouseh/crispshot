@@ -114,6 +114,13 @@ matter):
 Get-FileHash CrispShot.exe -Algorithm SHA256
 ```
 
+## Microsoft Store package
+
+The same exe can be published to the Microsoft Store as an MSIX package. The Store signs it, so
+Windows shows no SmartScreen warning. [docs/STORE.md](docs/STORE.md) covers the Partner Center
+setup, how to build and try the package, and what to put in the Store listing. Every CI build also
+produces the package as the `CrispShot-msix` artifact.
+
 ## Repository layout
 
 ```
@@ -124,6 +131,8 @@ src/CrispShot/          the app (C#, .NET Framework 4.8, WPF and WinForms)
   Features/             Overlay, Toast, Pin, Editor, Recording, Scrolling, Ocr, Settings
   SelfTest/             the --selftest harness
 tests/CrispShot.Core.Tests/   unit tests and guard tests (xunit)
-docs/                   PLAN.md (spec), USER-GUIDE.md, SECURITY.md, QUICK-START.txt
+packaging/              MSIX manifest, Store identity and logos (Microsoft Store copy)
+tools/                  icon and Store logo generators, MSIX packaging script, build helpers
+docs/                   PLAN.md (spec), USER-GUIDE.md, SECURITY.md, STORE.md, QUICK-START.txt
 .github/workflows/build.yml   CI: build, tests, self-test, release on a v* tag
 ```

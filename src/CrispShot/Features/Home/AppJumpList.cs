@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Shell;
@@ -20,9 +21,16 @@ internal static class AppJumpList
         new KeyValuePair<string, string>("Grab text", ActionIds.GrabText),
     };
 
+    /// <summary>The program a task starts: the exe for the portable copy; for the Store copy its
+    /// execution alias, which starts the app with its package identity (the exe inside
+    /// WindowsApps started by path would run without it).</summary>
+    internal static string LaunchPath =>
+        PackageInfo.IsPackaged && File.Exists(PackageInfo.ExecutionAliasPath) ? PackageInfo.ExecutionAliasPath : Paths.ExePath;
+
     public static JumpList Create()
     {
         var list = new JumpList { ShowFrequentCategory = false, ShowRecentCategory = false };
+        string launch = LaunchPath;
         foreach (var task in Tasks)
         {
             list.JumpItems.Add(new JumpTask
@@ -30,8 +38,8 @@ internal static class AppJumpList
                 Title = task.Key,
                 Description = task.Key,
                 Arguments = string.Join(" ", CommandLineRequest.ForAction(task.Value).ToArguments()),
-                ApplicationPath = Paths.ExePath,
-                WorkingDirectory = Paths.ExeDir,
+                ApplicationPath = launch,
+                WorkingDirectory = PackageInfo.IsPackaged ? Paths.DefaultCaptureDir : Paths.ExeDir,
                 IconResourcePath = Paths.ExePath,
                 IconResourceIndex = 0,
             });

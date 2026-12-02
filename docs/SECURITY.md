@@ -19,6 +19,7 @@ given so you can check them too. Where something has not been verified, this doc
 - [How the claims are enforced](#how-the-claims-are-enforced)
 - [How to verify independently](#how-to-verify-independently)
 - [Build and release](#build-and-release)
+- [Microsoft Store copy](#microsoft-store-copy)
 - [Known limitations and caveats](#known-limitations-and-caveats)
 
 ## Summary
@@ -204,14 +205,17 @@ made from the CrispShot process on its own behalf; none targets another process 
 | `IOleWindow` | Self-test only (finding the folder picker's window for a snapshot). | `Features/Settings/SettingsSelfTestSupport.cs` |
 | `IShellLinkW`, `IPersistFile`, `IPropertyStore` (on the Windows `ShellLink` object, CLSID `00021401-0000-0000-C000-000000000046`) | Writing, reading and repairing the opt-in Start menu shortcut and its `PKEY_AppUserModel_ID`. The self-test does the same in its own temporary folder, never in the real Start menu. | `Platform/StartMenuShortcut.cs` |
 
-### Windows Runtime (OCR)
+### Windows Runtime (OCR, Store startup task)
 
 Text grab loads these Windows Runtime types by name through reflection, so there is no
 compile-time WinRT reference and no extra DLL: `Windows.Media.Ocr.OcrEngine`, `OcrResult`,
 `OcrLine`, `OcrWord`, `Windows.Globalization.Language`, `Windows.Graphics.Imaging.SoftwareBitmap`,
 `BitmapPixelFormat`, `BitmapAlphaMode`, plus the in-box .NET assembly `System.Runtime.WindowsRuntime`
-for buffer and async helpers. Source: `src/CrispShot/Features/Ocr/WindowsOcr.cs`. These are the
-only types loaded by name; the other reflection uses are `Activator.CreateInstance` on CrispShot's
+for buffer and async helpers. Source: `src/CrispShot/Features/Ocr/WindowsOcr.cs`. The Microsoft
+Store copy only (see [Microsoft Store copy](#microsoft-store-copy)) also loads
+`Windows.ApplicationModel.StartupTask`, `StartupTaskState`, `Windows.ApplicationModel.AppInstance`
+and `Windows.ApplicationModel.Activation.IActivatedEventArgs`, for Start with Windows
+(`src/CrispShot/Platform/PackagedStartup.cs`). These are the only types loaded by name; the other reflection uses are `Activator.CreateInstance` on CrispShot's
 own settings classes, the self-test classes, and the File Open dialog and ShellLink CLSIDs above.
 
 ### .NET Framework services
@@ -418,6 +422,34 @@ Build-time NuGet packages: `Microsoft.NETFramework.ReferenceAssemblies` 1.0.3 (a
 for tests only `Microsoft.NET.Test.Sdk` 18.12.0, `xunit` 2.9.3 and `xunit.runner.visualstudio`
 3.1.5. None of them ships in the exe. The Linux helper `tools/setup-linux-dotnet.sh` downloads the
 .NET SDK from `packages.microsoft.com` when `dotnet` is missing; it is not used by CI.
+
+## Microsoft Store copy
+
+CrispShot can also be installed from the Microsoft Store as an MSIX package (built by
+`tools/package-msix.ps1` from `packaging/AppxManifest.xml`; see [STORE.md](STORE.md)). The package
+holds the same `CrispShot.exe` and the logos, nothing else. Differences from the portable exe:
+
+- **Signed by Microsoft.** The Store signs the package, so there is no SmartScreen warning, and
+  allow-listing can use the package's publisher instead of a file hash. The package declares one
+  capability, `runFullTrust`, which every desktop (Win32) app in an MSIX package needs. It
+  declares no network capability (`internetClient` and similar), and the exe is the same one the
+  guard tests check.
+- **Data lives in the package's folders.** Settings are in
+  `%LOCALAPPDATA%\Packages\<package family>\LocalState\settings.json`, logs and temp files under
+  `...\LocalCache`. Windows deletes both when the app is uninstalled. Captures still go to
+  `Pictures\CrispShot` (or the folder chosen in settings). Portable mode (a `settings.json` next to
+  the exe) does not apply, because the install folder is read-only. On its first start, if the
+  Store copy has no settings yet and `%APPDATA%\CrispShot\settings.json` exists, it copies that
+  file once, so shortcuts and preferences carry over. The original file is left alone.
+- **Start with Windows** is the package's startup task (`windows.startupTask`, id
+  `CrispShotStartup`, off by default), not the `HKCU\...\Run` value. The user can also switch it
+  in Task Manager > Startup apps; a policy can force it either way. The Store copy never writes
+  the Run value.
+- **Start menu and taskbar** come from the package: Windows adds the Start entry on install and
+  gives the app its own AppUserModelID (`<package family>!App`). "Show in Start menu" and the
+  Start menu shortcut are not offered.
+- **Command line.** The package declares the execution alias `crispshot.exe`, so the verbs above
+  work from a command prompt; the jump list tasks start the app through it.
 
 ## Known limitations and caveats
 

@@ -1,0 +1,6 @@
+{
+  "_readme": "Copy these three values from Partner Center > Apps and games > CrispShot > Product management > Product identity. Until Name and Publisher are filled in, tools/package-msix.ps1 only builds a local test package (-Dev).",
+  "Name": "TODO-Package-Identity-Name",
+  "Publisher": "CN=TODO-Package-Identity-Publisher",
+  "PublisherDisplayName": "A4 Labs"
+}
