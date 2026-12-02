@@ -14,7 +14,7 @@
   <Identity Name="$IdentityName$" Publisher="$Publisher$" Version="$Version$" ProcessorArchitecture="$Architecture$" />
 
   <Properties>
-    <DisplayName>CrispShot</DisplayName>
+    <DisplayName>CrispShotPro</DisplayName>
     <PublisherDisplayName>$PublisherDisplayName$</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>Fast, offline screenshot, annotation and screen recording tool.</Description>
@@ -33,18 +33,18 @@
   <Applications>
     <Application Id="App" Executable="CrispShot.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="CrispShot"
+        DisplayName="CrispShotPro"
         Description="Screenshots, annotations and screen recordings for Windows."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square71x71Logo="Assets\Square71x71Logo.png"
-                         Square310x310Logo="Assets\Square310x310Logo.png" ShortName="CrispShot" />
+                         Square310x310Logo="Assets\Square310x310Logo.png" ShortName="CrispShotPro" />
       </uap:VisualElements>
       <Extensions>
         <!-- "Start with Windows" in the Store copy. Off until the user turns it on in Settings. -->
         <uap5:Extension Category="windows.startupTask" Executable="CrispShot.exe" EntryPoint="Windows.FullTrustApplication">
-          <uap5:StartupTask TaskId="CrispShotStartup" Enabled="false" DisplayName="CrispShot" />
+          <uap5:StartupTask TaskId="CrispShotStartup" Enabled="false" DisplayName="CrispShotPro" />
         </uap5:Extension>
         <!-- "crispshot" on the command line and in jump list tasks starts the app with its package identity. -->
         <uap3:Extension Category="windows.appExecutionAlias" Executable="CrispShot.exe" EntryPoint="Windows.FullTrustApplication">
