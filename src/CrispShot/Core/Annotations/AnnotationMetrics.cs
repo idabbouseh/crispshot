@@ -13,6 +13,7 @@ public static class AnnotationMetrics
 
     private static readonly double[] StrokeWidths = { 2, 4, 6, 10 };
     private static readonly double[] StepRadii = { 11, 14, 18, 24 };
+    private static readonly double[] ClickMarkerRadii = { 12, 16, 22, 30 };
     private static readonly int[] PixelateBlocks = { 8, 12, 18, 26 };
     private static readonly int[] BlurRadii = { 4, 7, 11, 16 };
 
@@ -37,6 +38,8 @@ public static class AnnotationMetrics
     public static double StrokeWidth(int size) => StrokeWidths[ClampSize(size)];
 
     public static double StepRadius(int size) => StepRadii[ClampSize(size)];
+
+    public static double ClickMarkerRadius(int size) => ClickMarkerRadii[ClampSize(size)];
 
     public static int PixelateBlock(int size) => PixelateBlocks[ClampSize(size)];
 

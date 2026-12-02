@@ -205,6 +205,7 @@ public static class KindNames
         AnnotationKind.Highlight => "highlight",
         AnnotationKind.Pen => "pen stroke",
         AnnotationKind.Redact => "redaction",
+        AnnotationKind.ClickMarker => "click marker",
         _ => "annotation",
     };
 }
