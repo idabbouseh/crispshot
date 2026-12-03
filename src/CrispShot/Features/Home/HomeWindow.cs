@@ -79,6 +79,10 @@ internal sealed class HomeWindow : FluentWindow
     private IReadOnlyList<RecentCapture> _folderItems = new RecentCapture[0];
     private int _recentGeneration;
     private double _thumbHeight = ThumbHeight;
+    /// <summary>Where the wheel is taking the Recent row before the next layout pass applies it.</summary>
+    private double? _wheelTarget;
+    /// <summary>The height of the theme's horizontal scroll bar (Controls.Base.xaml).</summary>
+    private const double RecentScrollBarHeight = 12;
 
     public HomeWindow(AppServices services, Workspace workspace)
     {
@@ -168,7 +172,7 @@ internal sealed class HomeWindow : FluentWindow
             content.Children.Add(_guideView);
         }
 
-        var recent = new StackPanel { Margin = new Thickness(12, 8, 12, 8) };
+        var recent = new StackPanel { Margin = new Thickness(12, 8, 12, 4) };
         var header = Ui.Text("Recent", "CaptionSecondaryTextStyle");
         header.Margin = new Thickness(4, 0, 0, 4);
         recent.Children.Add(header);
@@ -177,9 +181,18 @@ internal sealed class HomeWindow : FluentWindow
             Content = _recentRow,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Padding = new Thickness(0, 0, 0, 6),
+            // The theme's scroll bar floats over the content; this row gives it a strip of its own
+            // under the thumbnails so it never covers them and is never cut off.
+            Padding = new Thickness(0, 0, 0, RecentScrollBarHeight),
             Focusable = false,
         };
+        _recentScroll.PreviewMouseWheel += OnRecentWheel;
+        _recentScroll.ScrollChanged += (_, _) =>
+        {
+            _wheelTarget = null;
+            ThickenRecentBar();
+        };
+        _recentScroll.Loaded += (_, _) => ThickenRecentBar();
         AutomationProperties.SetName(_recentRow, "Recent captures");
         recent.Children.Add(_recentScroll);
         _recentEmpty = Ui.Text("No captures yet. Screenshots and recordings you take appear here.", "BodySecondaryTextStyle");
@@ -262,6 +275,11 @@ internal sealed class HomeWindow : FluentWindow
 
     /// <summary>The Recent row's buttons; their Tag is a <see cref="RecentEntry"/>.</summary>
     internal IReadOnlyList<Button> RecentItems => _recentRow.Children.OfType<Button>().ToList();
+
+    /// <summary>The Recent row's scroll viewer and its panel of thumbnails (self-test).</summary>
+    internal ScrollViewer RecentScroll => _recentScroll;
+
+    internal Panel RecentRow => _recentRow;
 
     internal bool RecentEmptyShown => _recentEmpty.Visibility == Visibility.Visible;
 
@@ -530,6 +548,39 @@ internal sealed class HomeWindow : FluentWindow
         _recentScroll.Visibility = entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _recentEmpty.Visibility = entries.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         if (hadFocus) RecentItems.FirstOrDefault(b => IsCurrent((RecentEntry)b.Tag))?.Focus();
+    }
+
+    /// <summary>The wheel, with or without Shift, scrolls the Recent row sideways about one
+    /// thumbnail per notch (wheel down moves right). A row that fits leaves the wheel alone.</summary>
+    private void OnRecentWheel(object sender, MouseWheelEventArgs e)
+    {
+        var scroll = _recentScroll;
+        if (e.Delta == 0 || scroll.ScrollableWidth <= 0) return;
+        int count = _recentRow.Children.Count;
+        double step = count > 0 && _recentRow.ActualWidth > 0 ? _recentRow.ActualWidth / count : _thumbHeight * 16 / 9;
+        double from = _wheelTarget ?? scroll.HorizontalOffset;
+        double to = Math.Max(0, Math.Min(scroll.ScrollableWidth, from - step * e.Delta / Mouse.MouseWheelDeltaForOneLine));
+        _wheelTarget = to;
+        scroll.ScrollToHorizontalOffset(to);
+        e.Handled = true;
+    }
+
+    /// <summary>Thumb thickness of the Recent row's scroll bar, at rest as well as on hover.</summary>
+    internal const double RecentThumbThickness = 8;
+
+    /// <summary>
+    /// The theme's scroll bar rests as a 2 px line, which reads as no scroll bar under a row of
+    /// thumbnails. For this row only, the thumb keeps a full thickness whenever the bar shows:
+    /// local values on the template's own Thumb part, which outrank its hover trigger, so the
+    /// theme's ScrollBar style elsewhere is unchanged. Re-applied after a template change.
+    /// </summary>
+    private void ThickenRecentBar()
+    {
+        if (_recentScroll.Template?.FindName("PART_HorizontalScrollBar", _recentScroll) is not System.Windows.Controls.Primitives.ScrollBar bar) return;
+        bar.ApplyTemplate();
+        if (bar.Template?.FindName("Thumb", bar) is not System.Windows.Controls.Primitives.Thumb thumb || thumb.Height == RecentThumbThickness) return;
+        thumb.Height = RecentThumbThickness;
+        thumb.Margin = new Thickness(0);
     }
 
     private bool IsCurrent(RecentEntry entry) => entry.Item != null && ReferenceEquals(entry.Item, _workspace.Current);
