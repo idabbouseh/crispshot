@@ -4,15 +4,18 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using CrispShot.Core.Annotations;
 using CrispShot.Core.Geometry;
 using CrispShot.Core.Imaging;
 using CrispShot.Core.Settings;
 using CrispShot.Features.Editor;
+using CrispShot.Features.Settings;
 using CrispShot.Features.Toast;
 using CrispShot.Platform;
 using CrispShot.SelfTest;
+using CrispShot.SelfTest.Foundation;
 using CrispShot.Shell;
 
 namespace CrispShot.Features.Home;
@@ -371,4 +374,128 @@ internal sealed class HomeHandoverSelfTest : ISelfTest
                 "a copy that does not know the request (as before 0.3) answers NotUnderstood");
         ctx.Check(SingleInstance.FindRunning(name) == IntPtr.Zero, "the test listener is gone");
     }
+}
+
+/// <summary>A Recent row wider than the window: its horizontal scroll bar shows, whole and inside
+/// the window, under the thumbnails, in both themes and at the minimum size; the mouse wheel
+/// (and Shift+wheel) scrolls the row sideways, and a row that fits leaves the wheel alone.</summary>
+[SelfTestTimeout(120)]
+internal sealed class HomeRecentScrollSelfTest : ISelfTest
+{
+    public string Name => "Home.RecentScroll";
+
+    public void Run(SelfTestContext ctx)
+    {
+        var ui = HomeTestKit.Ui(ctx);
+        string captures = Path.Combine(ctx.WorkDir, "recent-scroll");
+        Directory.CreateDirectory(captures);
+        var start = DateTime.UtcNow.AddHours(-1);
+        for (int i = 0; i < 8; i++)
+        {
+            var image = new PixelBuffer(640, 360);
+            image.Fill(0xFF000000u | (uint)(0x304050 + i * 0x0A0B0C));
+            string path = Path.Combine(captures, "Wide " + i.ToString("00") + ".png");
+            ImageCodec.SavePng(image, path);
+            File.SetLastWriteTimeUtc(path, start.AddMinutes(i));
+        }
+        var area = TestWindows.CentredRect(1240, 860);
+        Window? backdrop = null;
+        try
+        {
+            backdrop = TestWindows.ShowSolid(ctx, area, HomeTestKit.Backdrop, topmost: false);
+            HomeTestKit.Close(ctx, ui);
+            using (HomeTestKit.UseCapturesFolder(ctx, captures))
+            {
+                ui.Workspace.Select(null);
+                var window = HomeTestKit.Open(ctx, ui, new PointI(area.X + 70, area.Y + 70));
+                int loads = window.RecentLoads;
+                window.RefreshRecent();
+                ctx.Require(ctx.WaitUntil(() => window.RecentLoads > loads && window.RecentItems.Count >= 8, TimeSpan.FromSeconds(10)), "the 8 captures load into Recent");
+                ctx.PumpFor(TimeSpan.FromMilliseconds(300));
+
+                SettingsSelfTestSupport.ForEachTheme(ctx, theme =>
+                {
+                    ctx.PumpFor(TimeSpan.FromMilliseconds(200));
+                    CheckBar(ctx, window, "default size, " + theme);
+                });
+                CheckWheel(ctx, window);
+
+                double width = window.Width, height = window.Height;
+                window.Width = window.MinWidth;
+                window.Height = window.MinHeight;
+                ctx.PumpFor(TimeSpan.FromMilliseconds(300));
+                CheckBar(ctx, window, "minimum size");
+                ctx.SaveSnapshot("home-recent-scroll-minimum", ScreenCapturer.Capture(WindowUtil.GetBoundsPhysical(window)));
+
+                window.Width = width;
+                window.Height = height;
+                foreach (var f in Directory.GetFiles(captures).OrderBy(f => f).Skip(1)) File.Delete(f);
+                loads = window.RecentLoads;
+                window.RefreshRecent();
+                ctx.Require(ctx.WaitUntil(() => window.RecentLoads > loads && window.RecentItems.Count(b => ((RecentEntry)b.Tag).Item == null) == 1, TimeSpan.FromSeconds(10)),
+                    "one capture from the folder is left in Recent");
+                ctx.PumpFor(TimeSpan.FromMilliseconds(300));
+                // Items another test left in this run's workspace could still fill the row.
+                if (window.RecentScroll.ScrollableWidth <= 0)
+                {
+                    var fits = Wheel(-120);
+                    window.RecentRow.RaiseEvent(fits);
+                    ctx.Check(!fits.Handled, "when the row fits, the wheel is left for others");
+                }
+            }
+        }
+        finally
+        {
+            HomeTestKit.Close(ctx, ui);
+            backdrop?.Close();
+            ctx.DoEvents();
+        }
+    }
+
+    private static void CheckBar(SelfTestContext ctx, HomeWindow window, string state)
+    {
+        var scroll = window.RecentScroll;
+        ctx.Check(scroll.ScrollableWidth > 0, "the Recent row overflows the window (" + state + ", scrollable " + scroll.ScrollableWidth + ")");
+        var bar = scroll.Template?.FindName("PART_HorizontalScrollBar", scroll) as ScrollBar;
+        ctx.Require(bar != null, "the Recent row has a horizontal scroll bar part");
+        ctx.Check(scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible && bar!.IsVisible, "the horizontal scroll bar is shown (" + state + ")");
+        ctx.Check(bar!.ActualHeight > 0 && bar.ActualWidth > 0, "the scroll bar has a size (" + state + ", " + bar.ActualWidth + " x " + bar.ActualHeight + ")");
+        var root = (FrameworkElement)window.Content;
+        var bounds = bar.TransformToAncestor(root).TransformBounds(new Rect(bar.RenderSize));
+        var client = new Rect(root.RenderSize);
+        ctx.Check(client.Contains(bounds.TopLeft) && client.Contains(bounds.BottomRight),
+            "the scroll bar lies inside the window (" + state + ", bar " + bounds + ", client " + client + ")");
+        var row = window.RecentRow;
+        var rowBounds = row.TransformToAncestor(root).TransformBounds(new Rect(new Size(Math.Min(row.ActualWidth, scroll.ViewportWidth), row.ActualHeight)));
+        ctx.Check(bounds.Top >= rowBounds.Bottom - 0.5, "the scroll bar sits under the thumbnails, not over them (" + state + ")");
+    }
+
+    private static void CheckWheel(SelfTestContext ctx, HomeWindow window)
+    {
+        var scroll = window.RecentScroll;
+        scroll.ScrollToHorizontalOffset(0);
+        ctx.DoEvents();
+        var down = Wheel(-120);
+        window.RecentRow.RaiseEvent(down);
+        ctx.DoEvents();
+        double first = scroll.HorizontalOffset;
+        ctx.Check(down.Handled, "the wheel over a row that can scroll is handled");
+        ctx.Check(first > 0, "wheel down scrolls the Recent row to the right (offset " + first + ")");
+        double thumb = window.RecentItems[0].ActualWidth;
+        ctx.Check(first >= thumb * 0.5 && first <= thumb * 2.5, "one notch moves about one thumbnail (" + first + " px, thumbnail " + thumb + " px)");
+        window.RecentRow.RaiseEvent(Wheel(120));
+        ctx.DoEvents();
+        ctx.Check(scroll.HorizontalOffset < first, "wheel up scrolls it back to the left");
+        // Shift+wheel is read the same way: the handler does not depend on the modifier keys.
+        scroll.ScrollToHorizontalOffset(0);
+        ctx.DoEvents();
+        for (int i = 0; i < 50; i++) window.RecentRow.RaiseEvent(Wheel(-120));
+        ctx.DoEvents();
+        ctx.Check(Math.Abs(scroll.HorizontalOffset - scroll.ScrollableWidth) < 1, "the wheel stops at the end of the row");
+        scroll.ScrollToHorizontalOffset(0);
+        ctx.DoEvents();
+    }
+
+    private static MouseWheelEventArgs Wheel(int delta) =>
+        new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
 }

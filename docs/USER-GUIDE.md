@@ -89,7 +89,8 @@ Starting `CrispShot.exe` opens the main window. It has three parts:
   folder. Thumbnails show your markup. Click one to open it; recordings carry a small video badge
   and open a panel with **Open**, **Show in folder**, **Copy file** and **Delete**. Right-click a
   thumbnail for **Copy**, **Pin**, **Show in folder** and **Delete** (Delete moves the file to the
-  Recycle Bin).
+  Recycle Bin). When the row is wider than the window, scroll it with the scroll bar under the
+  thumbnails or with the mouse wheel over the row (wheel down moves right; Shift+wheel works too).
 - **Right-click the screenshot** for **Copy**, **Save as…**, **Pin**, **Show in folder** and
   **Delete**. Delete works as in Recent and then shows the next screenshot. Show in folder is
   unavailable until the screenshot has a file.
