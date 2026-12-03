@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MSIX manifest template for the Microsoft Store edition (PLAN 11.3). tools/make-msix.ps1 fills in
+  the identity placeholders from packaging/identity.json and the version from Directory.Build.props
+  as major.minor.build.0 (the Store requires the last part to be 0).
+  The same CrispShot.exe as the portable download runs as a full-trust desktop app. runFullTrust is
+  its only capability: it needs no network, camera, microphone, location or other access.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop rescap">
+
+  <Identity
+    Name="{{IdentityName}}"
+    Publisher="{{Publisher}}"
+    Version="{{Version}}"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>CrispShot</DisplayName>
+    <PublisherDisplayName>{{PublisherDisplayName}}</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>Fast, offline screenshots, annotation, text grab and screen recording for Windows.</Description>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="CrispShot" Executable="CrispShot.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="CrispShot"
+        Description="Fast, offline screenshots, annotation, text grab and screen recording for Windows."
+        BackgroundColor="#1B1F3B"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile
+          Wide310x150Logo="Assets\Wide310x150Logo.png"
+          Square71x71Logo="Assets\SmallTile.png"
+          Square310x310Logo="Assets\LargeTile.png"
+          ShortName="CrispShot">
+          <uap:ShowNameOnTiles>
+            <uap:ShowOn Tile="square150x150Logo" />
+            <uap:ShowOn Tile="wide310x150Logo" />
+            <uap:ShowOn Tile="square310x310Logo" />
+          </uap:ShowNameOnTiles>
+        </uap:DefaultTile>
+      </uap:VisualElements>
+      <Extensions>
+        <!-- "Start with Windows" for the package: off until the user turns it on in CrispShot's
+             settings (or in Settings > Apps > Startup). Replaces the portable exe's HKCU Run value. -->
+        <desktop:Extension Category="windows.startupTask" Executable="CrispShot.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="CrispShotStartup" Enabled="false" DisplayName="CrispShot" />
+        </desktop:Extension>
+        <!-- `crispshot` from a command line or Win+R, with the same arguments as the portable exe
+             (for example `crispshot capture region` or `crispshot edit shot.png`). -->
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="CrispShot.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="crispshot.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

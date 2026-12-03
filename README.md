@@ -59,6 +59,25 @@ network access.
 CrispShot needs Windows 10 or 11 with .NET Framework 4.8, which is part of Windows 10 version 1903
 and later.
 
+### Microsoft Store edition
+
+The same exe is also packaged for the Microsoft Store (MSIX). The Store signs it, so there is no
+SmartScreen warning, and the Store installs updates; CrispShot itself still has no network code.
+Differences from the portable exe:
+
+- **Start with Windows** uses the package's startup task instead of the HKCU `Run` value. If you
+  turned CrispShot off in Windows Settings > Apps > Startup (or your organization's policy did),
+  the switch in CrispShot is greyed out with a line saying where to change it.
+- Windows adds the Start menu entry, so there is no **Show in Start menu** option, and the Store
+  copy never takes over from a running portable copy.
+- No portable mode: settings and logs go to the package's own storage (Windows redirects
+  `%APPDATA%` and `%LOCALAPPDATA%`); captures still go to `Pictures\CrispShot`.
+- About shows "Microsoft Store edition". From a command line, `crispshot` starts it with the same
+  arguments as the exe (for example `crispshot capture region`).
+
+The privacy policy is [docs/PRIVACY.md](docs/PRIVACY.md). How the package is built and submitted:
+[docs/STORE-SUBMISSION.md](docs/STORE-SUBMISSION.md).
+
 ## Default shortcuts
 
 | Action | Shortcut |
@@ -114,6 +133,10 @@ Releases are published by the repository owner; no automation creates tags or re
    `CrispShot.exe.sha256` to the release and adds the SHA-256 hash to its notes. If the files do not appear, the run in the
    **Actions** tab shows which step failed.
 
+Every build also makes the Store package: the artifact `CrispShot-<version>-store` holds the
+unsigned `CrispShot-<version>.msix` to upload in Partner Center. CI installs a test-signed copy
+and runs the `Store.Packaged` self-test from it. The `.msix` is never attached to GitHub releases.
+
 To check a download, a recipient runs this in PowerShell in the download folder and compares the
 result with the hash in the release notes or in `CrispShot.exe.sha256` (letter case does not
 matter):
@@ -132,6 +155,9 @@ src/CrispShot/          the app (C#, .NET Framework 4.8, WPF and WinForms)
   Features/             Overlay, Toast, Pin, Editor, Recording, Scrolling, Ocr, Settings
   SelfTest/             the --selftest harness
 tests/CrispShot.Core.Tests/   unit tests and guard tests (xunit)
-docs/                   PLAN.md (spec), USER-GUIDE.md, SECURITY.md, QUICK-START.txt
-.github/workflows/build.yml   CI: build, tests, self-test, release on a v* tag
+packaging/              Store (MSIX) manifest template and identity.json
+tools/                  icon and Store image generator, make-msix.ps1, checks
+docs/                   PLAN.md (spec), USER-GUIDE.md, SECURITY.md, QUICK-START.txt,
+                        PRIVACY.md, STORE-LISTING.md, STORE-SUBMISSION.md
+.github/workflows/build.yml   CI: build, tests, self-test, Store package, release on a v* tag
 ```

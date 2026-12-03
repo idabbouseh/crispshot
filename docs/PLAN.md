@@ -620,6 +620,10 @@ network code is added by either part.
 
 ### 11.3 Phase 2b: Microsoft Store packaging
 
+Status: built (`packaging/`, `tools/make-msix.ps1`, `Core/Packaging`, `Platform/PackagedStartup.cs`,
+self-test `Store.Packaged`); the owner still pastes the identity values. See
+`docs/STORE-SUBMISSION.md`.
+
 - The same exe wrapped as a full-trust MSIX package, built in CI. Store packages are signed by
   Microsoft, which removes the SmartScreen warning, and the Store client handles updates, so the
   app still contains no update code.

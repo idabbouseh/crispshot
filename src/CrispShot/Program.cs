@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using CrispShot.Core.CommandLine;
+using CrispShot.Core.Packaging;
 using CrispShot.Platform;
 using CrispShot.Shell;
 using WinForms = System.Windows.Forms;
@@ -23,6 +24,10 @@ internal static class Program
         AppIdentity.Apply();
 
         var request = CommandLineParser.Parse(args);
+        // The Store package's startup task passes no arguments; its activation kind marks the
+        // sign-in start instead.
+        if (PackageInfo.IsPackaged && request.Kind == CommandKind.None && !request.StartedAtSignIn)
+            request = PackagedLaunch.Adjust(request, true, PackagedStartup.ActivationKind());
         if (request.Kind == CommandKind.SelfTest) return RunApp(request, null);
         if (request.Kind == CommandKind.Edit)
         {
@@ -38,7 +43,7 @@ internal static class Program
         }
 
         var instance = SingleInstance.TryAcquire();
-        if (instance == null)
+        if (instance == null && PackageInfo.Edition.TakesOverOlderCopies)
         {
             // A newer copy replaces an older running one, so updating is just running the new exe.
             var outcome = Takeover.Run(out instance);

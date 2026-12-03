@@ -156,6 +156,7 @@ public static class StartMenuShortcut
     /// shortcut missing.</summary>
     public static void RepairIfNeeded()
     {
+        if (!PackageInfo.Edition.OffersStartMenuShortcut) return; // Windows provides the Start entry
         string path = DefaultPath;
         if (!Exists(path) || IsCurrent(path)) return;
         Log.Info("The Start menu shortcut points elsewhere; updating it to this copy.");

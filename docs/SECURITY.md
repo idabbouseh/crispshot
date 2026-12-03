@@ -18,6 +18,7 @@ given so you can check them too. Where something has not been verified, this doc
 - [What it never does](#what-it-never-does)
 - [How the claims are enforced](#how-the-claims-are-enforced)
 - [How to verify independently](#how-to-verify-independently)
+- [Microsoft Store edition](#microsoft-store-edition)
 - [Build and release](#build-and-release)
 - [Known limitations and caveats](#known-limitations-and-caveats)
 
@@ -52,6 +53,9 @@ given so you can check them too. Where something has not been verified, this doc
   `TerminateProcess` after two seconds, but only when its exe has the same file name and a lower
   file version. See [Updating: taking over from an older copy](#updating-taking-over-from-an-older-copy).
 - No third-party runtime libraries. Only .NET Framework 4.8 in-box assemblies and Windows APIs.
+- A Microsoft Store edition wraps the same exe in a full-trust MSIX package whose only capability
+  is `runFullTrust`. There it uses the package's startup task instead of the `Run` value and
+  writes no Start menu shortcut. See [Microsoft Store edition](#microsoft-store-edition).
 - Test status: built and unit-tested on Linux and on a GitHub-hosted Windows Server 2025 runner.
   On that runner the app's built-in self-test (52 checks) passes on a real desktop, including the Guide
   Builder, MP4 and GIF recording, scrolling capture, OCR, the selection overlay and the editor's exported
@@ -197,7 +201,7 @@ the startup repair in `Shell/AppHost.cs`, both skipped in self-test mode.
 
 ## Windows APIs used
 
-This list was generated from every `[DllImport]` and `[ComImport]` declaration in `src/` (105
+This list was generated from every `[DllImport]` and `[ComImport]` declaration in `src/` (106
 `DllImport` declarations). To regenerate it: `grep -rn "DllImport\|ComImport" src`. All calls are
 made from the CrispShot process on its own behalf; none targets another process except where noted.
 
@@ -229,6 +233,7 @@ made from the CrispShot process on its own behalf; none targets another process 
 | ole32 | `PropVariantClear` | Freeing the string value read from or written to the Start menu shortcut's property store. |
 | kernel32 | `OpenProcess` (`PROCESS_QUERY_LIMITED_INFORMATION`, plus `SYNCHRONIZE` for the running CrispShot copy, and `PROCESS_TERMINATE` only as described under takeover), `QueryFullProcessImageName`, `CloseHandle`, `TerminateProcess`, `WaitForSingleObject` | The executable name of a window's process; taking over from an older CrispShot copy. |
 | kernel32 | `GetDiskFreeSpaceEx` | Stopping a recording when the disk is nearly full. |
+| kernel32 | `GetCurrentPackageFullName` | Whether the app runs from its Microsoft Store package (`Platform/PackageInfo.cs`); see [Microsoft Store edition](#microsoft-store-edition). |
 | kernel32 | `GetCurrentThreadId` | Self-test only (see above). |
 | winmm | `timeBeginPeriod(1)`, `timeEndPeriod(1)` | Accurate frame timing while a recording runs; released when it ends. |
 | mfplat | `MFStartup` (with `MFSTARTUP_NOSOCKET`, which skips Media Foundation's network stack), `MFShutdown`, `MFCreateAttributes`, `MFCreateMediaType`, `MFCreateSample`, `MFCreateMemoryBuffer` | MP4 recording. |
@@ -251,8 +256,11 @@ Text grab loads these Windows Runtime types by name through reflection, so there
 compile-time WinRT reference and no extra DLL: `Windows.Media.Ocr.OcrEngine`, `OcrResult`,
 `OcrLine`, `OcrWord`, `Windows.Globalization.Language`, `Windows.Graphics.Imaging.SoftwareBitmap`,
 `BitmapPixelFormat`, `BitmapAlphaMode`, plus the in-box .NET assembly `System.Runtime.WindowsRuntime`
-for buffer and async helpers. Source: `src/CrispShot/Features/Ocr/WindowsOcr.cs`. These are the
-only types loaded by name; the other reflection uses are `Activator.CreateInstance` on CrispShot's
+for buffer and async helpers. Source: `src/CrispShot/Features/Ocr/WindowsOcr.cs`. Only when
+running from the Store package, the same way: `Windows.ApplicationModel.StartupTask` and
+`StartupTaskState` (Start with Windows), and `Windows.ApplicationModel.AppInstance` with
+`Activation.IActivatedEventArgs` (to tell a sign-in start from a normal one). Source:
+`src/CrispShot/Platform/PackagedStartup.cs`. These are the only types loaded by name; the other reflection uses are `Activator.CreateInstance` on CrispShot's
 own settings classes, the self-test classes, and the File Open dialog and ShellLink CLSIDs above.
 
 ### .NET Framework services
@@ -419,6 +427,48 @@ show windows, register hotkeys, use the clipboard, send synthetic scroll input t
 window, and briefly lift the capture exclusion of its own toasts and flyouts to screenshot them for
 the report, so run it on a test machine or when nobody is working on the machine.
 
+## Microsoft Store edition
+
+The Store edition is the same `CrispShot.exe`, byte for byte, wrapped in an MSIX package by
+`tools/make-msix.ps1` from `packaging/AppxManifest.template.xml`. Microsoft signs the package
+after Store certification, and the Store client installs updates; the app still contains no
+update or network code. The manifest declares:
+
+- A full-trust desktop app (`EntryPoint="Windows.FullTrustApplication"`) for Windows 10 1809
+  (`10.0.17763.0`) and later. Its **only capability is `rescap:runFullTrust`**, which lets it run
+  as an ordinary desktop process (needed for screen capture with GDI, global hotkeys with
+  `RegisterHotKey`, the tray icon and Media Foundation). No `internetClient` or any other network,
+  device or library capability. A unit test fails the build if another capability appears.
+- A startup task (`desktop:StartupTask`, TaskId `CrispShotStartup`, `Enabled="false"`), off until
+  the user turns on Start with Windows. The user can also switch it in Settings > Apps > Startup or
+  Task Manager, and policy can lock it.
+- An app execution alias `crispshot.exe`, so the app can be started from a command line with the
+  same arguments as the portable exe.
+
+What changes when the app detects its package (kernel32 `GetCurrentPackageFullName`, decision
+logic in `src/CrispShot/Core/Packaging/PackageEdition.cs`, unit-tested):
+
+| Portable exe | Store package |
+|---|---|
+| Start with Windows writes the HKCU `Run` value. | Start with Windows enables or disables the startup task through `StartupTask.RequestEnableAsync` and `Disable`. The `Run` value is never read, written or repaired. When the task is `DisabledByUser`, `DisabledByPolicy` or `EnabledByPolicy`, the switch is disabled with one line saying where it is controlled. |
+| Optional Start menu shortcut `CrispShot.lnk`, offered once in the main window. | No shortcut, no option, no offer: Windows creates the Start entry for the package. |
+| A newer copy takes over from an older running copy. | No takeover. |
+| `settings.json` next to the exe (portable mode) is honoured; a relative captures folder is relative to the exe. | No portable mode (the install folder is read-only); a relative captures folder is relative to `Pictures`. |
+| Sets the AppUserModelID `CrispShot.CrispShot`. | Keeps the package's own AppUserModelID. |
+
+Windows redirects the package's writes to `%APPDATA%\CrispShot` and `%LOCALAPPDATA%\CrispShot` into
+the package's private storage (`%LOCALAPPDATA%\Packages\<package family name>\LocalCache`), which
+Windows deletes when the app is uninstalled. Captures still go to the real `Pictures\CrispShot`
+(or the folder the user chose). About shows "Microsoft Store edition".
+
+CI builds the package on every run, signs a copy with a throwaway self-signed certificate,
+installs it, runs `crispshot.exe --selftest <dir> --filter Store` through the alias (the
+`Store.Packaged` test: package detected, startup task reachable and switchable, no `Run` value,
+no Start menu offer or shortcut, a region capture saved to the captures folder), and removes the
+package and the certificate. Only the unsigned package is uploaded, as the
+`CrispShot-<version>-store` artifact; it is not attached to GitHub releases. The privacy policy
+for the Store listing is `docs/PRIVACY.md`.
+
 ## Build and release
 
 The workflow is `.github/workflows/build.yml`. It has read-only repository permissions by default
@@ -437,8 +487,12 @@ and three jobs.
 5. `dotnet test` of the unit and guard tests on net10.0 and net48, with `CRISPSHOT_EXE` set.
 6. The self-test, which runs whenever the build succeeded (also after a failed unit test, so both
    are reported); a non-zero exit code fails the job, and `report.md` goes to the job summary.
-7. Uploads the exe, the self-test output and the test results as artifacts
-   (`actions/upload-artifact`, v7.0.2).
+7. Builds the Store package (`tools/make-msix.ps1`: renders the manifest, generates the Store
+   images with `tools/make-icon.py --store`, runs the Windows SDK's `makepri` and `makeappx`),
+   installs a test-signed copy and runs the `Store.Packaged` self-test from it (see
+   [Microsoft Store edition](#microsoft-store-edition)).
+8. Uploads the exe, the unsigned Store package, the self-test output and the test results as
+   artifacts (`actions/upload-artifact`, v7.0.2).
 
 **publish-results** (on `ubuntu-latest`, with `contents: write` and `actions: read`) checks
 whether the run produced a self-test artifact, downloads it (`actions/download-artifact`, v8.0.2)

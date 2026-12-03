@@ -885,7 +885,8 @@ internal sealed class HomeWindow : FluentWindow
     private void UpdateStartMenuOffer()
     {
         var general = _services.Settings.General;
-        _startMenuOffer.IsOpen = !general.ShowInStartMenu && !general.StartMenuOfferDone;
+        // Windows gives the Store package its Start entry: no offer.
+        _startMenuOffer.IsOpen = PackageInfo.Edition.OffersStartMenuShortcut && !general.ShowInStartMenu && !general.StartMenuOfferDone;
     }
 
     private void AcceptStartMenuOffer()

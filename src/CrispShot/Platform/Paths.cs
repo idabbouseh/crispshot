@@ -29,8 +29,9 @@ public static class Paths
 
     public static string PortableSettingsFile => Path.Combine(ExeDir, "settings.json");
 
-    /// <summary>True when a settings.json next to the exe is used instead of %APPDATA%.</summary>
-    public static bool IsPortable => _appDataDir == null && File.Exists(PortableSettingsFile);
+    /// <summary>True when a settings.json next to the exe is used instead of %APPDATA%. Never for
+    /// the Store package: its install folder is read-only, and Windows redirects %APPDATA%.</summary>
+    public static bool IsPortable => _appDataDir == null && PackageInfo.Edition.AllowsPortableSettings && File.Exists(PortableSettingsFile);
 
     public static string SettingsFile => IsPortable ? PortableSettingsFile : Path.Combine(AppDataDir, "settings.json");
 
@@ -60,7 +61,8 @@ public static class Paths
     }
 
     /// <summary>The captures folder from settings: empty means <see cref="DefaultCaptureDir"/>;
-    /// environment variables are expanded; a relative path is relative to the exe (portable use).</summary>
+    /// environment variables are expanded; a relative path is relative to the exe (portable use),
+    /// or to the Pictures folder for the Store package.</summary>
     public static string ResolveCaptureFolder(CaptureSettings capture)
     {
         string folder = (capture.SaveFolder ?? "").Trim();
@@ -68,7 +70,11 @@ public static class Paths
         folder = Environment.ExpandEnvironmentVariables(folder);
         try
         {
-            return Path.IsPathRooted(folder) ? Path.GetFullPath(folder) : Path.GetFullPath(Path.Combine(ExeDir, folder));
+            if (Path.IsPathRooted(folder)) return Path.GetFullPath(folder);
+            string baseDir = PackageInfo.Edition.RelativeCaptureFolderBesideExe
+                ? ExeDir
+                : Path.GetDirectoryName(DefaultCaptureDir) ?? ExeDir;
+            return Path.GetFullPath(Path.Combine(baseDir, folder));
         }
         catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
         {
