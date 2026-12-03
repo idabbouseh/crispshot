@@ -460,6 +460,9 @@ internal sealed class HomeRecentScrollSelfTest : ISelfTest
         ctx.Require(bar != null, "the Recent row has a horizontal scroll bar part");
         ctx.Check(scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible && bar!.IsVisible, "the horizontal scroll bar is shown (" + state + ")");
         ctx.Check(bar!.ActualHeight > 0 && bar.ActualWidth > 0, "the scroll bar has a size (" + state + ", " + bar.ActualWidth + " x " + bar.ActualHeight + ")");
+        var thumb = bar.Template?.FindName("Thumb", bar) as Thumb;
+        ctx.Check(thumb != null && thumb.IsVisible && !bar.IsMouseOver && thumb.ActualHeight >= 8,
+            "the thumb is clearly visible without hover (" + state + ", " + thumb?.ActualHeight + " px)");
         var root = (FrameworkElement)window.Content;
         var bounds = bar.TransformToAncestor(root).TransformBounds(new Rect(bar.RenderSize));
         var client = new Rect(root.RenderSize);

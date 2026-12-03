@@ -187,7 +187,12 @@ internal sealed class HomeWindow : FluentWindow
             Focusable = false,
         };
         _recentScroll.PreviewMouseWheel += OnRecentWheel;
-        _recentScroll.ScrollChanged += (_, _) => _wheelTarget = null;
+        _recentScroll.ScrollChanged += (_, _) =>
+        {
+            _wheelTarget = null;
+            ThickenRecentBar();
+        };
+        _recentScroll.Loaded += (_, _) => ThickenRecentBar();
         AutomationProperties.SetName(_recentRow, "Recent captures");
         recent.Children.Add(_recentScroll);
         _recentEmpty = Ui.Text("No captures yet. Screenshots and recordings you take appear here.", "BodySecondaryTextStyle");
@@ -558,6 +563,24 @@ internal sealed class HomeWindow : FluentWindow
         _wheelTarget = to;
         scroll.ScrollToHorizontalOffset(to);
         e.Handled = true;
+    }
+
+    /// <summary>Thumb thickness of the Recent row's scroll bar, at rest as well as on hover.</summary>
+    internal const double RecentThumbThickness = 8;
+
+    /// <summary>
+    /// The theme's scroll bar rests as a 2 px line, which reads as no scroll bar under a row of
+    /// thumbnails. For this row only, the thumb keeps a full thickness whenever the bar shows:
+    /// local values on the template's own Thumb part, which outrank its hover trigger, so the
+    /// theme's ScrollBar style elsewhere is unchanged. Re-applied after a template change.
+    /// </summary>
+    private void ThickenRecentBar()
+    {
+        if (_recentScroll.Template?.FindName("PART_HorizontalScrollBar", _recentScroll) is not System.Windows.Controls.Primitives.ScrollBar bar) return;
+        bar.ApplyTemplate();
+        if (bar.Template?.FindName("Thumb", bar) is not System.Windows.Controls.Primitives.Thumb thumb || thumb.Height == RecentThumbThickness) return;
+        thumb.Height = RecentThumbThickness;
+        thumb.Margin = new Thickness(0);
     }
 
     private bool IsCurrent(RecentEntry entry) => entry.Item != null && ReferenceEquals(entry.Item, _workspace.Current);
