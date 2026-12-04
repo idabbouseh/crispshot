@@ -96,12 +96,12 @@ Productivity. The Store has no subcategories for Productivity, so there is none 
 
 ## What's new in this version (0.4.1)
 
+Version 0.4.0.0 is already live in the Store, so this text describes only what changed since then.
+
 ```
-First release in the Microsoft Store.
-• Same app as the portable download, signed by Microsoft and kept up to date by the Store.
-• Start with Windows now uses the Windows startup list, so you can also switch it in Settings > Apps > Startup.
-• CrispShot appears in the Start menu automatically, and "crispshot" starts it from a command line.
-• Includes the Guide Builder: step-by-step guides with sensitive-data redaction and Word and PowerPoint export.
+• The Recent row now scrolls properly: its scroll bar no longer covers your thumbnails.
+• Scroll the Recent row with the mouse wheel.
+• The Recent row's scroll bar stays visible and easy to grab.
 ```
 
 ## Other listing fields
