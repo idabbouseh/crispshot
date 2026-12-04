@@ -32,7 +32,8 @@ internal sealed class AboutPage : SettingsPage
         header.Children.Add(icon);
         var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         names.Children.Add(Ui.Text(AppInfo.Name, "SubtitleTextStyle"));
-        names.Children.Add(Ui.Text("Version " + AppInfo.Version, "BodySecondaryTextStyle"));
+        string? edition = PackageInfo.Edition.EditionLabel;
+        names.Children.Add(Ui.Text("Version " + AppInfo.Version + (edition != null ? " \u00B7 " + edition : ""), "BodySecondaryTextStyle"));
         names.Children.Add(Ui.Text("Screenshots, annotations and screen recordings for Windows.", "CaptionSecondaryTextStyle"));
         Grid.SetColumn(names, 1);
         header.Children.Add(names);

@@ -190,7 +190,16 @@ internal sealed class WelcomeFlyout : Window
         _loading = true;
         try
         {
-            _autostart.IsChecked = _services.IsSelfTest ? _services.Settings.General.StartWithWindows : Autostart.IsEnabled;
+            if (_services.IsSelfTest)
+            {
+                _autostart.IsChecked = _services.Settings.General.StartWithWindows;
+                return;
+            }
+            // The Store package's startup task can be locked by Windows settings or policy.
+            var toggle = Autostart.Toggle;
+            _autostart.IsChecked = toggle.IsOn;
+            _autostart.IsEnabled = toggle.CanChange;
+            _autostart.ToolTip = toggle.Explanation;
         }
         finally
         {

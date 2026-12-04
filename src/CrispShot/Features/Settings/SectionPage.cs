@@ -54,6 +54,8 @@ internal sealed class SectionPage : SettingsPage
         foreach (var setting in _section.Settings)
         {
             if (setting.Kind == SettingKind.Hidden) continue;
+            // Windows gives the Store package its Start entry, so there is nothing to switch.
+            if (IsStartMenu(setting) && !PackageInfo.Edition.OffersStartMenuShortcut) continue;
             var editor = SettingEditor.Create(setting, value => Write(setting, value), FolderPlaceholder(setting));
             _editors.Add(editor);
             var card = Ui.Card(Ui.Row(setting.Attribute.Title, setting.Attribute.Description, editor.Control));
@@ -129,7 +131,21 @@ internal sealed class SectionPage : SettingsPage
 
     private void UpdateAutostartNote()
     {
-        if (_autostartNote == null || _services.IsSelfTest) return;
+        if (_autostartNote == null) return;
+        if (PackageInfo.Edition.UsesStartupTask)
+        {
+            // Windows owns the startup task: the user (Settings > Apps > Startup, Task Manager) or
+            // policy can lock it, and then the switch is disabled with a one-line reason.
+            var toggle = Autostart.Toggle;
+            var editor = FindEditor(nameof(GeneralSettings.StartWithWindows));
+            if (editor != null) editor.Control.IsEnabled = toggle.CanChange;
+            _autostartNote.Severity = InfoBarSeverity.Informational;
+            _autostartNote.Title = "Start with Windows is set in Windows";
+            _autostartNote.Message = toggle.Explanation ?? "";
+            _autostartNote.IsOpen = toggle.Explanation != null;
+            return;
+        }
+        if (_services.IsSelfTest) return;
         bool otherCopy = Autostart.IsEnabled && !Autostart.PointsToThisExe;
         if (otherCopy)
         {

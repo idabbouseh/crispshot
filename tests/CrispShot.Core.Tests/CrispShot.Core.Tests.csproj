@@ -9,6 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/CrispShot/Core/**/*.cs" LinkBase="Core" />
+    <!-- The Store manifest renderer that tools/make-msix.ps1 loads with Add-Type. -->
+    <Compile Include="../../tools/AppxManifestRenderer.cs" Link="Tools/AppxManifestRenderer.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />

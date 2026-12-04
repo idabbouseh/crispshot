@@ -7,6 +7,12 @@ the 256 px frame is PNG-compressed, as Windows expects. Geometry is snapped to w
 size so small frames stay crisp, then anti-aliased with 4x4 supersampling.
 
 Usage: python3 tools/make-icon.py [output.ico] [--preview preview.png]
+       python3 tools/make-icon.py --store <assets-dir>
+
+--store writes the Microsoft Store (MSIX) image set that packaging/AppxManifest.template.xml names,
+with the resource qualifiers makepri understands (scale-200, targetsize-N, altform-unplated). The
+unqualified file of each image is its scale-100 size. Tiles show the icon centred on transparency
+over the manifest's BackgroundColor.
 """
 import os
 import struct
@@ -114,8 +120,67 @@ def build_ico(frames):
     return struct.pack("<HHH", 0, 1, len(frames)) + b"".join(entries) + b"".join(images)
 
 
+# (name, canvas width, canvas height, icon size, qualifier) for --store. An empty qualifier writes
+# the unqualified (scale-100) file.
+STORE_ASSETS = []
+for _q, _f in (("", 1), (".scale-200", 2)):
+    STORE_ASSETS += [
+        ("Square44x44Logo", 44 * _f, 44 * _f, 44 * _f, _q),
+        ("Square150x150Logo", 150 * _f, 150 * _f, 90 * _f, _q),
+        ("Wide310x150Logo", 310 * _f, 150 * _f, 90 * _f, _q),
+        ("StoreLogo", 50 * _f, 50 * _f, 50 * _f, _q),
+    ]
+STORE_ASSETS += [
+    ("SmallTile", 71, 71, 44, ""),
+    ("LargeTile", 310, 310, 186, ""),
+]
+# The taskbar, Start list and Explorer pick these by pixel size; the unplated variants are drawn
+# without the tile colour behind them (the icon brings its own rounded square).
+for _t in (16, 24, 32, 48, 256):
+    STORE_ASSETS.append(("Square44x44Logo", _t, _t, _t, ".targetsize-%d" % _t))
+    STORE_ASSETS.append(("Square44x44Logo", _t, _t, _t, ".targetsize-%d_altform-unplated" % _t))
+
+
+def place(rows, width, height):
+    """The icon rows centred on a transparent width x height canvas."""
+    size = len(rows)
+    left, top = (width - size) // 2, (height - size) // 2
+    empty = (0, 0, 0, 0)
+    canvas = [[empty] * width for _ in range(height)]
+    for y, row in enumerate(rows):
+        canvas[top + y][left:left + size] = row
+    return canvas
+
+
+def png_rect(rows):
+    """PNG bytes for rows of any width and height."""
+    height, width = len(rows), len(rows[0])
+    raw = b"".join(b"\x00" + bytes(c for px in row for c in px) for row in rows)
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def store_assets(out_dir):
+    os.makedirs(out_dir, exist_ok=True)
+    cache = {}
+    for name, width, height, icon, qualifier in STORE_ASSETS:
+        if icon not in cache:
+            cache[icon] = render(icon)
+        path = os.path.join(out_dir, name + qualifier + ".png")
+        with open(path, "wb") as f:
+            f.write(png_rect(place(cache[icon], width, height)))
+    print("wrote", len(STORE_ASSETS), "Store images to", out_dir)
+
+
 def main():
     args = sys.argv[1:]
+    if "--store" in args:
+        store_assets(args[args.index("--store") + 1])
+        return
     preview = None
     if "--preview" in args:
         i = args.index("--preview")

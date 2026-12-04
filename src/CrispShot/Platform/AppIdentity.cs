@@ -12,6 +12,9 @@ public static class AppIdentity
     /// default, exe-derived identity and gets a taskbar button of its own.</summary>
     public static bool Apply()
     {
+        // The Store package already has an ID (package family name + app id) that ties the
+        // taskbar button to its Start entry; replacing it would split them.
+        if (!PackageInfo.Edition.SetsExplicitAppUserModelId) return true;
         try
         {
             int hr = SetCurrentProcessExplicitAppUserModelID(AppInfo.AppUserModelId);

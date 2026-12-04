@@ -30,7 +30,8 @@ public sealed class AppHost : IDisposable
     {
         var sw = Stopwatch.StartNew();
         Log.Info(AppInfo.Name + " " + AppInfo.Version + " starting" + (isSelfTest ? " (self-test)" : "") +
-                 (Paths.IsPortable ? " in portable mode" : "") + ".");
+                 (Paths.IsPortable ? " in portable mode" : "") +
+                 (PackageInfo.IsPackaged ? " from package " + PackageInfo.FullName : "") + ".");
         ErrorGuard.InstallDispatcherHandler(app);
         store ??= SettingsStore.Load();
 
@@ -43,7 +44,7 @@ public sealed class AppHost : IDisposable
             if (Takeover.TookOver) ErrorGuard.Run("Updating the startup entry", Autostart.PointAtThisExe);
             ErrorGuard.Run("Checking the startup entry", Autostart.RepairIfNeeded);
             ErrorGuard.Run("Checking the Start menu shortcut", StartMenuShortcut.RepairIfNeeded);
-            store.Current.General.ShowInStartMenu = StartMenuShortcut.Exists(StartMenuShortcut.DefaultPath);
+            store.Current.General.ShowInStartMenu = PackageInfo.Edition.OffersStartMenuShortcut && StartMenuShortcut.Exists(StartMenuShortcut.DefaultPath);
         }
         store.Current.General.StartWithWindows = Autostart.IsEnabled;
 
@@ -155,6 +156,7 @@ public sealed class AppHost : IDisposable
         if (Services.IsSelfTest) return;
         ApplySystemSetting(s.General.StartWithWindows, Autostart.IsEnabled, Autostart.Set,
             () => s.General.StartWithWindows = Autostart.IsEnabled, "Start with Windows", "the startup entry");
+        if (!PackageInfo.Edition.OffersStartMenuShortcut) return; // Windows provides the Start entry
         ApplySystemSetting(s.General.ShowInStartMenu, StartMenuShortcut.Exists(StartMenuShortcut.DefaultPath), StartMenuShortcut.Set,
             () => s.General.ShowInStartMenu = StartMenuShortcut.Exists(StartMenuShortcut.DefaultPath), "Show in Start menu", "the Start menu shortcut");
     }
