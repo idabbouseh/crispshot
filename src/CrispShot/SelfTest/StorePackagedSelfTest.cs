@@ -16,7 +16,7 @@ namespace CrispShot.SelfTest;
 
 /// <summary>
 /// The Microsoft Store (MSIX) edition, run from the installed package by CI (PLAN 11.3):
-/// <c>crispshot.exe --selftest &lt;dir&gt; --filter Store</c> through the app execution alias.
+/// <c>crispshot.exe --selftest &lt;dir&gt; --filter Store.Packaged</c> through the app execution alias.
 /// Skipped for the portable exe.
 /// </summary>
 [SelfTestTimeout(120)]

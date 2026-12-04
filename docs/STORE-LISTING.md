@@ -1,12 +1,19 @@
-# CrispShot: Microsoft Store listing text
+# CrispShot Pro: Microsoft Store listing text
 
 Copy these fields into Partner Center (Store listings > English (United States)). Limits are the
-Store's; every text here is within them. Steps for the whole submission are in
-[STORE-SUBMISSION.md](STORE-SUBMISSION.md).
+Store's; every text here is within them. Steps for the whole submission, and the URLs of the
+screenshots and listing images, are in [STORE-SUBMISSION.md](STORE-SUBMISSION.md).
 
 ## Product name
 
-CrispShot
+```
+CrispShot Pro
+```
+
+This is the name reserved in Partner Center. It must match the package's display name exactly
+(`displayName` in `packaging/identity.json`, which the build writes into the manifest's
+`Properties/DisplayName` and `uap:VisualElements DisplayName`), so it is what Start and the Store
+show. The app itself keeps calling itself CrispShot in its windows, tray menu and file names.
 
 ## Short description (under 100 characters)
 
@@ -19,7 +26,7 @@ Fast offline screenshots: annotate, grab text, record MP4/GIF and build step-by-
 ## Description (under 10,000 characters)
 
 ```
-CrispShot is a fast screenshot, annotation and screen-recording tool for Windows that works completely offline. Press a shortcut, select what you need, mark it up and paste it into Word, PowerPoint, Teams, Outlook or a ticket in seconds.
+CrispShot Pro is a fast screenshot, annotation and screen-recording tool for Windows that works completely offline. Press a shortcut, select what you need, mark it up and paste it into Word, PowerPoint, Teams, Outlook or a ticket in seconds.
 
 CAPTURE ANYTHING
 • Region, window or full screen, with automatic window detection, a magnifier and a colour picker for pixel-perfect selections.
@@ -85,7 +92,7 @@ Start CrispShot from a command line with "crispshot", for example "crispshot cap
 
 ## Category
 
-Productivity (no subcategory).
+Productivity. The Store has no subcategories for Productivity, so there is none to choose.
 
 ## What's new in this version (0.4.1)
 
@@ -103,6 +110,24 @@ First release in the Microsoft Store.
 |---|---|
 | Copyright and trademark info | © 2026 A4 Labs LLC |
 | Privacy policy URL | https://github.com/idabbouseh/crispshot/blob/main/docs/PRIVACY.md |
-| Website | https://github.com/idabbouseh/crispshot |
+| Website | https://a4labsllc.com |
 | Support contact info | hello@a4labsllc.com |
 | Additional system requirements | Windows 10 version 1809 or later. Keyboard and mouse. |
+
+## Notes for certification
+
+Paste into Submission options > Notes for certification (1,722 characters; the field takes 2,000):
+
+```
+CrispShot Pro (shown as "CrispShot" inside the app) is a free, offline screenshot, annotation and screen-recording tool. It is a classic Win32 desktop app (.NET Framework 4.8, WPF) packaged as a full-trust MSIX.
+
+Why runFullTrust: the app must run as a full-trust desktop process to capture the screen (GDI screen capture of any monitor and window), to register system-wide keyboard shortcuts with RegisterHotKey (for example Ctrl+PrtScn to start a capture from any app; no keyboard hooks are used), to show its notification-area (tray) icon, and to encode recordings with Media Foundation. It uses no other restricted capability and declares no network capability.
+
+Fully offline: the app contains no network code at all (no uploads, update checks, telemetry, ads or accounts). Captures and settings stay on the device.
+
+Startup task: "Start with Windows" uses the manifest's StartupTask (disabled by default) and is only turned on by the user in Settings.
+
+How to test: no account or sign-in is needed. Start "CrispShot Pro" from Start; the main window opens and the CrispShot icon appears in the notification area (tray). To start a capture, press Ctrl+PrtScn (the default shortcut; PrtScn alone stays with Windows' Snipping Tool unless the tester assigns it in Settings > Hotkeys), or click the tray icon (a left click starts a region capture), or click "Capture region" in the main window. Drag a rectangle; the capture is copied to the clipboard and opens in the editor. The tray icon's menu offers window, full-screen and scrolling capture, screen recording, text grab and Settings.
+
+Privacy: the app collects and transmits nothing. Privacy policy: https://github.com/idabbouseh/crispshot/blob/main/docs/PRIVACY.md
+```

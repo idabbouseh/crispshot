@@ -6,7 +6,8 @@
 .DESCRIPTION
   1. Renders packaging/AppxManifest.template.xml with packaging/identity.json and the version in
      Directory.Build.props (as major.minor.build.0), through tools/AppxManifestRenderer.cs, the
-     same code the unit tests check.
+     same code the unit tests check. -IdentityName, -Publisher and -PublisherDisplayName, when
+     given (the workflow's manual-run inputs), replace the values from identity.json.
   2. Lays out the package folder: CrispShot.exe, AppxManifest.xml and Assets\ (the Store image
      set from tools/make-icon.py --store).
   3. Indexes the images with makepri (resources.pri, so Windows picks the scale and target-size
@@ -17,13 +18,19 @@
 
 .EXAMPLE
   pwsh tools/make-msix.ps1 -Exe .artifacts/bin/CrispShot/release/CrispShot.exe -OutDir msix
+
+.EXAMPLE
+  pwsh tools/make-msix.ps1 -Exe CrispShot.exe -IdentityName A4Labs.CrispShotPro -Publisher "CN=3928935A-..."
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $Exe,
     [string] $OutDir = "msix",
     [string] $Identity = "",
-    [string] $Version = ""
+    [string] $Version = "",
+    [string] $IdentityName = "",
+    [string] $Publisher = "",
+    [string] $PublisherDisplayName = ""
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3
@@ -54,12 +61,24 @@ Write-Host "makepri:  $makepri"
 # --- Manifest ----------------------------------------------------------------------------------
 Add-Type -Path (Join-Path $root 'tools/AppxManifestRenderer.cs') -IgnoreWarnings
 $id = Get-Content -Raw $Identity | ConvertFrom-Json
+$name = $id.name; $publisherDn = $id.publisher; $publisherDisplay = $id.publisherDisplayName
+$displayName = if ($id.PSObject.Properties['displayName']) { $id.displayName } else { 'CrispShot' }
+$overridden = @()
+if ($IdentityName.Trim()) { $name = $IdentityName.Trim(); $overridden += 'name' }
+if ($Publisher.Trim()) { $publisherDn = $Publisher.Trim(); $overridden += 'publisher' }
+if ($PublisherDisplayName.Trim()) { $publisherDisplay = $PublisherDisplayName.Trim(); $overridden += 'publisherDisplayName' }
+if ($name -cnotmatch '^[A-Za-z0-9.-]{3,50}$') { throw "Identity name '$name' is not valid: 3 to 50 letters, digits, '.' or '-'." }
+if (-not $publisherDn.StartsWith('CN=', [System.StringComparison]::Ordinal)) { throw "Publisher '$publisherDn' is not valid: it must start with CN= (Partner Center > Product identity)." }
+$problem = [CrispShot.Packaging.AppxManifestRenderer]::IdentityProblem($name, $publisherDn)
+if ($problem) { throw $problem }
+if ($overridden) { Write-Host "Identity from the workflow inputs: $($overridden -join ', ') (instead of identity.json)." }
+Write-Host "Identity: Name=$name Publisher=$publisherDn PublisherDisplayName=$publisherDisplay DisplayName=$displayName"
 $template = Get-Content -Raw (Join-Path $root 'packaging/AppxManifest.template.xml')
-$manifest = [CrispShot.Packaging.AppxManifestRenderer]::Render($template, $id.name, $id.publisher, $id.publisherDisplayName, $Version)
+$manifest = [CrispShot.Packaging.AppxManifestRenderer]::Render($template, $name, $publisherDn, $publisherDisplay, $displayName, $Version)
 $packageVersion = [CrispShot.Packaging.AppxManifestRenderer]::PackageVersion($Version)
-$placeholder = [CrispShot.Packaging.AppxManifestRenderer]::IsPlaceholder($id.name, $id.publisher)
+$placeholder = [CrispShot.Packaging.AppxManifestRenderer]::IsPlaceholder($name, $publisherDn)
 if ($placeholder) {
-    $msg = "packaging/identity.json still holds placeholder values. Paste the three values from Partner Center (Product management > Product identity) before uploading to the Store."
+    $msg = "The Store identity still holds placeholder values. Paste the values from Partner Center (Product management > Product identity) into packaging/identity.json, or pass them as workflow inputs, before uploading to the Store."
     if ($env:GITHUB_ACTIONS) { Write-Host "::warning title=Store identity::$msg" } else { Write-Warning $msg }
 }
 
@@ -100,8 +119,9 @@ Write-Host "Wrote $msix ($((Get-Item $msix).Length) bytes, SHA-256 $hash), packa
     Path           = $msix
     Version        = $Version
     PackageVersion = $packageVersion
-    Name           = $id.name
-    Publisher      = $id.publisher
+    Name           = $name
+    Publisher      = $publisherDn
+    DisplayName    = $displayName
     IsPlaceholder  = $placeholder
     Sha256         = $hash
 }

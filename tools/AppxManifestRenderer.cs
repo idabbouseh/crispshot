@@ -44,23 +44,39 @@ namespace CrispShot.Packaging
             (name ?? "").IndexOf("PLACEHOLDER", StringComparison.OrdinalIgnoreCase) >= 0 ||
             (publisher ?? "").Trim() == "CN=00000000-0000-0000-0000-000000000000";
 
-        /// <summary>Fills in the template and checks the result (see <see cref="Validate"/>).</summary>
-        public static string Render(string template, string name, string publisher, string publisherDisplayName, string appVersion)
+        /// <summary>Null when <paramref name="name"/> and <paramref name="publisher"/> can be a package
+        /// identity, otherwise what is wrong (make-msix.ps1 checks workflow inputs with it).</summary>
+        public static string IdentityProblem(string name, string publisher)
+        {
+            name = (name ?? "").Trim();
+            publisher = (publisher ?? "").Trim();
+            if (!NamePattern.IsMatch(name))
+                return "Package name must be 3 to 50 letters, digits, '.' or '-': '" + name + "'.";
+            if (!publisher.StartsWith("CN=", StringComparison.Ordinal))
+                return "Publisher must be the distinguished name from Partner Center, starting with CN=: '" + publisher + "'.";
+            return null;
+        }
+
+        /// <summary>Fills in the template and checks the result (see <see cref="Validate"/>).
+        /// <paramref name="displayName"/> is the product name reserved in Partner Center; the Store
+        /// rejects a package whose DisplayName differs from it.</summary>
+        public static string Render(string template, string name, string publisher, string publisherDisplayName, string displayName, string appVersion)
         {
             if (template == null) throw new ArgumentNullException("template");
             name = (name ?? "").Trim();
             publisher = (publisher ?? "").Trim();
             publisherDisplayName = (publisherDisplayName ?? "").Trim();
-            if (!NamePattern.IsMatch(name))
-                throw new ArgumentException("Package name must be 3 to 50 letters, digits, '.' or '-': '" + name + "'.");
-            if (!publisher.StartsWith("CN=", StringComparison.Ordinal))
-                throw new ArgumentException("Publisher must be the distinguished name from Partner Center, starting with CN=: '" + publisher + "'.");
+            displayName = (displayName ?? "").Trim();
+            string problem = IdentityProblem(name, publisher);
+            if (problem != null) throw new ArgumentException(problem);
             if (publisherDisplayName.Length == 0) throw new ArgumentException("Publisher display name is empty.");
+            if (displayName.Length == 0 || displayName.Length > 256) throw new ArgumentException("Display name must be 1 to 256 characters: '" + displayName + "'.");
 
             string xml = template
                 .Replace("{{IdentityName}}", Escape(name))
                 .Replace("{{Publisher}}", Escape(publisher))
                 .Replace("{{PublisherDisplayName}}", Escape(publisherDisplayName))
+                .Replace("{{DisplayName}}", Escape(displayName))
                 .Replace("{{Version}}", PackageVersion(appVersion));
             var left = Regex.Match(xml, @"\{\{\w+\}\}");
             if (left.Success) throw new ArgumentException("The template has an unknown placeholder " + left.Value + ".");
@@ -99,6 +115,12 @@ namespace CrispShot.Packaging
                 if (!identity.GetAttribute("Publisher").StartsWith("CN=", StringComparison.Ordinal)) problems.Add("Identity Publisher must start with CN=");
                 if (!NamePattern.IsMatch(identity.GetAttribute("Name"))) problems.Add("Identity Name is not valid");
             }
+
+            var displayName = doc.SelectSingleNode("/f:Package/f:Properties/f:DisplayName", ns);
+            var visual = doc.SelectSingleNode("/f:Package/f:Applications/f:Application/uap:VisualElements", ns) as XmlElement;
+            if (displayName == null || displayName.InnerText.Trim().Length == 0) problems.Add("no Properties/DisplayName");
+            else if (visual == null || visual.GetAttribute("DisplayName") != displayName.InnerText)
+                problems.Add("uap:VisualElements DisplayName must equal Properties/DisplayName (the reserved product name)");
 
             var capabilities = doc.SelectSingleNode("/f:Package/f:Capabilities", ns);
             var caps = capabilities == null ? new List<XmlElement>() : capabilities.ChildNodes.OfType<XmlElement>().ToList();

@@ -6,7 +6,22 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  # A manual run can package with a different Store identity without a code change; empty inputs
+  # keep the values in packaging/identity.json.
   workflow_dispatch:
+    inputs:
+      identity_name:
+        description: "Package/Identity/Name from Partner Center (optional; letters, digits, '.', '-', 3 to 50)"
+        required: false
+        default: ""
+      identity_publisher:
+        description: "Package/Identity/Publisher from Partner Center (optional; starts with CN=)"
+        required: false
+        default: ""
+      publisher_display_name:
+        description: "Package/Properties/PublisherDisplayName from Partner Center (optional)"
+        required: false
+        default: ""
 
 # A newer push to the same branch cancels the run in progress (Windows minutes are billed double).
 concurrency:
@@ -160,11 +175,18 @@ jobs:
         id: msix
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: pwsh
+        # Inputs reach the script as environment variables, never pasted into the script text.
+        env:
+          IDENTITY_NAME: ${{ inputs.identity_name }}
+          IDENTITY_PUBLISHER: ${{ inputs.identity_publisher }}
+          PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher_display_name }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $r = ./tools/make-msix.ps1 -Exe .artifacts/bin/CrispShot/release/CrispShot.exe -OutDir msix
+          $r = ./tools/make-msix.ps1 -Exe .artifacts/bin/CrispShot/release/CrispShot.exe -OutDir msix `
+            -IdentityName "$env:IDENTITY_NAME" -Publisher "$env:IDENTITY_PUBLISHER" -PublisherDisplayName "$env:PUBLISHER_DISPLAY_NAME"
           "**Store package:** ``$(Split-Path -Leaf $r.Path)`` (unsigned, package version $($r.PackageVersion), SHA-256 ``$($r.Sha256)``)" | Add-Content $env:GITHUB_STEP_SUMMARY
-          if ($r.IsPlaceholder) { "Store identity in packaging/identity.json is still a placeholder." | Add-Content $env:GITHUB_STEP_SUMMARY }
+          "Identity: ``$($r.Name)``, publisher ``$($r.Publisher)``, display name ``$($r.DisplayName)``" | Add-Content $env:GITHUB_STEP_SUMMARY
+          if ($r.IsPlaceholder) { "The Store identity is still a placeholder." | Add-Content $env:GITHUB_STEP_SUMMARY }
           "path=$($r.Path)" | Add-Content $env:GITHUB_OUTPUT
           "name=$($r.Name)" | Add-Content $env:GITHUB_OUTPUT
           "publisher=$($r.Publisher)" | Add-Content $env:GITHUB_OUTPUT
@@ -219,7 +241,7 @@ jobs:
               if (Test-Path $out) { Remove-Item -Recurse -Force $out }
               $psi = New-Object System.Diagnostics.ProcessStartInfo
               $psi.FileName = $alias
-              $psi.Arguments = "--selftest `"$out`" --filter Store"
+              $psi.Arguments = "--selftest `"$out`" --filter Store.Packaged"
               $psi.UseShellExecute = $false
               $p = [System.Diagnostics.Process]::Start($psi)
               if (-not $p.WaitForExit(600000)) { $p.Kill(); throw "The packaged self-test did not finish in 10 minutes." }
@@ -327,6 +349,16 @@ jobs:
         run: |
           cd results
           printf 'commit=%s\nrun=%s\nref=%s\n' "$HEAD_SHA" "$GITHUB_RUN_ID" "$GITHUB_REF" > RUN.txt
+          # The Store listing screenshots (self-test Store.Screenshots) are part of the folder and
+          # land at store-screenshots/*.png; docs/STORE-SUBMISSION.md links to them there.
+          if ls store-screenshots/*.png >/dev/null 2>&1; then
+            echo "### Store screenshots on ci-results" >> "$GITHUB_STEP_SUMMARY"
+            for f in store-screenshots/*.png; do
+              echo "- https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/ci-results/$f" >> "$GITHUB_STEP_SUMMARY"
+            done
+          else
+            echo "::warning title=Store screenshots::This run produced no store-screenshots/*.png."
+          fi
           git init -q -b ci-results
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
