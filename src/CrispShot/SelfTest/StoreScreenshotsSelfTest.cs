@@ -142,6 +142,12 @@ internal sealed class StoreScreenshotsSelfTest : ISelfTest
                 c.Add(new ArrowAnnotation { Start = new PointD(export.Left - 150, export.Bottom + 36), End = new PointD(export.Left + 8, export.Bottom + 2), Shadow = true });
                 c.Select(0);
 
+                // Images earlier self-tests left open would show their test patterns in the Recent
+                // row; they are only released from memory (their files stay).
+                var others = ui.Workspace.Items.Where(i => i != item).ToList();
+                foreach (var other in others) ui.Workspace.Remove(other);
+                if (others.Count > 0) ctx.Note("Released " + others.Count + " image(s) earlier tests left in the main window.");
+
                 var window = OpenMain(ctx, ui);
                 int loads = window.RecentLoads;
                 window.RefreshRecent();
@@ -191,10 +197,12 @@ internal sealed class StoreScreenshotsSelfTest : ISelfTest
         var monitor = new RectI(0, 0, StoreSamples.CanvasWidth, StoreSamples.CanvasHeight);
         var layout = new ScreenLayout(new[] { new ScreenMonitor(monitor, Hi) });
         var windows = new[] { new RectI(origin.X, origin.Y, app.PixelWidth, app.PixelHeight) };
+        // From above the stat cards to the corner of the chart's last bar, so the magnifier shows
+        // the bar's edge and reads its colour.
         var cards = ToScreen(scene.Bounds("cards"), origin);
-        var lastRow = ToScreen(scene.Bounds("row3"), origin);
+        var bar = ToScreen(scene.Bounds("lastBar"), origin);
         var start = new PointI(cards.X - 10, cards.Y - 10);
-        var end = new PointI(cards.Right + 10, lastRow.Bottom + 6);
+        var end = new PointI(bar.Right - 3, bar.Y + 3);
         var machine = new SelectionMachine(layout, windows, new SelectionOptions
         {
             AvailableModes = new[] { OverlayMode.Capture, OverlayMode.Edit, OverlayMode.Text, OverlayMode.Record, OverlayMode.Scroll },
@@ -354,7 +362,9 @@ internal sealed class StoreScreenshotsSelfTest : ISelfTest
             window.SetLanguages(new[] { new OcrLanguage("en-US", "English (United States)") }, "en-US");
             window.ShowNear(TestArea());
             Settle(ctx);
-            var card = StoreSamples.RenderElement(window.Card, Hi);
+            var flyout = ThemeManager.GetColor("FlyoutBackgroundBrush");
+            double radius = (window.Card as Border)?.CornerRadius.TopLeft ?? 8;
+            var card = StoreSamples.RenderElement(window.Card, Hi, new SolidColorBrush(Color.FromRgb(flyout.R, flyout.G, flyout.B)), radius);
             int x = Math.Min(selection.Right + 28, StoreSamples.CanvasWidth - card.PixelWidth - 40);
             int y = Math.Max(40, Math.Min(selection.Y + 40, StoreSamples.CanvasHeight - card.PixelHeight - 40));
             var outline = new Border

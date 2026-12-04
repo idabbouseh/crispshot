@@ -269,7 +269,7 @@ internal static class StoreSamples
         int[] values = { 18, 26, 22, 34, 30, 41, 37 };
         for (int i = 0; i < values.Length; i++)
         {
-            bars.Children.Add(new Border
+            bars.Children.Add(Named(parts, i == values.Length - 1 ? "lastBar" : "bar" + i, new Border
             {
                 Width = 22,
                 Height = values[i] * 1.5,
@@ -277,7 +277,7 @@ internal static class StoreSamples
                 VerticalAlignment = VerticalAlignment.Bottom,
                 CornerRadius = new CornerRadius(3, 3, 0, 0),
                 Background = i == values.Length - 1 ? Accent : Solid(0xB9CCF7),
-            });
+            }));
         }
         panel.Children.Add(bars);
         var card = Card(panel, new Thickness(16, 0, 0, 0), new Thickness(16, 14, 16, 16));
@@ -641,8 +641,10 @@ internal static class StoreSamples
         return rtb;
     }
 
-    /// <summary>An element inside a shown window, at its own size times <paramref name="scale"/>.</summary>
-    public static BitmapSource RenderElement(FrameworkElement element, double scale)
+    /// <summary>An element inside a shown window, at its own size times <paramref name="scale"/>,
+    /// on <paramref name="background"/> with rounded corners (a flyout's own background is see-through
+    /// where Windows draws an acrylic backdrop behind it, which a rendering does not have).</summary>
+    public static BitmapSource RenderElement(FrameworkElement element, double scale, Brush? background = null, double cornerRadius = 0)
     {
         element.UpdateLayout();
         double w = Math.Max(1, element.ActualWidth), h = Math.Max(1, element.ActualHeight);
@@ -650,6 +652,7 @@ internal static class StoreSamples
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
+            if (background != null) dc.DrawRoundedRectangle(background, null, new Rect(0, 0, w, h), cornerRadius, cornerRadius);
             dc.DrawRectangle(new VisualBrush(element)
             {
                 Stretch = Stretch.Fill,
