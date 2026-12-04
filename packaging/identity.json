@@ -1,6 +1,7 @@
 {
-  "_comment": "PLACEHOLDERS. Replace all three values with Partner Center > Apps and games > CrispShot > Product management > Product identity (Package/Identity/Name, Package/Identity/Publisher, Package/Properties/PublisherDisplayName). See docs/STORE-SUBMISSION.md.",
-  "name": "A4Labs.CrispShot-PLACEHOLDER",
-  "publisher": "CN=00000000-0000-0000-0000-000000000000",
-  "publisherDisplayName": "A4 Labs"
+  "_comment": "Partner Center > Apps and games > CrispShot Pro > Product management > Product identity. name = Package/Identity/Name, publisher = Package/Identity/Publisher, publisherDisplayName = Package/Properties/PublisherDisplayName, displayName = the reserved product name (Package/Properties/DisplayName). See docs/STORE-SUBMISSION.md.",
+  "name": "A4Labs.CrispShotPro",
+  "publisher": "CN=3928935A-487E-4044-B3D8-3B81336B2285",
+  "publisherDisplayName": "A4 Labs",
+  "displayName": "CrispShot Pro"
 }

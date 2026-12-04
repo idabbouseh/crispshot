@@ -15,6 +15,7 @@ public class AppxManifestTests
 {
     private const string Name = "A4Labs.CrispShot";
     private const string Publisher = "CN=12345678-90AB-CDEF-1234-567890ABCDEF";
+    private const string DisplayName = "CrispShot Pro";
 
     private static string Repo => CoreSourceGuardTests.FindRepoRoot() ?? throw new InvalidOperationException("Repository not found.");
 
@@ -57,7 +58,7 @@ public class AppxManifestTests
     [Fact]
     public void RendersIdentityAndVersion()
     {
-        string xml = AppxManifestRenderer.Render(Template, Name, Publisher, "A4 Labs", "0.4.1");
+        string xml = AppxManifestRenderer.Render(Template, Name, Publisher, "A4 Labs", DisplayName, "0.4.1");
         var doc = Load(xml);
         var ns = Ns(doc);
         var identity = (XmlElement)doc.SelectSingleNode("/f:Package/f:Identity", ns)!;
@@ -65,7 +66,8 @@ public class AppxManifestTests
         Assert.Equal(Publisher, identity.GetAttribute("Publisher"));
         Assert.Equal("0.4.1.0", identity.GetAttribute("Version"));
         Assert.Equal("A4 Labs", doc.SelectSingleNode("/f:Package/f:Properties/f:PublisherDisplayName", ns)!.InnerText);
-        Assert.Equal("CrispShot", doc.SelectSingleNode("/f:Package/f:Properties/f:DisplayName", ns)!.InnerText);
+        Assert.Equal(DisplayName, doc.SelectSingleNode("/f:Package/f:Properties/f:DisplayName", ns)!.InnerText);
+        Assert.Equal(DisplayName, ((XmlElement)doc.SelectSingleNode("/f:Package/f:Applications/f:Application/uap:VisualElements", ns)!).GetAttribute("DisplayName"));
         Assert.DoesNotContain("{{", xml);
         Assert.Empty(AppxManifestRenderer.Validate(xml));
     }
@@ -73,12 +75,38 @@ public class AppxManifestTests
     [Fact]
     public void EscapesValuesForXml()
     {
-        string xml = AppxManifestRenderer.Render(Template, Name, "CN=\"A4 Labs, LLC\"", "A4 Labs & <Friends>", "1.0.0");
+        string xml = AppxManifestRenderer.Render(Template, Name, "CN=\"A4 Labs, LLC\"", "A4 Labs & <Friends>", "Crisp & <Shot>", "1.0.0");
         var doc = Load(xml);
         var ns = Ns(doc);
         Assert.Equal("CN=\"A4 Labs, LLC\"", ((XmlElement)doc.SelectSingleNode("/f:Package/f:Identity", ns)!).GetAttribute("Publisher"));
         Assert.Equal("A4 Labs & <Friends>", doc.SelectSingleNode("/f:Package/f:Properties/f:PublisherDisplayName", ns)!.InnerText);
+        Assert.Equal("Crisp & <Shot>", doc.SelectSingleNode("/f:Package/f:Properties/f:DisplayName", ns)!.InnerText);
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void RejectsEmptyDisplayName(string displayName) =>
+        Assert.Throws<ArgumentException>(() => AppxManifestRenderer.Render(Template, Name, Publisher, "A4 Labs", displayName, "0.4.1"));
+
+    [Fact]
+    public void ValidateCatchesMismatchedDisplayNames()
+    {
+        string xml = AppxManifestRenderer.Render(Template, Name, Publisher, "A4 Labs", DisplayName, "0.4.1")
+            .Replace("<DisplayName>" + DisplayName + "</DisplayName>", "<DisplayName>Something else</DisplayName>");
+        Assert.Contains(AppxManifestRenderer.Validate(xml), p => p.Contains("VisualElements DisplayName"));
+    }
+
+    [Theory]
+    [InlineData("A4Labs.CrispShotPro", "CN=3928935A-487E-4044-B3D8-3B81336B2285", true)]
+    [InlineData("abc", "CN=x", true)]
+    [InlineData("ab", "CN=x", false)]
+    [InlineData("A4Labs CrispShot", "CN=x", false)]
+    [InlineData("A4Labs_CrispShot", "CN=x", false)]
+    [InlineData("A4Labs.CrispShotPro", "O=A4 Labs", false)]
+    [InlineData("A4Labs.CrispShotPro", "", false)]
+    public void IdentityProblemMatchesTheRules(string name, string publisher, bool ok) =>
+        Assert.Equal(ok, AppxManifestRenderer.IdentityProblem(name, publisher) == null);
 
     [Theory]
     [InlineData("ab", Publisher)]
@@ -86,12 +114,12 @@ public class AppxManifestTests
     [InlineData(Name, "12345678-90AB-CDEF-1234-567890ABCDEF")]
     [InlineData(Name, "")]
     public void RejectsInvalidIdentity(string name, string publisher) =>
-        Assert.Throws<ArgumentException>(() => AppxManifestRenderer.Render(Template, name, publisher, "A4 Labs", "0.4.1"));
+        Assert.Throws<ArgumentException>(() => AppxManifestRenderer.Render(Template, name, publisher, "A4 Labs", DisplayName, "0.4.1"));
 
     [Fact]
     public void OnlyCapabilityIsRunFullTrust()
     {
-        var doc = Load(AppxManifestRenderer.Render(Template, Name, Publisher, "A4 Labs", "0.4.1"));
+        var doc = Load(AppxManifestRenderer.Render(Template, Name, Publisher, "A4 Labs", DisplayName, "0.4.1"));
         var caps = doc.SelectSingleNode("/f:Package/f:Capabilities", Ns(doc))!.ChildNodes.OfType<XmlElement>().ToList();
         var only = Assert.Single(caps);
         Assert.Equal(AppxManifestRenderer.RescapNs, only.NamespaceURI);
@@ -104,7 +132,7 @@ public class AppxManifestTests
     [Fact]
     public void ValidateCatchesExtraCapability()
     {
-        string xml = AppxManifestRenderer.Render(Template, Name, Publisher, "A4 Labs", "0.4.1")
+        string xml = AppxManifestRenderer.Render(Template, Name, Publisher, "A4 Labs", DisplayName, "0.4.1")
             .Replace("<rescap:Capability Name=\"runFullTrust\" />", "<rescap:Capability Name=\"runFullTrust\" /><Capability Name=\"internetClient\" />");
         Assert.Contains(AppxManifestRenderer.Validate(xml), p => p.Contains("runFullTrust"));
     }
@@ -112,7 +140,7 @@ public class AppxManifestTests
     [Fact]
     public void FullTrustDesktopAppWithStartupTaskAndAlias()
     {
-        var doc = Load(AppxManifestRenderer.Render(Template, Name, Publisher, "A4 Labs", "0.4.1"));
+        var doc = Load(AppxManifestRenderer.Render(Template, Name, Publisher, "A4 Labs", DisplayName, "0.4.1"));
         var ns = Ns(doc);
         var app = (XmlElement)doc.SelectSingleNode("/f:Package/f:Applications/f:Application", ns)!;
         Assert.Equal("Windows.FullTrustApplication", app.GetAttribute("EntryPoint"));
@@ -132,7 +160,9 @@ public class AppxManifestTests
         Assert.Equal("en-us", ((XmlElement)doc.SelectSingleNode("/f:Package/f:Resources/f:Resource", ns)!).GetAttribute("Language"));
 
         var visual = (XmlElement)app.SelectSingleNode("uap:VisualElements", ns)!;
-        Assert.Equal("CrispShot", visual.GetAttribute("DisplayName"));
+        Assert.Equal(DisplayName, visual.GetAttribute("DisplayName"));
+        // The tile short name and the startup task keep the in-app name.
+        Assert.Equal("CrispShot", ((XmlElement)visual.SelectSingleNode("uap:DefaultTile", ns)!).GetAttribute("ShortName"));
         Assert.Matches("^#[0-9A-Fa-f]{6}$", visual.GetAttribute("BackgroundColor"));
     }
 
@@ -148,19 +178,23 @@ public class AppxManifestTests
     }
 
     [Fact]
-    public void CommittedIdentityRendersAndIsMarkedPlaceholder()
+    public void CommittedIdentityIsThePartnerCenterIdentity()
     {
         var json = (JsonObject)JsonText.Parse(File.ReadAllText(Path.Combine(Repo, "packaging", "identity.json")))!;
         string Get(string key) => json.TryGetValue(key, out var v) ? (string)v! : throw new InvalidOperationException(key + " missing");
         string props = File.ReadAllText(Path.Combine(Repo, "Directory.Build.props"));
         string version = Regex.Match(props, "<Version>([^<]+)</Version>").Groups[1].Value;
 
-        string xml = AppxManifestRenderer.Render(Template, Get("name"), Get("publisher"), Get("publisherDisplayName"), version);
+        string xml = AppxManifestRenderer.Render(Template, Get("name"), Get("publisher"), Get("publisherDisplayName"), Get("displayName"), version);
         Assert.Empty(AppxManifestRenderer.Validate(xml));
+        Assert.Equal("A4Labs.CrispShotPro", Get("name"));
+        Assert.Equal("CN=3928935A-487E-4044-B3D8-3B81336B2285", Get("publisher"));
         Assert.Equal("A4 Labs", Get("publisherDisplayName"));
-        // Until the owner pastes the Partner Center values, the identity says so.
-        Assert.Equal(Get("name").Contains("PLACEHOLDER"), AppxManifestRenderer.IsPlaceholder(Get("name"), Get("publisher")));
+        // The reserved Store product name; the app itself keeps calling itself CrispShot.
+        Assert.Equal("CrispShot Pro", Get("displayName"));
+        Assert.False(AppxManifestRenderer.IsPlaceholder(Get("name"), Get("publisher")));
         Assert.True(AppxManifestRenderer.IsPlaceholder("A4Labs.CrispShot-PLACEHOLDER", Publisher));
+        Assert.True(AppxManifestRenderer.IsPlaceholder(Name, "CN=00000000-0000-0000-0000-000000000000"));
         Assert.False(AppxManifestRenderer.IsPlaceholder(Name, Publisher));
     }
 }

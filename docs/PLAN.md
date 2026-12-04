@@ -621,8 +621,10 @@ network code is added by either part.
 ### 11.3 Phase 2b: Microsoft Store packaging
 
 Status: built (`packaging/`, `tools/make-msix.ps1`, `Core/Packaging`, `Platform/PackagedStartup.cs`,
-self-test `Store.Packaged`); the owner still pastes the identity values. See
-`docs/STORE-SUBMISSION.md`.
+self-test `Store.Packaged`), with the Partner Center identity in `packaging/identity.json` (Store
+name "CrispShot Pro"; the app still calls itself CrispShot). The listing screenshots come from the
+self-test `Store.Screenshots` (published to the `ci-results` branch), the listing art from
+`tools/make-icon.py --listing`. See `docs/STORE-SUBMISSION.md`.
 
 - The same exe wrapped as a full-trust MSIX package, built in CI. Store packages are signed by
   Microsoft, which removes the SmartScreen warning, and the Store client handles updates, so the

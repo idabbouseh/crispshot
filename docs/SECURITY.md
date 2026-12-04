@@ -462,7 +462,7 @@ Windows deletes when the app is uninstalled. Captures still go to the real `Pict
 (or the folder the user chose). About shows "Microsoft Store edition".
 
 CI builds the package on every run, signs a copy with a throwaway self-signed certificate,
-installs it, runs `crispshot.exe --selftest <dir> --filter Store` through the alias (the
+installs it, runs `crispshot.exe --selftest <dir> --filter Store.Packaged` through the alias (the
 `Store.Packaged` test: package detected, startup task reachable and switchable, no `Run` value,
 no Start menu offer or shortcut, a region capture saved to the captures folder), and removes the
 package and the certificate. Only the unsigned package is uploaded, as the

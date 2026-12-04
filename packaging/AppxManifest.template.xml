@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   MSIX manifest template for the Microsoft Store edition (PLAN 11.3). tools/make-msix.ps1 fills in
-  the identity placeholders from packaging/identity.json and the version from Directory.Build.props
+  the identity placeholders and the display name (the reserved Store product name, which must
+  match exactly) from packaging/identity.json and the version from Directory.Build.props
   as major.minor.build.0 (the Store requires the last part to be 0).
   The same CrispShot.exe as the portable download runs as a full-trust desktop app. runFullTrust is
   its only capability: it needs no network, camera, microphone, location or other access.
@@ -21,7 +22,7 @@
     ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>CrispShot</DisplayName>
+    <DisplayName>{{DisplayName}}</DisplayName>
     <PublisherDisplayName>{{PublisherDisplayName}}</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>Fast, offline screenshots, annotation, text grab and screen recording for Windows.</Description>
@@ -38,7 +39,7 @@
   <Applications>
     <Application Id="CrispShot" Executable="CrispShot.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="CrispShot"
+        DisplayName="{{DisplayName}}"
         Description="Fast, offline screenshots, annotation, text grab and screen recording for Windows."
         BackgroundColor="#1B1F3B"
         Square150x150Logo="Assets\Square150x150Logo.png"
