@@ -191,7 +191,7 @@ public class AppxManifestTests
         Assert.Equal("CN=3928935A-487E-4044-B3D8-3B81336B2285", Get("publisher"));
         Assert.Equal("A4 Labs", Get("publisherDisplayName"));
         // The reserved Store product name; the app itself keeps calling itself CrispShot.
-        Assert.Equal("CrispShot Pro", Get("displayName"));
+        Assert.Equal("CrispShotPro", Get("displayName"));
         Assert.False(AppxManifestRenderer.IsPlaceholder(Get("name"), Get("publisher")));
         Assert.True(AppxManifestRenderer.IsPlaceholder("A4Labs.CrispShot-PLACEHOLDER", Publisher));
         Assert.True(AppxManifestRenderer.IsPlaceholder(Name, "CN=00000000-0000-0000-0000-000000000000"));

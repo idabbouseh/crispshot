@@ -7,10 +7,10 @@ screenshots and listing images, are in [STORE-SUBMISSION.md](STORE-SUBMISSION.md
 ## Product name
 
 ```
-CrispShot Pro
+CrispShotPro
 ```
 
-This is the name reserved in Partner Center. It must match the package's display name exactly
+This is the name reserved in Partner Center (one word, no space). It must match the package's display name exactly
 (`displayName` in `packaging/identity.json`, which the build writes into the manifest's
 `Properties/DisplayName` and `uap:VisualElements DisplayName`), so it is what Start and the Store
 show. The app itself keeps calling itself CrispShot in its windows, tray menu and file names.
@@ -127,7 +127,7 @@ Fully offline: the app contains no network code at all (no uploads, update check
 
 Startup task: "Start with Windows" uses the manifest's StartupTask (disabled by default) and is only turned on by the user in Settings.
 
-How to test: no account or sign-in is needed. Start "CrispShot Pro" from Start; the main window opens and the CrispShot icon appears in the notification area (tray). To start a capture, press Ctrl+PrtScn (the default shortcut; PrtScn alone stays with Windows' Snipping Tool unless the tester assigns it in Settings > Hotkeys), or click the tray icon (a left click starts a region capture), or click "Capture region" in the main window. Drag a rectangle; the capture is copied to the clipboard and opens in the editor. The tray icon's menu offers window, full-screen and scrolling capture, screen recording, text grab and Settings.
+How to test: no account or sign-in is needed. Start "CrispShotPro" from Start; the main window opens and the CrispShot icon appears in the notification area (tray). To start a capture, press Ctrl+PrtScn (the default shortcut; PrtScn alone stays with Windows' Snipping Tool unless the tester assigns it in Settings > Hotkeys), or click the tray icon (a left click starts a region capture), or click "Capture region" in the main window. Drag a rectangle; the capture is copied to the clipboard and opens in the editor. The tray icon's menu offers window, full-screen and scrolling capture, screen recording, text grab and Settings.
 
 Privacy: the app collects and transmits nothing. Privacy policy: https://github.com/idabbouseh/crispshot/blob/main/docs/PRIVACY.md
 ```

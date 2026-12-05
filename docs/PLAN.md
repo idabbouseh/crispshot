@@ -622,7 +622,7 @@ network code is added by either part.
 
 Status: built (`packaging/`, `tools/make-msix.ps1`, `Core/Packaging`, `Platform/PackagedStartup.cs`,
 self-test `Store.Packaged`), with the Partner Center identity in `packaging/identity.json` (Store
-name "CrispShot Pro"; the app still calls itself CrispShot). The listing screenshots come from the
+name "CrispShotPro"; the app still calls itself CrispShot). The listing screenshots come from the
 self-test `Store.Screenshots` (published to the `ci-results` branch), the listing art from
 `tools/make-icon.py --listing`. See `docs/STORE-SUBMISSION.md`.
 
