@@ -1,0 +1,5 @@
+The quick brown fox jumps over the lazy dog
+
+CrispShot grabs text from 12345 pixels
+
+Offline text recognition works

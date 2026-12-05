@@ -1,0 +1,21 @@
+﻿2026-12-05 05:33:04.472 INFO  [1] No settings file at D:\a\_temp\selftest\store-package\appdata\settings.json; using defaults.
+2026-12-05 05:33:04.477 INFO  [1] CrispShot 0.4.1 starting (self-test) from package A4Labs.CrispShotPro_0.4.1.0_x64__9e0gy4r0hkej6.
+2026-12-05 05:33:04.620 INFO  [1] Action tools.pin-clipboard is provided by a feature module.
+2026-12-05 05:33:04.620 INFO  [1] Action tools.record is provided by a feature module.
+2026-12-05 05:33:04.622 INFO  [1] Action capture.scroll is provided by a feature module.
+2026-12-05 05:33:04.622 INFO  [1] Action tools.ocr is provided by a feature module.
+2026-12-05 05:33:04.655 INFO  [1] Ready in 166 ms with 17 actions, modes: Capture, CaptureAndEdit, Record, Scroll, Ocr.
+2026-12-05 05:33:04.689 INFO  [1] Self-test Store.Packaged starting.
+2026-12-05 05:33:04.742 INFO  [1] Startup task enable requested; state now Enabled.
+2026-12-05 05:33:04.772 INFO  [1] Startup task disable requested; state now Disabled.
+2026-12-05 05:33:05.075 INFO  [1] Main window opened.
+2026-12-05 05:33:05.275 INFO  [1] Main window closed.
+2026-12-05 05:33:05.431 INFO  [1] Settings window opened on General.
+2026-12-05 05:33:05.609 INFO  [1] Settings window closed.
+2026-12-05 05:33:06.003 INFO  [1] Capture Region 240x160.
+2026-12-05 05:33:06.010 INFO  [1] Copied image 240x160 to the clipboard in 5 ms.
+2026-12-05 05:33:06.020 INFO  [1] Saved capture to D:\a\_temp\selftest\store-package\captures\2026-12\Screenshot 2026-12-05 053306.png in 3 ms.
+2026-12-05 05:33:06.076 INFO  [1] Self-test Store.Packaged: Passed in 1387 ms.
+2026-12-05 05:33:06.085 INFO  [1] Shutting down.
+2026-12-05 05:33:06.087 INFO  [1] Overlay module stopped.
+2026-12-05 05:33:06.093 INFO  [1] Self-test finished with exit code 0.
