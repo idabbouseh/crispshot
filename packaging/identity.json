@@ -1,7 +1,7 @@
 {
-  "_comment": "Partner Center > Apps and games > CrispShot Pro > Product management > Product identity. name = Package/Identity/Name, publisher = Package/Identity/Publisher, publisherDisplayName = Package/Properties/PublisherDisplayName, displayName = the reserved product name (Package/Properties/DisplayName). See docs/STORE-SUBMISSION.md.",
+  "_comment": "Partner Center > Apps and games > CrispShotPro > Product management > Product identity. name = Package/Identity/Name, publisher = Package/Identity/Publisher, publisherDisplayName = Package/Properties/PublisherDisplayName, displayName = the reserved product name (Package/Properties/DisplayName). See docs/STORE-SUBMISSION.md.",
   "name": "A4Labs.CrispShotPro",
   "publisher": "CN=3928935A-487E-4044-B3D8-3B81336B2285",
   "publisherDisplayName": "A4 Labs",
-  "displayName": "CrispShot Pro"
+  "displayName": "CrispShotPro"
 }

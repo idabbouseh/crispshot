@@ -2,7 +2,7 @@
 
 Step-by-step for the owner, or for an assistant working in the browser, in Partner Center
 (https://partner.microsoft.com/dashboard). The developer account is approved and the product is
-reserved as **CrispShot Pro** (Store ID **9P1KHD5Z3DSW**). What the package contains and how it is
+reserved as **CrispShotPro** (one word, no space; Store ID **9P1KHD5Z3DSW**). What the package contains and how it is
 built: [SECURITY.md, Microsoft Store edition](SECURITY.md#microsoft-store-edition). Everything
 the submission needs is at a public URL: see [Files and URLs](#files-and-urls) below.
 
@@ -47,7 +47,7 @@ and committed under `packaging/store-images/`):
 ## 1. Package identity (done)
 
 The package's identity must match the reserved product exactly, or the upload is rejected. The
-values from Partner Center (**Apps and games > CrispShot Pro > Product management > Product
+values from Partner Center (**Apps and games > CrispShotPro > Product management > Product
 identity**) are in `packaging/identity.json`:
 
 | Partner Center field | `identity.json` key | Value |
@@ -55,7 +55,7 @@ identity**) are in `packaging/identity.json`:
 | Package/Identity/Name | `name` | `A4Labs.CrispShotPro` |
 | Package/Identity/Publisher | `publisher` | `CN=3928935A-487E-4044-B3D8-3B81336B2285` |
 | Package/Properties/PublisherDisplayName | `publisherDisplayName` | `A4 Labs` |
-| Package/Properties/DisplayName (the reserved name) | `displayName` | `CrispShot Pro` |
+| Package/Properties/DisplayName (the reserved name) | `displayName` | `CrispShotPro` |
 
 `displayName` goes into both `Properties/DisplayName` and `uap:VisualElements DisplayName` of the
 manifest; the app's own windows still say CrispShot.
@@ -82,7 +82,7 @@ needs a higher version, so bump `<Version>` before building an update.
 
 ## 3. Create the submission
 
-In **Apps and games > CrispShot Pro**, select **Start your submission** (later: **Update** on the
+In **Apps and games > CrispShotPro**, select **Start your submission** (later: **Update** on the
 current submission). Then fill in each section below.
 
 ### Pricing and availability
