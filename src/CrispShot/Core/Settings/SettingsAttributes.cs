@@ -16,6 +16,11 @@ public enum SettingKind
     /// <summary>Several lines of free text (a list, one item per line).</summary>
     MultilineText,
     FolderPath,
+    /// <summary>A colour as "#RRGGBB" text, shown as the editor's swatches plus a hex box; empty
+    /// means "not set".</summary>
+    Color,
+    /// <summary>An editor style preset (<see cref="EditorStylePreset"/>): tool, colour and size.</summary>
+    Preset,
     /// <summary>Stored but not shown (internal state such as FirstRunDone).</summary>
     Hidden,
 }
