@@ -96,16 +96,15 @@ Productivity. The Store has no subcategories for Productivity, so there is none 
 
 ## What's new in this version (0.5.0)
 
-Version 0.4.0.0 is the version live in the Store, so this text describes what changed since then
-(it includes the 0.4.1 fixes to the Recent row). If 0.4.1 has gone live by the time 0.5.0 is
-submitted, drop the last line.
+Version 0.4.1.0 is live in the Store, so this text describes only what changed since then. The
+app also shows a shorter version of these notes once in its main window after the update
+(`WhatsNew.Releases` in `src/CrispShot/Core/Settings/WhatsNew.cs`); update both for each release.
 
 ```
 • Choose how the editor starts: pick the tool, colour and size in Settings > Editor, or carry on with the last tool you used.
 • Three style presets: your favourite tool, colour and size, one click away in the toolbar or with Shift+1, 2 and 3.
 • Press 1 to 8 to pick a colour while you annotate.
 • Hide sensitive text in one click: email addresses, phone numbers and long numbers are covered with solid blocks, offline. One Undo removes them.
-• The Recent row scrolls with the mouse wheel and its scroll bar no longer covers your thumbnails.
 ```
 
 ## Other listing fields

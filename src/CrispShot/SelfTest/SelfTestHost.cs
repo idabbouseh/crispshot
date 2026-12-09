@@ -28,6 +28,8 @@ internal static class SelfTestHost
             var store = SettingsStore.Load(Paths.SettingsFile);
             store.Current.Capture.SaveFolder = Path.Combine(dir, "captures");
             store.Current.General.FirstRunDone = true;
+            // Home.WhatsNew opens the note itself; the other tests see the window without it.
+            store.Current.General.WhatsNewSeenVersion = AppInfo.Version;
             // Feature tests that finish captures expect the preview; the Home tests switch to
             // "Open in CrispShot" (the default) themselves.
             store.Current.Capture.AfterCapture = Core.Settings.AfterCapture.ShowPreview;
