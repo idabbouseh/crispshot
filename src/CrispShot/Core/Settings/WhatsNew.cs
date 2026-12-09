@@ -34,7 +34,7 @@ public static class WhatsNew
             "Choose the tool, colour and size the editor starts with in Settings > Editor, or start with the last tool you used.",
             "Three style presets at the end of the editor's tool row. Shift+1, 2 and 3 pick them.",
             "Press 1 to 8 to pick a colour while you annotate.",
-            "Hide sensitive text: one click covers email addresses, phone numbers and long numbers. Ctrl+Z undoes it.",
+            "Hide sensitive text: one click covers email addresses, phone numbers and long numbers. One Undo removes them.",
         }),
     };
 
