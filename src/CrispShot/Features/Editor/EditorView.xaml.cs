@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -18,6 +19,9 @@ using CrispShot.Core.Settings;
 using CrispShot.Platform;
 using CrispShot.Shell;
 using CrispShot.Themes;
+using System.Threading.Tasks;
+using CrispShot.Core.Guides;
+using CrispShot.Features.Ocr;
 using Path = System.IO.Path;
 
 namespace CrispShot.Features.Editor;
@@ -34,6 +38,10 @@ internal partial class EditorView : UserControl
     private readonly Dictionary<EditorTool, ToggleButton> _toolButtons = new Dictionary<EditorTool, ToggleButton>();
     private readonly List<RadioButton> _swatches = new List<RadioButton>();
     private readonly List<RadioButton> _sizeButtons = new List<RadioButton>();
+    private readonly List<Button> _presetButtons = new List<Button>();
+    private Button? _hideSensitiveButton;
+    private string? _presetSignature;
+    private SettingsStore? _presetStore;
     private readonly RadioButton _outlineRadio;
     private readonly RadioButton _fillRadio;
     private readonly DispatcherTimer _statusTimer;
@@ -50,6 +58,7 @@ internal partial class EditorView : UserControl
             StatusText.Text = "";
         };
         BuildTools();
+        BuildPresets();
         BuildSwatches();
         BuildSizes();
         foreach (var size in AnnotationMetrics.FontSizes) FontSizeBox.Items.Add(size.ToString(CultureInfo.InvariantCulture) + " px");
@@ -62,6 +71,19 @@ internal partial class EditorView : UserControl
         // this placeholder with the host's menu, built fresh each time.
         CanvasHost.ContextMenu = new ContextMenu();
         CanvasHost.ContextMenuOpening += OnCanvasContextMenuOpening;
+        // Presets follow the settings while the view is shown (the Settings window can change them).
+        Loaded += (_, _) =>
+        {
+            if (_presetStore != null) _presetStore.Changed -= OnPresetSettingsChanged;
+            _presetStore = Services?.Store;
+            if (_presetStore != null) _presetStore.Changed += OnPresetSettingsChanged;
+            RefreshPresets();
+        };
+        Unloaded += (_, _) =>
+        {
+            if (_presetStore != null) _presetStore.Changed -= OnPresetSettingsChanged;
+            _presetStore = null;
+        };
     }
 
     public AppServices? Services { get; set; }
@@ -155,9 +177,171 @@ internal partial class EditorView : UserControl
         }
     }
 
+    /// <summary>Preset buttons at the end of the tool row (Settings, Editor, Preset 1..3). Each
+    /// shows its tool's icon in its colour; the content is filled in by <see cref="RefreshPresets"/>.</summary>
+    private void BuildPresets()
+    {
+        ToolsPanel.Children.Add(new Separator { Style = (Style)FindResource("VerticalSeparatorStyle") });
+        _hideSensitiveButton = new Button { Content = Themes.Glyphs.Hide, ToolTip = "Hide sensitive text: cover email addresses, phone numbers and long numbers", Focusable = true };
+        _hideSensitiveButton.SetResourceReference(StyleProperty, "IconButtonStyle");
+        System.Windows.Automation.AutomationProperties.SetName(_hideSensitiveButton, "Hide sensitive text");
+        _hideSensitiveButton.Click += async (_, _) => await HideSensitiveAsync();
+        ToolsPanel.Children.Add(_hideSensitiveButton);
+        for (int i = 1; i <= EditorStartup.PresetCount; i++)
+        {
+            int number = i;
+            var button = new Button { Focusable = true };
+            button.SetResourceReference(StyleProperty, "IconButtonStyle");
+            System.Windows.Automation.AutomationProperties.SetName(button, "Preset " + number);
+            button.Click += (_, _) =>
+            {
+                if (_session == null) return;
+                Controller.ApplyPreset(number);
+                FocusCanvas();
+            };
+            _presetButtons.Add(button);
+            ToolsPanel.Children.Add(button);
+        }
+    }
+
+    /// <summary>The "Hide sensitive text" button (self-test access).</summary>
+    internal Button? HideSensitiveButton => _hideSensitiveButton;
+
+    /// <summary>Finds email addresses, phone numbers, long numbers and the Guides "always hide"
+    /// terms with the offline Windows text recognition, and covers them with solid redactions as
+    /// one undoable step. Recognition runs off the UI thread; the redactions go to the image that
+    /// was shown when the button was pressed, even if another one is shown by then.</summary>
+    internal async Task<int> HideSensitiveAsync()
+    {
+        var session = _session;
+        if (session == null || _hideSensitiveButton == null || !_hideSensitiveButton.IsEnabled) return 0;
+        if (WindowsOcr.UnavailableReason is string reason)
+        {
+            SetStatus("Text recognition is not available on this PC: " + reason);
+            return 0;
+        }
+        var controller = session.Controller;
+        controller.CommitText();
+        var image = controller.Image;
+        var hidden = controller.RedactedAreas();
+        string? language = Services?.Settings.Ocr.Language;
+        IReadOnlyList<string> terms = Services?.Settings.Guides.AlwaysHideTerms() ?? (IReadOnlyList<string>)new string[0];
+        _hideSensitiveButton.IsEnabled = false;
+        SetStatus("Looking for sensitive text…");
+        try
+        {
+            var areas = await Task.Run(() =>
+            {
+                var outcome = WindowsOcr.Recognize(image, language, upscale: true);
+                var words = outcome.Lines.SelectMany(l => l.Words).ToList();
+                return SensitiveRedactions.Plan(words, terms, hidden, image.Width, image.Height);
+            });
+            if (session.IsDisposed) return 0;
+            int count = controller.HideAreas(areas);
+            Log.Info("Hide sensitive text: " + count + " area(s) covered.");
+            string items = count + (count == 1 ? " item" : " items");
+            if (!ReferenceEquals(_session, session))
+                SetStatus(count == 0 ? "Nothing sensitive found in the previous image." : "Hid " + items + " in the previous image.");
+            else
+                SetStatus(count == 0 ? "No email addresses, phone numbers or long numbers found."
+                    : "Hid " + items + ". Check the image; Ctrl+Z undoes it.");
+            return count;
+        }
+        catch (OcrException ex)
+        {
+            Log.Warn("Hide sensitive text: text recognition failed.", ex);
+            SetStatus("Could not read the text in this image: " + ex.Message);
+            return 0;
+        }
+        catch (Exception ex) when (!(ex is OperationCanceledException))
+        {
+            // Recognition runs outside our code (WinRT, scaling of very large images): any failure
+            // ends here with a status line rather than the app's generic error dialog.
+            Log.Error("Hide sensitive text failed.", ex);
+            SetStatus("Could not check this image for sensitive text.");
+            return 0;
+        }
+        finally
+        {
+            _hideSensitiveButton.IsEnabled = true;
+        }
+    }
+
+    /// <summary>The preset buttons, in order (self-test access).</summary>
+    internal IReadOnlyList<Button> PresetButtons => _presetButtons;
+
+    private void OnPresetSettingsChanged(object? sender, EventArgs e) => RefreshPresets();
+
+    /// <summary>Shows the current presets; skipped when nothing about them changed.</summary>
+    private void RefreshPresets()
+    {
+        var editor = Services?.Settings.Editor;
+        string signature = editor == null ? "" : string.Join("|", Enumerable.Range(1, EditorStartup.PresetCount)
+            .Select(n => EditorStartup.Preset(editor, n)).Select(p => p == null ? "" : p.Tool + " " + p.Color + " " + p.Size));
+        if (signature == _presetSignature) return;
+        _presetSignature = signature;
+        for (int i = 0; i < _presetButtons.Count; i++)
+        {
+            var button = _presetButtons[i];
+            var preset = EditorStartup.Preset(editor, i + 1);
+            button.Visibility = preset == null ? Visibility.Collapsed : Visibility.Visible;
+            if (preset == null) continue;
+            var choice = EditorStartup.ResolvePreset(preset);
+            if (!EditorController.TryParseTool(choice.ToolKey, out var tool)) tool = EditorTool.Arrow;
+            var info = ToolInfo.For(tool);
+            button.Content = PresetContent(info, choice.Color, i + 1);
+            button.ToolTip = PresetDescription(i + 1, info, choice) + " (Shift+" + (i + 1).ToString(CultureInfo.InvariantCulture) + ")";
+            System.Windows.Automation.AutomationProperties.SetHelpText(button, PresetDescription(i + 1, info, choice));
+        }
+    }
+
+    /// <summary>The tool's icon over a small colour bar (the tool's last colour when the preset has none).</summary>
+    private static FrameworkElement PresetContent(ToolInfo info, uint? color, int number)
+    {
+        var icon = info.CreateIcon();
+        FrameworkElement glyph;
+        if (icon is string text)
+        {
+            var block = new TextBlock { Text = text, FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center };
+            block.SetResourceReference(TextBlock.FontFamilyProperty, "IconFontFamily");
+            glyph = block;
+        }
+        else
+        {
+            glyph = (FrameworkElement)icon;
+        }
+        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        stack.Children.Add(glyph);
+        var bar = new Border
+        {
+            Height = 3,
+            Width = 14,
+            CornerRadius = new CornerRadius(1.5),
+            Margin = new Thickness(0, 2, 0, 0),
+            Background = color is uint c ? Swatches.Brush(c) : Brushes.Transparent,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        if (color == null) bar.SetResourceReference(Border.BackgroundProperty, "TextSecondaryBrush");
+        stack.Children.Add(bar);
+        stack.Tag = number;
+        return stack;
+    }
+
+    private static string PresetDescription(int number, ToolInfo info, EditorStartChoice choice)
+    {
+        string text = "Preset " + number.ToString(CultureInfo.InvariantCulture) + ": " + info.Title;
+        if (choice.Color is uint c && info.UsesColor)
+        {
+            int at = Array.IndexOf(AnnotationMetrics.Palette, c);
+            text += ", " + (at >= 0 ? AnnotationMetrics.PaletteNames[at].ToLowerInvariant() : AnnotationMetrics.ToHex(c));
+        }
+        if (choice.Size is int size && info.UsesSize) text += ", " + new[] { "S", "M", "L", "XL" }[AnnotationMetrics.ClampSize(size)];
+        return text;
+    }
+
     private void BuildSwatches()
     {
-        string[] names = { "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Black", "White" };
+        string[] names = AnnotationMetrics.PaletteNames;
         for (int i = 0; i < AnnotationMetrics.Palette.Length; i++)
         {
             uint color = AnnotationMetrics.Palette[i];
@@ -168,8 +352,8 @@ internal partial class EditorView : UserControl
                 Width = 24,
                 Height = 32,
                 Background = AnnotationRenderer.Brush(color),
-                Template = SwatchTemplate(),
-                ToolTip = names[i] + " " + AnnotationMetrics.ToHex(color),
+                Template = Swatches.Template(),
+                ToolTip = names[i] + " " + AnnotationMetrics.ToHex(color) + " (" + (i + 1).ToString(CultureInfo.InvariantCulture) + ")",
                 Cursor = Cursors.Hand,
             };
             System.Windows.Automation.AutomationProperties.SetName(swatch, names[i]);
@@ -224,39 +408,6 @@ internal partial class EditorView : UserControl
             Controller.SetFilled(filled);
         };
         return radio;
-    }
-
-    // A round colour chip with an accent ring when selected.
-    private static ControlTemplate? _swatchTemplate;
-
-    private static ControlTemplate SwatchTemplate()
-    {
-        if (_swatchTemplate != null) return _swatchTemplate;
-        var root = new FrameworkElementFactory(typeof(Grid));
-        root.SetValue(Panel.BackgroundProperty, Brushes.Transparent);
-        var ring = new FrameworkElementFactory(typeof(Ellipse)) { Name = "Ring" };
-        ring.SetValue(FrameworkElement.WidthProperty, 22.0);
-        ring.SetValue(FrameworkElement.HeightProperty, 22.0);
-        ring.SetValue(Shape.StrokeThicknessProperty, 2.0);
-        ring.SetValue(Shape.StrokeProperty, Brushes.Transparent);
-        var chip = new FrameworkElementFactory(typeof(Ellipse));
-        chip.SetValue(FrameworkElement.WidthProperty, 14.0);
-        chip.SetValue(FrameworkElement.HeightProperty, 14.0);
-        chip.SetValue(Shape.FillProperty, new TemplateBindingExtension(BackgroundProperty));
-        chip.SetValue(Shape.StrokeThicknessProperty, 1.0);
-        chip.SetResourceReference(Shape.StrokeProperty, "ControlStrongStrokeBrush");
-        root.AppendChild(ring);
-        root.AppendChild(chip);
-        var template = new ControlTemplate(typeof(RadioButton)) { VisualTree = root };
-        var hover = new Trigger { Property = IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(Shape.StrokeProperty, new DynamicResourceExtension("ControlStrongStrokeBrush"), "Ring"));
-        var check = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
-        check.Setters.Add(new Setter(Shape.StrokeProperty, new DynamicResourceExtension("AccentBrush"), "Ring"));
-        template.Triggers.Add(hover);
-        template.Triggers.Add(check);
-        template.Seal();
-        _swatchTemplate = template;
-        return template;
     }
 
     private void WireEvents()

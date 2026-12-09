@@ -23,7 +23,9 @@ network access.
   opened from another folder is only changed when you press Save.
 - Annotation tools: arrows, lines, rectangles, ellipses, text, numbered steps, highlighter, pen,
   crop, and redaction by pixelate, blur or solid fill. Everything stays editable, with unlimited
-  undo.
+  undo. Choose the tool, colour and size the editor starts with, keep three presets one click (or
+  Shift+1 to 3) away, pick colours with keys 1 to 8, and cover e-mail addresses, phone numbers and
+  long numbers with one **Hide sensitive text** click.
 - Screen recording to MP4 (H.264, using the encoder built into Windows) or GIF, with pause and a
   countdown. Video only, no audio.
 - Scrolling capture of long pages, stitched into one tall image.

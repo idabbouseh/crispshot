@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using CrispShot.Core.Annotations;
 using CrispShot.Core.Settings;
 using CrispShot.Platform;
 using CrispShot.Themes;
@@ -74,6 +76,10 @@ internal abstract class SettingEditor
                 return new NumberEditor(setting, commit);
             case SettingKind.FolderPath when type == typeof(string):
                 return new FolderEditor(setting, commit, folderPlaceholder);
+            case SettingKind.Color when type == typeof(string):
+                return new ColorEditor(setting, commit);
+            case SettingKind.Preset when type == typeof(EditorStylePreset):
+                return new PresetEditor(setting, commit);
             case SettingKind.Text when type == typeof(string):
                 return new TextEditor(setting, commit);
             case SettingKind.MultilineText when type == typeof(string):
@@ -404,6 +410,213 @@ internal sealed class FolderEditor : SettingEditor
         string start = _box.Text.Trim().Length > 0 ? _box.Text.Trim() : placeholder ?? "";
         string? picked = FolderPicker.Pick(owner, start, "Choose the " + Setting.Attribute.Title.ToLowerInvariant());
         if (picked != null) _box.Text = picked;
+    }
+}
+
+/// <summary>The editor's eight swatches, a hex box and a clear button, as one control. The value
+/// is "#RRGGBB" or "" (not set); <see cref="Picked"/> reports each change the user makes.</summary>
+internal sealed class ColorField
+{
+    private readonly List<RadioButton> _swatches = new List<RadioButton>();
+    private string _value = "";
+    private bool _showing;
+
+    public ColorField(string title, string clearToolTip)
+    {
+        Panel = new StackPanel { Orientation = Orientation.Horizontal };
+        string group = "color-" + Guid.NewGuid().ToString("N");
+        for (int i = 0; i < AnnotationMetrics.Palette.Length; i++)
+        {
+            uint color = AnnotationMetrics.Palette[i];
+            string hex = AnnotationMetrics.ToHex(color);
+            string name = AnnotationMetrics.PaletteNames[i];
+            var swatch = new RadioButton
+            {
+                GroupName = group,
+                Tag = hex,
+                Width = 24,
+                Height = 32,
+                Background = Themes.Swatches.Brush(color),
+                Template = Themes.Swatches.Template(),
+                ToolTip = name + " " + hex,
+                Cursor = Cursors.Hand,
+            };
+            AutomationProperties.SetName(swatch, title + ": " + name);
+            swatch.Checked += (_, _) =>
+            {
+                if (_showing) return;
+                Pick(hex);
+            };
+            _swatches.Add(swatch);
+            Panel.Children.Add(swatch);
+        }
+        Box = new TextBox { Width = 96, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(Box, title + " hex code");
+        TextBoxHelper.SetPlaceholder(Box, "Tool's last");
+        Box.LostKeyboardFocus += (_, _) => CommitText();
+        Box.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            CommitText();
+            e.Handled = true;
+        };
+        Panel.Children.Add(Box);
+        var clear = Ui.Button("", Glyphs.Close, "SubtleButtonStyle");
+        clear.Margin = new Thickness(4, 0, 0, 0);
+        clear.ToolTip = clearToolTip;
+        AutomationProperties.SetName(clear, "Clear " + title.ToLowerInvariant());
+        clear.Click += (_, _) => Pick("");
+        Panel.Children.Add(clear);
+    }
+
+    public StackPanel Panel { get; }
+    public TextBox Box { get; }
+    public IReadOnlyList<RadioButton> Swatches => _swatches;
+
+    /// <summary>A new value the user chose (already normalised).</summary>
+    public event Action<string>? Picked;
+
+    /// <summary>Shows a value without reporting it.</summary>
+    public void Show(string? value)
+    {
+        _value = value ?? "";
+        // Never rewrite a box the user is typing in.
+        if (!Box.IsKeyboardFocusWithin) Box.Text = _value;
+        _showing = true;
+        try
+        {
+            foreach (var swatch in _swatches)
+                swatch.IsChecked = string.Equals((string)swatch.Tag, _value, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            _showing = false;
+        }
+    }
+
+    private void CommitText()
+    {
+        if (!EditorStartup.TryNormalizeStartColor(Box.Text, out string normalized))
+        {
+            Log.Info("Colour setting: \"" + Box.Text.Trim() + "\" is not a hex colour; keeping " + (_value.Length > 0 ? _value : "the tool's last colour") + ".");
+            Box.Text = _value;
+            return;
+        }
+        if (!string.Equals(normalized, _value, StringComparison.Ordinal)) Pick(normalized);
+        else Box.Text = _value;
+    }
+
+    private void Pick(string value)
+    {
+        Show(value);
+        Box.Text = value;
+        Picked?.Invoke(value);
+    }
+}
+
+/// <summary>A colour setting stored as "#RRGGBB" or "" (not set: the tool keeps its last colour).</summary>
+internal sealed class ColorEditor : SettingEditor
+{
+    private readonly ColorField _field;
+
+    public ColorEditor(SettingInfo setting, Action<object?> commit) : base(setting, commit)
+    {
+        _field = new ColorField(setting.Attribute.Title, "Clear: keep each tool's last colour");
+        AutomationProperties.SetAutomationId(_field.Box, setting.Property.DeclaringType?.Name + "." + setting.Name);
+        _field.Picked += value => Changed(value);
+    }
+
+    public override FrameworkElement Control => _field.Panel;
+
+    internal ColorField Field => _field;
+
+    internal IReadOnlyList<RadioButton> Swatches => _field.Swatches;
+
+    protected override void Show(object? value) => _field.Show(value as string);
+}
+
+/// <summary>An editor style preset: tool and size lists over the colour field. Every change
+/// commits a new <see cref="EditorStylePreset"/>.</summary>
+internal sealed class PresetEditor : SettingEditor
+{
+    private readonly StackPanel _panel;
+    private readonly ComboBox _tool;
+    private readonly ComboBox _size;
+    private readonly ColorField _color;
+    private EditorStylePreset _value = new EditorStylePreset();
+    private bool _showing;
+
+    public PresetEditor(SettingInfo setting, Action<object?> commit) : base(setting, commit)
+    {
+        string title = setting.Attribute.Title;
+        _tool = Choices(typeof(EditorPresetTool), title + " tool", 180);
+        _size = Choices(typeof(EditorStartSize), title + " size", 170);
+        _size.Margin = new Thickness(8, 0, 0, 0);
+        _tool.SelectionChanged += (_, _) => Edit(p => p.Tool = (EditorPresetTool)((ComboBoxItem)_tool.SelectedItem).Tag);
+        _size.SelectionChanged += (_, _) => Edit(p => p.Size = (EditorStartSize)((ComboBoxItem)_size.SelectedItem).Tag);
+        _color = new ColorField(title + " colour", "Clear: use the tool's last colour");
+        _color.Picked += value => Edit(p => p.Color = value);
+        var lists = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        lists.Children.Add(_tool);
+        lists.Children.Add(_size);
+        _color.Panel.HorizontalAlignment = HorizontalAlignment.Right;
+        _color.Panel.Margin = new Thickness(0, 6, 0, 0);
+        _panel = new StackPanel();
+        _panel.Children.Add(lists);
+        _panel.Children.Add(_color.Panel);
+        AutomationProperties.SetName(_panel, title);
+    }
+
+    public override FrameworkElement Control => _panel;
+
+    internal ComboBox ToolBox => _tool;
+    internal ComboBox SizeBox => _size;
+    internal ColorField Color => _color;
+
+    protected override void Show(object? value)
+    {
+        _value = (value as EditorStylePreset)?.Copy() ?? new EditorStylePreset();
+        _showing = true;
+        try
+        {
+            Select(_tool, _value.Tool);
+            Select(_size, _value.Size);
+            _color.Show(_value.Color);
+        }
+        finally
+        {
+            _showing = false;
+        }
+    }
+
+    private void Edit(Action<EditorStylePreset> change)
+    {
+        if (_showing) return;
+        if (_tool.SelectedItem == null || _size.SelectedItem == null) return;
+        var next = _value.Copy();
+        change(next);
+        _value = next;
+        Changed(next.Copy());
+    }
+
+    private ComboBox Choices(Type enumType, string name, double width)
+    {
+        var combo = new ComboBox { Width = width };
+        AutomationProperties.SetName(combo, name);
+        foreach (var value in Enum.GetValues(enumType))
+            combo.Items.Add(new ComboBoxItem { Content = EnumNames.Get(value), Tag = value });
+        return combo;
+    }
+
+    private static void Select(ComboBox combo, object value)
+    {
+        foreach (ComboBoxItem item in combo.Items)
+        {
+            if (!Equals(item.Tag, value)) continue;
+            combo.SelectedItem = item;
+            return;
+        }
+        combo.SelectedIndex = 0;
     }
 }
 

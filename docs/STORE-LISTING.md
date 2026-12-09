@@ -94,14 +94,18 @@ Start CrispShot from a command line with "crispshot", for example "crispshot cap
 
 Productivity. The Store has no subcategories for Productivity, so there is none to choose.
 
-## What's new in this version (0.4.1)
+## What's new in this version (0.5.0)
 
-Version 0.4.0.0 is already live in the Store, so this text describes only what changed since then.
+Version 0.4.0.0 is the version live in the Store, so this text describes what changed since then
+(it includes the 0.4.1 fixes to the Recent row). If 0.4.1 has gone live by the time 0.5.0 is
+submitted, drop the last line.
 
 ```
-• The Recent row now scrolls properly: its scroll bar no longer covers your thumbnails.
-• Scroll the Recent row with the mouse wheel.
-• The Recent row's scroll bar stays visible and easy to grab.
+• Choose how the editor starts: pick the tool, colour and size in Settings > Editor, or carry on with the last tool you used.
+• Three style presets: your favourite tool, colour and size, one click away in the toolbar or with Shift+1, 2 and 3.
+• Press 1 to 8 to pick a colour while you annotate.
+• Hide sensitive text in one click: email addresses, phone numbers and long numbers are covered with solid blocks, offline. One Undo removes them.
+• The Recent row scrolls with the mouse wheel and its scroll bar no longer covers your thumbnails.
 ```
 
 ## Other listing fields

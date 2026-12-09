@@ -64,9 +64,50 @@ internal sealed class ToolMemory
         }
     }
 
+    /// <summary>The tool used last, for "Start with tool: The last tool I used". Crop is not
+    /// remembered (the editor never opens on it); an unchanged value is not written again.</summary>
+    public string? LastTool
+    {
+        get => _services?.Settings.Editor.LastTool;
+        set
+        {
+            if (_services == null || !EditorStartup.IsStartable(value)) return;
+            if (string.Equals(_services.Settings.Editor.LastTool, value, System.StringComparison.Ordinal)) return;
+            _services.Store.UpdateQuietly(s => s.Editor.LastTool = value!);
+        }
+    }
+
+    /// <summary>Uses a style for this editor only, without writing it to the remembered style.</summary>
+    public void SetForSession(ToolInfo tool, ToolStyle style) => _local[tool.MemoryKey] = style.Copy();
+
     public ToolStyle Get(ToolInfo tool)
     {
         if (_local.TryGetValue(tool.MemoryKey, out var cached)) return cached.Copy();
+        var style = Stored(tool);
+        _local[tool.MemoryKey] = style.Copy();
+        return style;
+    }
+
+    /// <summary>Applies a change the user made in the strip: to this editor's style, and to the
+    /// remembered style. Only the changed field reaches the remembered style, so a start colour or
+    /// size (used for this editor only) is not saved by changing something else.</summary>
+    public ToolStyle Change(ToolInfo tool, System.Action<ToolStyle> change)
+    {
+        var current = Get(tool);
+        change(current);
+        _local[tool.MemoryKey] = current.Copy();
+        if (_services != null)
+        {
+            var remembered = Stored(tool);
+            change(remembered);
+            Persist(tool, remembered);
+        }
+        return current;
+    }
+
+    /// <summary>The remembered style from settings (or the tool's defaults), ignoring this editor.</summary>
+    private ToolStyle Stored(ToolInfo tool)
+    {
         var style = new ToolStyle { Color = tool.DefaultColor };
         if (_services != null && _services.Settings.Editor.Tools.TryGetValue(tool.MemoryKey, out var m) && m != null)
         {
@@ -75,13 +116,11 @@ internal sealed class ToolMemory
             if (m.FontSize > 0) style.FontSize = AnnotationMetrics.ClampFontSize(m.FontSize);
             style.Filled = m.Filled;
         }
-        _local[tool.MemoryKey] = style.Copy();
         return style;
     }
 
-    public void Set(ToolInfo tool, ToolStyle style)
+    private void Persist(ToolInfo tool, ToolStyle style)
     {
-        _local[tool.MemoryKey] = style.Copy();
         if (_services == null) return;
         var memory = new EditorToolMemory
         {

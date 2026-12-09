@@ -33,6 +33,9 @@ public static class AnnotationMetrics
     /// <summary>The swatches of PLAN 5.5, in display order.</summary>
     public static readonly uint[] Palette = { Red, Orange, Yellow, Green, Blue, Purple, Black, White };
 
+    /// <summary>Names of the <see cref="Palette"/> swatches, in the same order.</summary>
+    public static readonly string[] PaletteNames = { "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Black", "White" };
+
     public static int ClampSize(int size) => size < 0 ? 0 : size >= SizeSteps ? SizeSteps - 1 : size;
 
     public static double StrokeWidth(int size) => StrokeWidths[ClampSize(size)];

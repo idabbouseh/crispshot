@@ -266,7 +266,30 @@ Pick a tool from the toolbar or press its key:
 
 The bar under the toolbar changes with the tool: eight colour swatches plus a box for any
 `#RRGGBB` colour, thickness S, M, L or XL, text size, outline or fill, and **Shadow**. CrispShot
-remembers the last colour and size for each tool.
+remembers the last colour and size for each tool. Keys **1** to **8** pick the swatches from left
+to right (1 red, 2 orange, 3 yellow, 4 green, 5 blue, 6 purple, 7 black, 8 white); with a shape
+selected, they recolour it.
+
+### Start tool and presets
+
+The editor opens on the red arrow. To start on another tool, open Settings, Editor:
+
+- **Start with tool**: the tool the editor is on when it opens, for example Highlighter or
+  Rectangle. **The last tool I used** carries on with whatever you picked last (crop is never
+  remembered).
+- **Start colour**: a swatch or a `#RRGGBB` code for the start tool. Leave it empty (the **×**
+  button) to keep the tool's last colour.
+- **Start size**: S, M, L or XL, or **The tool's last size**.
+- **Shadow** is the same switch as the **Shadow** box in the editor.
+
+The start colour and size apply each time the editor opens; changing them in the editor does not
+change the settings.
+
+The three buttons at the end of the tool row are **presets**: a tool with its colour and size.
+Click one, or press **Shift+1**, **Shift+2** or **Shift+3**. Set them in Settings, Editor,
+**Preset 1** to **Preset 3** (out of the box: red arrow, red rectangle, yellow highlighter). A
+preset clears the selection first, so it never recolours a shape you already drew, and it does
+nothing while you are cropping.
 
 Everything you draw stays editable. With the Select tool you can move and resize shapes by their
 handles. Double-click a text note to change it; while you type, a dashed frame shows the text
@@ -282,6 +305,8 @@ saved image.
 | Ctrl+Z, Ctrl+Y (or Ctrl+Shift+Z) | Undo, redo. There is no limit. |
 | Delete or Backspace | Delete the selected shape. |
 | Ctrl+D | Duplicate the selected shape. |
+| 1 to 8 | Pick a colour swatch (recolours the selected shape). |
+| Shift+1, Shift+2, Shift+3 | Switch to preset 1, 2 or 3. |
 | Arrow keys | Move the selected shape by 1 pixel; with Shift, by 10. |
 | Ctrl+mouse wheel, Ctrl+plus, Ctrl+minus | Zoom. |
 | Ctrl+0, Ctrl+1 | Fit to the window, actual size. |
@@ -304,6 +329,18 @@ Use the **Blur or redact** tool (B) and drag over the data. In the bar, choose h
 | Blur | Weakest. | Looks soft, but short text under a light blur can sometimes be read or reconstructed. Avoid it for real customer data. |
 
 You can make Solid your default in Settings, Editor, **Redaction style**.
+
+### Hide sensitive text in one click
+
+The **Hide sensitive text** button (the struck-through eye in the tool row) reads the text in the
+screenshot with the text recognition built into Windows, offline, and covers e-mail addresses,
+phone numbers, long numbers (six or more digits that are not a date or a time) and your
+**Always hide** words (Settings, Guides) with solid black blocks. The status line says how many it
+hid; one **Ctrl+Z** removes them all. Words already under a solid redaction are skipped.
+
+It is a helper, not a guarantee: text recognition can miss small, faint or stylised text, and it
+does not know what a customer name looks like. Always look over the image before you share it.
+It needs a text recognition language in Windows (see [Grab text](#grab-text-from-the-screen)).
 
 Things to watch:
 

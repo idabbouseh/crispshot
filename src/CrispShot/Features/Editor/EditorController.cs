@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -28,6 +30,7 @@ internal sealed class EditorController
     private readonly AnnotationCanvas _canvas;
     private readonly Canvas _overlay;
     private readonly ToolMemory _memory;
+    private readonly AppServices? _services;
     private readonly EffectCache _effects;
 
     private Mode _mode;
@@ -54,6 +57,7 @@ internal sealed class EditorController
         Image = image ?? throw new ArgumentNullException(nameof(image));
         _canvas = canvas;
         _overlay = overlay;
+        _services = services;
         _memory = new ToolMemory(services);
         Document = new AnnotationDocument(image.Size);
         // Saved annotations (a guide step) start the document; they are not an undoable edit.
@@ -76,7 +80,97 @@ internal sealed class EditorController
         _canvas.MouseUp += OnMouseUp;
         _canvas.LostMouseCapture += (_, _) => { if (_mode != Mode.None && _mode != Mode.Panning) CancelInteraction(); _mode = Mode.None; };
         _canvas.MouseWheel += OnMouseWheel;
-        Tool = EditorTool.Arrow;
+        Tool = ApplyStartChoice(EditorStartup.Resolve(services?.Settings.Editor));
+    }
+
+    /// <summary>The tool and style the editor opens with (Settings, Editor). The start colour and
+    /// size apply to this editor only; the tool's remembered style is changed only when the user
+    /// picks a colour or size in the strip.</summary>
+    private EditorTool ApplyStartChoice(EditorStartChoice start)
+    {
+        if (!TryParseTool(start.ToolKey, out var tool)) tool = EditorTool.Arrow;
+        var info = ToolInfo.For(tool);
+        if ((start.Color != null && info.UsesColor) || (start.Size != null && info.UsesSize))
+        {
+            var style = _memory.Get(info);
+            if (start.Color is uint color && info.UsesColor) style.Color = color;
+            if (start.Size is int size && info.UsesSize) style.Size = AnnotationMetrics.ClampSize(size);
+            _memory.SetForSession(info, style);
+        }
+        return tool;
+    }
+
+    /// <summary>Switches to style preset 1..3 from settings: its tool, and its colour and size for
+    /// this editor only (like the start style). Any selection is cleared first, so a preset never
+    /// recolours an existing annotation. Returns false when there is no such preset.</summary>
+    public bool ApplyPreset(int number)
+    {
+        var preset = EditorStartup.Preset(_services?.Settings.Editor, number);
+        // While cropping, a preset would apply the pending crop by switching tools; Esc or Enter
+        // finishes the crop first.
+        if (preset == null || IsCropping) return false;
+        CommitText();
+        Select(0);
+        var tool = ApplyStartChoice(EditorStartup.ResolvePreset(preset));
+        SetTool(tool);
+        return true;
+    }
+
+    /// <summary>The strip shows a colour: the tool uses one, and a redaction only in solid mode.</summary>
+    private bool StripShowsColor
+    {
+        get
+        {
+            var tool = StripTool;
+            if (!tool.UsesColor) return false;
+            if (tool.Tool != EditorTool.Redact) return true;
+            var mode = Selected is RedactAnnotation r ? r.Mode : RedactMode;
+            return mode == RedactMode.Solid;
+        }
+    }
+
+    /// <summary>Solid redactions already in the document, as whole-pixel boxes (for "Hide sensitive
+    /// text", which skips words that are already covered).</summary>
+    public IReadOnlyList<RectI> RedactedAreas() => Document.Items.OfType<RedactAnnotation>().Where(r => r.Mode == RedactMode.Solid)
+        .Select(r => RectI.FromLTRB((int)Math.Floor(r.Rect.X), (int)Math.Floor(r.Rect.Y),
+            (int)Math.Ceiling(r.Rect.X + r.Rect.Width), (int)Math.Ceiling(r.Rect.Y + r.Rect.Height)))
+        .ToList();
+
+    /// <summary>Adds a solid black redaction over each area as one undoable step; returns how many.</summary>
+    public int HideAreas(IReadOnlyList<RectI> areas)
+    {
+        if (areas == null || areas.Count == 0) return 0;
+        CommitText();
+        CancelInteraction();
+        var adds = areas.Select(a => (IDocumentCommand)new AddCommand(new RedactAnnotation
+        {
+            Rect = new RectD(a.X, a.Y, a.Width, a.Height),
+            Mode = RedactMode.Solid,
+            Color = 0xFF000000u,
+        }));
+        Stack.Execute(new CompositeCommand("Hide sensitive text", adds));
+        return areas.Count;
+    }
+
+    /// <summary>1..9 for the number keys above the letters and on the number pad, else 0.</summary>
+    private static int NumberKey(Key key)
+    {
+        if (key >= Key.D1 && key <= Key.D9) return key - Key.D0;
+        if (key >= Key.NumPad1 && key <= Key.NumPad9) return key - Key.NumPad0;
+        return 0;
+    }
+
+    internal static bool TryParseTool(string? key, out EditorTool tool)
+    {
+        tool = EditorTool.Arrow;
+        if (!EditorStartup.IsStartable(key)) return false;
+        foreach (var info in ToolInfo.All)
+        {
+            if (!string.Equals(info.MemoryKey, key!.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+            tool = info.Tool;
+            return true;
+        }
+        return false;
     }
 
     public PixelBuffer Image { get; }
@@ -111,12 +205,15 @@ internal sealed class EditorController
 
     // ------------------------------------------------------------------ tools and selection
 
-    public void SetTool(EditorTool tool)
+    /// <summary>Switches tool. <paramref name="remember"/> false is for the editor's own switch
+    /// to Select after a crop, which is not a tool the user picked.</summary>
+    public void SetTool(EditorTool tool, bool remember = true)
     {
         CommitText();
         CancelInteraction();
         if (Tool == EditorTool.Crop && tool != EditorTool.Crop) ApplyCrop(switchTool: false);
         Tool = tool;
+        if (remember) _memory.LastTool = ToolInfo.For(tool).MemoryKey;
         if (tool == EditorTool.Crop)
         {
             Select(0);
@@ -224,10 +321,7 @@ internal sealed class EditorController
     private void ChangeStyle(Action<ToolStyle> change)
     {
         CommitText();
-        var tool = StripTool;
-        var remembered = _memory.Get(tool);
-        change(remembered);
-        _memory.Set(tool, remembered);
+        _memory.Change(StripTool, change);
         if (Selected is Annotation a)
         {
             var style = ToolStyle.Of(a);
@@ -645,7 +739,7 @@ internal sealed class EditorController
                 if (Tool == EditorTool.Crop)
                 {
                     _pendingCrop = Document.Crop;
-                    SetTool(EditorTool.Select);
+                    SetTool(EditorTool.Select, remember: false);
                     return true;
                 }
                 return false;
@@ -656,6 +750,15 @@ internal sealed class EditorController
                     return true;
                 }
                 return false;
+        }
+        int number = NumberKey(key);
+        if (number > 0)
+        {
+            // Shift+1..3 pick a style preset; 1..8 pick a colour swatch (like clicking it).
+            if (shift) return number <= EditorStartup.PresetCount && ApplyPreset(number);
+            if (!StripShowsColor || !EditorStartup.TrySwatchForNumber(number, out uint swatch)) return false;
+            SetColor(swatch);
+            return true;
         }
         if (shift) return false;
         foreach (var t in ToolInfo.All)
@@ -683,7 +786,7 @@ internal sealed class EditorController
     public void ApplyCrop(bool switchTool)
     {
         if (_pendingCrop != Document.Crop) Stack.Execute(new CropCommand(_pendingCrop));
-        if (switchTool) SetTool(EditorTool.Select);
+        if (switchTool) SetTool(EditorTool.Select, remember: false);
     }
 
     /// <summary>Crops to the rectangle as one undoable step (used by the crop tool and tests).</summary>

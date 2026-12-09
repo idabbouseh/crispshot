@@ -69,6 +69,19 @@ public sealed class SettingsStore : IDisposable
         Save();
     }
 
+    /// <summary>Applies a change to app state that no listener reacts to (for example the editor's
+    /// last tool) and schedules a write, without raising <see cref="Changed"/>: the shell would
+    /// otherwise re-apply hotkeys, autostart and every open page on each tool switch.</summary>
+    public void UpdateQuietly(Action<AppSettings> change)
+    {
+        if (change == null) throw new ArgumentNullException(nameof(change));
+        change(Current);
+        SettingsSchema.Normalize(Current);
+        string json = SettingsSerializer.ToJson(Current);
+        lock (_gate) _pendingJson = json;
+        _timer.Change(DebounceMs, Timeout.Infinite);
+    }
+
     /// <summary>Replaces the whole document (for example "reset all").</summary>
     public void Replace(AppSettings settings)
     {
