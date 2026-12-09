@@ -1,0 +1,98 @@
+{
+  "SchemaVersion": 1,
+  "General": {
+    "StartWithWindows": false,
+    "ShowInStartMenu": false,
+    "Theme": "System",
+    "TrayLeftClick": "CaptureRegion",
+    "FirstRunDone": true,
+    "CloseToTrayHintShown": true,
+    "StartMenuOfferDone": true,
+    "MainWindowBounds": "210,56,1500,920",
+    "WhatsNewSeenVersion": "0.5.0",
+    "MainWindowMaximized": false
+  },
+  "Capture": {
+    "CopyToClipboard": true,
+    "SaveToFile": true,
+    "AfterCapture": "ShowPreview",
+    "ShowToast": true,
+    "IncludeCursor": false,
+    "SaveFolder": "D:\\a\\_temp\\selftest\\work\\Store.Screenshots\\captures",
+    "MonthlySubfolders": true,
+    "FileNamePattern": "Screenshot {yyyy}-{MM}-{dd} {HH}{mm}{ss}",
+    "ImageFormat": "Png",
+    "JpegQuality": 90,
+    "ShowMagnifier": true,
+    "DetectWindows": true,
+    "AdjustBeforeCapture": false,
+    "DelaySeconds": 0
+  },
+  "Hotkeys": {
+    "Bindings": {}
+  },
+  "Toast": {
+    "DurationSeconds": 5
+  },
+  "Editor": {
+    "CloseAfterCopy": true,
+    "RedactMode": "Pixelate",
+    "Shadow": true,
+    "StartTool": "Arrow",
+    "StartColor": "",
+    "StartSize": "LastUsed",
+    "Preset1": {
+      "Tool": "Arrow",
+      "Color": "#E5484D",
+      "Size": "Medium"
+    },
+    "Preset2": {
+      "Tool": "Rectangle",
+      "Color": "#E5484D",
+      "Size": "Medium"
+    },
+    "Preset3": {
+      "Tool": "Highlight",
+      "Color": "#FFC53D",
+      "Size": "LastUsed"
+    },
+    "LastTool": "arrow",
+    "Tools": {
+      "redact": {
+        "Color": "#E5484D",
+        "Size": 1,
+        "FontSize": 20,
+        "Filled": false
+      }
+    }
+  },
+  "Recording": {
+    "Format": "Mp4",
+    "Mp4Fps": 30,
+    "GifFps": 15,
+    "CaptureCursor": true,
+    "CountdownSeconds": 0,
+    "Quality": "Normal",
+    "MaxDurationMinutes": 30
+  },
+  "Scrolling": {
+    "Method": "MouseWheel",
+    "WheelNotches": 3,
+    "SettleTimeoutMs": 700,
+    "MaxHeightPx": 30000,
+    "MaxFrames": 200
+  },
+  "Ocr": {
+    "Language": "",
+    "AutoCopy": true,
+    "Upscale": true
+  },
+  "Guides": {
+    "DefaultScope": "ActiveWindow",
+    "ClickMarker": true,
+    "DefaultMode": "HowTo",
+    "TesterName": "",
+    "AlwaysHide": "",
+    "OpenAfterExport": true
+  }
+}

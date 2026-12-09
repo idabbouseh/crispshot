@@ -1,0 +1,385 @@
+﻿2026-12-09 18:19:03.709 INFO  [1] No settings file at D:\a\_temp\selftest\appdata\settings.json; using defaults.
+2026-12-09 18:19:03.739 INFO  [1] CrispShot 0.5.0 starting (self-test).
+2026-12-09 18:19:04.533 INFO  [1] Action tools.pin-clipboard is provided by a feature module.
+2026-12-09 18:19:04.534 INFO  [1] Action tools.record is provided by a feature module.
+2026-12-09 18:19:04.534 INFO  [1] Action capture.scroll is provided by a feature module.
+2026-12-09 18:19:04.534 INFO  [1] Action tools.ocr is provided by a feature module.
+2026-12-09 18:19:04.620 INFO  [1] Ready in 842 ms with 17 actions, modes: Capture, CaptureAndEdit, Record, Scroll, Ocr.
+2026-12-09 18:19:04.716 INFO  [1] Self-test Editor.Annotations starting.
+2026-12-09 18:19:06.155 INFO  [1] Main window opened.
+2026-12-09 18:19:06.570 INFO  [1] Overlay warmed up in 186 ms.
+2026-12-09 18:19:11.571 INFO  [1] Copied image 960x600 to the clipboard in 85 ms.
+2026-12-09 18:19:11.701 INFO  [1] Main window closed.
+2026-12-09 18:19:11.896 INFO  [1] Main window opened.
+2026-12-09 18:19:12.313 INFO  [1] Main window closed.
+2026-12-09 18:19:12.344 INFO  [1] Self-test Editor.Annotations: Passed in 7627 ms.
+2026-12-09 18:19:12.344 INFO  [1] Self-test Editor.FileAndPlacement starting.
+2026-12-09 18:19:12.460 INFO  [1] Main window opened.
+2026-12-09 18:19:12.808 INFO  [1] Editor saved an image of 640x400.
+2026-12-09 18:19:12.846 INFO  [1] Main window closed.
+2026-12-09 18:19:12.877 INFO  [1] Self-test Editor.FileAndPlacement: Passed in 533 ms.
+2026-12-09 18:19:12.877 INFO  [1] Self-test Editor.HideSensitive starting.
+2026-12-09 18:19:13.077 INFO  [1] Windows OCR bound.
+2026-12-09 18:19:13.267 INFO  [1] Main window opened.
+2026-12-09 18:19:14.040 INFO  [9] Text grab: 4 line(s), 160 character(s), en-US, scale 2.
+2026-12-09 18:19:14.058 INFO  [1] Hide sensitive text: 6 area(s) covered.
+2026-12-09 18:19:14.403 INFO  [6] Text grab: 4 line(s), 160 character(s), en-US, scale 2.
+2026-12-09 18:19:14.405 INFO  [1] Hide sensitive text: 0 area(s) covered.
+2026-12-09 18:19:14.419 INFO  [1] Main window closed.
+2026-12-09 18:19:14.433 INFO  [1] Self-test Editor.HideSensitive: Passed in 1555 ms.
+2026-12-09 18:19:14.433 INFO  [1] Self-test Editor.LargeImage starting.
+2026-12-09 18:19:15.173 INFO  [1] Main window opened.
+2026-12-09 18:19:18.030 INFO  [1] Main window closed.
+2026-12-09 18:19:18.098 INFO  [1] Self-test Editor.LargeImage: Passed in 3664 ms.
+2026-12-09 18:19:18.098 INFO  [1] Self-test Editor.Presets starting.
+2026-12-09 18:19:18.219 INFO  [1] Main window opened.
+2026-12-09 18:19:18.917 INFO  [1] Main window closed.
+2026-12-09 18:19:18.949 INFO  [1] Self-test Editor.Presets: Passed in 850 ms.
+2026-12-09 18:19:18.950 INFO  [1] Self-test Editor.StartTool starting.
+2026-12-09 18:19:19.055 INFO  [1] Main window opened.
+2026-12-09 18:19:19.675 INFO  [1] Main window closed.
+2026-12-09 18:19:19.811 INFO  [1] Main window opened.
+2026-12-09 18:19:20.144 INFO  [1] Main window closed.
+2026-12-09 18:19:20.274 INFO  [1] Main window opened.
+2026-12-09 18:19:20.897 INFO  [1] Main window closed.
+2026-12-09 18:19:21.029 INFO  [1] Main window opened.
+2026-12-09 18:19:21.369 INFO  [1] Main window closed.
+2026-12-09 18:19:21.496 INFO  [1] Main window opened.
+2026-12-09 18:19:22.139 INFO  [1] Main window closed.
+2026-12-09 18:19:22.274 INFO  [1] Main window opened.
+2026-12-09 18:19:22.617 INFO  [1] Main window closed.
+2026-12-09 18:19:22.757 INFO  [1] Main window opened.
+2026-12-09 18:19:23.094 INFO  [1] Main window closed.
+2026-12-09 18:19:23.227 INFO  [1] Main window opened.
+2026-12-09 18:19:23.566 INFO  [1] Main window closed.
+2026-12-09 18:19:23.588 INFO  [1] Self-test Editor.StartTool: Passed in 4638 ms.
+2026-12-09 18:19:23.588 INFO  [1] Self-test Foundation.CapturePipeline starting.
+2026-12-09 18:19:23.594 INFO  [1] Capture Region 320x200.
+2026-12-09 18:19:23.598 INFO  [1] Copied image 320x200 to the clipboard in 3 ms.
+2026-12-09 18:19:23.609 INFO  [1] Saved capture to D:\a\_temp\selftest\captures\2026-12\Screenshot 2026-12-09 181923.png in 2 ms.
+2026-12-09 18:19:23.622 INFO  [1] Capture Region 320x200.
+2026-12-09 18:19:23.624 INFO  [1] Copied image 320x200 to the clipboard in 2 ms.
+2026-12-09 18:19:23.626 INFO  [1] Capture Region 320x200.
+2026-12-09 18:19:23.628 INFO  [1] Copied image 320x200 to the clipboard in 2 ms.
+2026-12-09 18:19:23.628 INFO  [1] Saved capture to D:\a\_temp\selftest\captures\2026-12\Screenshot 2026-12-09 181923 (2).png in 3 ms.
+2026-12-09 18:19:23.630 INFO  [1] Saved capture to D:\a\_temp\selftest\captures\2026-12\Screenshot 2026-12-09 181923 (3).png in 1 ms.
+2026-12-09 18:19:23.636 INFO  [1] Self-test Foundation.CapturePipeline: Passed in 47 ms.
+2026-12-09 18:19:23.636 INFO  [1] Self-test Foundation.Clipboard starting.
+2026-12-09 18:19:23.705 INFO  [1] Copied image 1920x1080 to the clipboard in 49 ms.
+2026-12-09 18:19:23.812 INFO  [1] Copied image 1920x1080 to the clipboard in 51 ms.
+2026-12-09 18:19:24.043 INFO  [1] Self-test Foundation.Clipboard: Passed in 406 ms.
+2026-12-09 18:19:24.043 INFO  [1] Self-test Foundation.Hotkeys starting.
+2026-12-09 18:19:24.068 WARN  [1] Hotkey Ctrl+Alt+Shift+F24 for test.b was not registered, error 1409 (in use by another app).
+2026-12-09 18:19:24.074 INFO  [1] Self-test Foundation.Hotkeys: Passed in 32 ms.
+2026-12-09 18:19:24.076 INFO  [1] Self-test Foundation.ImageCodec starting.
+2026-12-09 18:19:24.093 INFO  [1] Self-test Foundation.ImageCodec: Passed in 16 ms.
+2026-12-09 18:19:24.093 INFO  [1] Self-test Foundation.Paths starting.
+2026-12-09 18:19:24.096 INFO  [1] Self-test Foundation.Paths: Passed in 2 ms.
+2026-12-09 18:19:24.096 INFO  [1] Self-test Foundation.ScreenCapture starting.
+2026-12-09 18:19:24.535 INFO  [1] Self-test Foundation.ScreenCapture: Passed in 438 ms.
+2026-12-09 18:19:24.535 INFO  [1] Self-test Foundation.Settings starting.
+2026-12-09 18:19:24.539 INFO  [1] No settings file at D:\a\_temp\selftest\work\Foundation.Settings\settings.json; using defaults.
+2026-12-09 18:19:24.542 INFO  [1] Settings loaded from D:\a\_temp\selftest\work\Foundation.Settings\settings.json
+2026-12-09 18:19:24.542 WARN  [1] Settings file was not valid (Expected a property name (at character 2)); kept a copy at D:\a\_temp\selftest\work\Foundation.Settings\settings.json.bad and using defaults.
+2026-12-09 18:19:24.543 INFO  [1] Self-test Foundation.Settings: Passed in 7 ms.
+2026-12-09 18:19:24.543 INFO  [1] Self-test Foundation.ThemeGallery starting.
+2026-12-09 18:19:25.900 INFO  [1] Self-test Foundation.ThemeGallery: Passed in 1357 ms.
+2026-12-09 18:19:25.900 INFO  [1] Self-test Foundation.TrayMenu starting.
+2026-12-09 18:19:27.097 INFO  [1] Self-test Foundation.TrayMenu: Passed in 1195 ms.
+2026-12-09 18:19:27.097 INFO  [1] Self-test Foundation.WindowChrome starting.
+2026-12-09 18:19:28.921 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 11.6, 144 cells); trying Redraw.
+2026-12-09 18:19:28.968 INFO  [1] First frame repaired with 1 step(s), 166 ms after the window became visible.
+2026-12-09 18:19:29.927 INFO  [1] Self-test Foundation.WindowChrome: Passed in 2830 ms.
+2026-12-09 18:19:29.929 INFO  [1] Self-test Foundation.WindowFinder starting.
+2026-12-09 18:19:30.299 INFO  [1] Self-test Foundation.WindowFinder: Passed in 371 ms.
+2026-12-09 18:19:30.301 INFO  [1] Self-test Foundation.WindowFirstFrame starting.
+2026-12-09 18:19:31.374 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 3.6, 144 cells); trying Redraw.
+2026-12-09 18:19:31.440 INFO  [1] First frame repaired with 1 step(s), 188 ms after the window became visible.
+2026-12-09 18:19:34.129 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 3.7, 144 cells); trying Redraw.
+2026-12-09 18:19:34.855 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 3.6, 144 cells); trying Redraw.
+2026-12-09 18:19:34.903 INFO  [1] First frame repaired with 1 step(s), 168 ms after the window became visible.
+2026-12-09 18:19:36.074 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 3.6, 144 cells); trying Redraw.
+2026-12-09 18:19:36.122 INFO  [1] First frame repaired with 1 step(s), 168 ms after the window became visible.
+2026-12-09 18:19:37.294 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 3.6, 144 cells); trying Redraw.
+2026-12-09 18:19:37.341 INFO  [1] First frame repaired with 1 step(s), 184 ms after the window became visible.
+2026-12-09 18:19:38.530 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 3.6, 144 cells); trying Redraw.
+2026-12-09 18:19:38.578 INFO  [1] First frame repaired with 1 step(s), 185 ms after the window became visible.
+2026-12-09 18:19:39.749 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 3.6, 144 cells); trying Redraw.
+2026-12-09 18:19:39.794 INFO  [1] First frame repaired with 1 step(s), 169 ms after the window became visible.
+2026-12-09 18:19:42.045 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 3.6, 144 cells); trying Redraw.
+2026-12-09 18:19:42.092 INFO  [1] First frame repaired with 1 step(s), 184 ms after the window became visible.
+2026-12-09 18:19:43.278 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 3.6, 144 cells); trying Redraw.
+2026-12-09 18:19:43.327 INFO  [1] First frame repaired with 1 step(s), 184 ms after the window became visible.
+2026-12-09 18:19:44.514 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 3.6, 144 cells); trying Redraw.
+2026-12-09 18:19:44.577 INFO  [1] First frame repaired with 1 step(s), 200 ms after the window became visible.
+2026-12-09 18:19:45.760 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 18.0, 144 cells); trying Redraw.
+2026-12-09 18:19:45.808 INFO  [1] First frame repaired with 1 step(s), 200 ms after the window became visible.
+2026-12-09 18:19:49.716 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 18.0, 144 cells); trying Redraw.
+2026-12-09 18:19:49.764 INFO  [1] First frame repaired with 1 step(s), 169 ms after the window became visible.
+2026-12-09 18:19:50.935 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 18.0, 144 cells); trying Redraw.
+2026-12-09 18:19:50.983 INFO  [1] First frame repaired with 1 step(s), 169 ms after the window became visible.
+2026-12-09 18:19:52.153 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 18.0, 144 cells); trying Redraw.
+2026-12-09 18:19:52.200 INFO  [1] First frame repaired with 1 step(s), 186 ms after the window became visible.
+2026-12-09 18:19:53.372 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 18.0, 144 cells); trying Redraw.
+2026-12-09 18:19:53.419 INFO  [1] First frame repaired with 1 step(s), 169 ms after the window became visible.
+2026-12-09 18:19:54.575 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 18.0, 144 cells); trying Redraw.
+2026-12-09 18:19:54.622 INFO  [1] First frame repaired with 1 step(s), 185 ms after the window became visible.
+2026-12-09 18:19:55.777 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 18.0, 144 cells); trying Redraw.
+2026-12-09 18:19:55.825 INFO  [1] First frame repaired with 1 step(s), 169 ms after the window became visible.
+2026-12-09 18:19:56.981 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 18.0, 144 cells); trying Redraw.
+2026-12-09 18:19:57.028 INFO  [1] First frame repaired with 1 step(s), 169 ms after the window became visible.
+2026-12-09 18:19:58.215 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 18.0, 144 cells); trying Redraw.
+2026-12-09 18:19:58.263 INFO  [1] First frame repaired with 1 step(s), 185 ms after the window became visible.
+2026-12-09 18:19:59.578 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 3.7, 144 cells); trying Redraw.
+2026-12-09 18:20:00.609 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 3.7, 144 cells); trying Redraw.
+2026-12-09 18:20:01.003 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 3.7, 144 cells); trying Redraw.
+2026-12-09 18:20:01.969 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 3.7, 144 cells); trying Redraw.
+2026-12-09 18:20:19.557 INFO  [1] Opened an image of 900x560 in the main window.
+2026-12-09 18:20:19.641 INFO  [1] Main window opened.
+2026-12-09 18:20:20.861 INFO  [1] Main window closed.
+2026-12-09 18:20:21.481 INFO  [1] Self-test Foundation.WindowFirstFrame: Passed in 51179 ms.
+2026-12-09 18:20:21.481 INFO  [1] Self-test Guide.Clicks starting.
+2026-12-09 18:20:21.992 INFO  [1] Automatic click capture on (raw mouse input registered).
+2026-12-09 18:20:21.992 INFO  [1] Guide recording started (ActiveWindow, HowTo, clicks on).
+2026-12-09 18:20:30.294 INFO  [1] Automatic click capture off (raw mouse input removed).
+2026-12-09 18:20:30.294 INFO  [1] Guide recording paused.
+2026-12-09 18:20:31.434 INFO  [1] Automatic click capture on (raw mouse input registered).
+2026-12-09 18:20:31.434 INFO  [1] Guide recording resumed.
+2026-12-09 18:20:31.436 INFO  [1] Automatic click capture off (raw mouse input removed).
+2026-12-09 18:20:31.444 INFO  [1] Guide recording finished: 6 step(s), 0 note(s).
+2026-12-09 18:20:31.456 INFO  [1] Self-test Guide.Clicks: Passed in 9974 ms.
+2026-12-09 18:20:31.456 INFO  [1] Self-test Guide.Session starting.
+2026-12-09 18:20:31.500 INFO  [11] UI Automation warm-up failed (ElementNotAvailableException).
+2026-12-09 18:20:31.878 INFO  [1] Guide recording started (Region, HowTo, clicks off).
+2026-12-09 18:20:31.945 INFO  [1] Capture Region 300x200 became a guide step.
+2026-12-09 18:20:32.335 INFO  [1] Capture FullScreen 1920x1080 became a guide step.
+2026-12-09 18:20:32.454 INFO  [1] Guide recording paused.
+2026-12-09 18:20:32.454 INFO  [1] Guide recording resumed.
+2026-12-09 18:20:32.458 INFO  [1] Guide recording finished: 3 step(s), 1 note(s).
+2026-12-09 18:20:32.496 INFO  [1] Saved a guide with 3 step(s) to D:\a\_temp\selftest\captures\Guides\Session test.crispguide.
+2026-12-09 18:20:32.544 INFO  [1] Self-test Guide.Session: Passed in 1086 ms.
+2026-12-09 18:20:32.544 INFO  [1] Self-test Guide.Snapshots starting.
+2026-12-09 18:20:34.355 INFO  [1] Self-test Guide.Snapshots: Passed in 1810 ms.
+2026-12-09 18:20:34.355 INFO  [1] Self-test Guides.Autosave starting.
+2026-12-09 18:20:34.379 INFO  [1] Guide opened (4 steps).
+2026-12-09 18:20:34.560 INFO  [1] Main window opened.
+2026-12-09 18:20:36.748 INFO  [1] Guide closed.
+2026-12-09 18:20:36.792 INFO  [1] Main window closed.
+2026-12-09 18:20:36.909 INFO  [1] Main window opened.
+2026-12-09 18:20:37.010 INFO  [1] Guide opened (4 steps).
+2026-12-09 18:20:37.020 INFO  [1] Guide recovered from its working copy.
+2026-12-09 18:20:37.075 INFO  [1] Guide closed.
+2026-12-09 18:20:37.087 INFO  [1] Main window closed.
+2026-12-09 18:20:37.103 INFO  [1] Self-test Guides.Autosave: Passed in 2748 ms.
+2026-12-09 18:20:37.103 INFO  [1] Self-test Guides.Export starting.
+2026-12-09 18:20:37.119 INFO  [1] Guide opened (4 steps).
+2026-12-09 18:20:37.246 INFO  [1] Main window opened.
+2026-12-09 18:20:37.378 INFO  [1] Guide exported as WebPage (4 steps).
+2026-12-09 18:20:37.445 INFO  [1] Guide exported as WebPage (4 steps).
+2026-12-09 18:20:37.504 INFO  [1] Guide exported as Word (4 steps).
+2026-12-09 18:20:37.534 INFO  [1] Guide exported as PowerPoint (4 steps).
+2026-12-09 18:20:37.587 INFO  [1] Guide exported as WebPage (4 steps).
+2026-12-09 18:20:37.625 INFO  [1] Guide exported as Markdown (4 steps).
+2026-12-09 18:20:37.701 INFO  [1] Guide exported as Word (4 steps).
+2026-12-09 18:20:37.725 INFO  [1] Guide exported as PowerPoint (4 steps).
+2026-12-09 18:20:37.739 INFO  [1] Copied rich text (65 KB) to the clipboard.
+2026-12-09 18:20:37.741 INFO  [1] Guide copied to the clipboard as rich text (4 steps).
+2026-12-09 18:20:37.741 INFO  [1] Guide closed.
+2026-12-09 18:20:37.755 INFO  [1] Main window closed.
+2026-12-09 18:20:37.785 INFO  [1] Self-test Guides.Export: Passed in 681 ms.
+2026-12-09 18:20:37.785 INFO  [1] Self-test Guides.SensitiveData starting.
+2026-12-09 18:20:38.143 INFO  [1] Guide opened (4 steps).
+2026-12-09 18:20:38.258 INFO  [1] Main window opened.
+2026-12-09 18:20:38.423 INFO  [12] Text grab: 2 line(s), 89 character(s), en-US, scale 2.
+2026-12-09 18:20:38.517 INFO  [12] Text grab: 2 line(s), 72 character(s), en-US, scale 2.
+2026-12-09 18:20:38.573 INFO  [12] Text grab: 2 line(s), 56 character(s), en-US, scale 2.
+2026-12-09 18:20:38.614 INFO  [1] Sensitive data check: 4 matches in 3 steps.
+2026-12-09 18:20:39.438 INFO  [1] Hid 7 sensitive areas and replaced their text.
+2026-12-09 18:20:39.541 INFO  [1] Guide saved (4 steps, 2 with redactions burned in).
+2026-12-09 18:20:39.550 INFO  [1] Guide closed.
+2026-12-09 18:20:39.564 INFO  [1] Main window closed.
+2026-12-09 18:20:39.609 INFO  [1] Guide opened (4 steps).
+2026-12-09 18:20:39.722 INFO  [1] Main window opened.
+2026-12-09 18:20:39.796 INFO  [1] Guide closed.
+2026-12-09 18:20:39.804 INFO  [1] Main window closed.
+2026-12-09 18:20:39.875 INFO  [1] Self-test Guides.SensitiveData: Passed in 2089 ms.
+2026-12-09 18:20:39.875 INFO  [1] Self-test Guides.View starting.
+2026-12-09 18:20:40.240 INFO  [1] Guide opened (4 steps).
+2026-12-09 18:20:40.355 INFO  [1] Main window opened.
+2026-12-09 18:20:42.709 INFO  [1] Guide saved (4 steps, 0 with redactions burned in).
+2026-12-09 18:20:42.753 INFO  [1] Guide closed.
+2026-12-09 18:20:42.762 INFO  [1] Main window closed.
+2026-12-09 18:20:42.808 INFO  [1] Self-test Guides.View: Passed in 2932 ms.
+2026-12-09 18:20:42.808 INFO  [1] Self-test Home.AfterCapture starting.
+2026-12-09 18:20:42.812 INFO  [1] Capture Region 640x400 (open).
+2026-12-09 18:20:42.820 INFO  [1] Copied image 640x400 to the clipboard in 7 ms.
+2026-12-09 18:20:42.828 INFO  [1] Opened an image of 640x400 in the main window.
+2026-12-09 18:20:42.930 INFO  [1] Main window opened.
+2026-12-09 18:20:42.987 INFO  [1] Saved capture to D:\a\_temp\selftest\captures\2026-12\Screenshot 2026-12-09 182042.png in 165 ms.
+2026-12-09 18:20:43.027 INFO  [1] Main window closed.
+2026-12-09 18:20:43.043 INFO  [1] Capture Region 500x300.
+2026-12-09 18:20:43.048 INFO  [1] Copied image 500x300 to the clipboard in 4 ms.
+2026-12-09 18:20:43.070 INFO  [1] Saved capture to D:\a\_temp\selftest\captures\2026-12\Screenshot 2026-12-09 182043.png in 21 ms.
+2026-12-09 18:20:43.078 INFO  [1] Opened an image of 500x300 in the main window.
+2026-12-09 18:20:43.173 INFO  [1] Main window opened.
+2026-12-09 18:20:43.292 INFO  [1] Main window closed.
+2026-12-09 18:20:43.321 INFO  [1] Self-test Home.AfterCapture: Passed in 513 ms.
+2026-12-09 18:20:43.321 INFO  [1] Self-test Home.CaptureMenu starting.
+2026-12-09 18:20:43.435 INFO  [1] Main window opened.
+2026-12-09 18:20:43.610 INFO  [1] A capture was moved to the Recycle Bin from the main window.
+2026-12-09 18:20:43.654 INFO  [1] Main window closed.
+2026-12-09 18:20:43.664 INFO  [1] Self-test Home.CaptureMenu: Passed in 342 ms.
+2026-12-09 18:20:43.664 INFO  [1] Self-test Home.Handover starting.
+2026-12-09 18:20:43.668 INFO  [1] A newer copy is taking over; exiting.
+2026-12-09 18:20:43.875 INFO  [1] A newer copy asked to take over during a recording; this copy stays.
+2026-12-09 18:20:44.092 INFO  [1] Self-test Home.Handover: Passed in 427 ms.
+2026-12-09 18:20:44.092 INFO  [1] Self-test Home.Keys starting.
+2026-12-09 18:20:44.206 INFO  [1] Main window opened.
+2026-12-09 18:20:44.324 INFO  [1] Copied image 500x320 to the clipboard in 6 ms.
+2026-12-09 18:20:44.494 INFO  [1] Main window closed.
+2026-12-09 18:20:44.515 INFO  [1] Self-test Home.Keys: Passed in 421 ms.
+2026-12-09 18:20:44.515 INFO  [1] Self-test Home.Launch starting.
+2026-12-09 18:20:44.600 INFO  [1] Main window opened.
+2026-12-09 18:20:44.747 INFO  [1] Main window closed.
+2026-12-09 18:20:44.809 INFO  [1] Self-test Home.Launch: Passed in 293 ms.
+2026-12-09 18:20:44.809 INFO  [1] Self-test Home.OutsideFileRule starting.
+2026-12-09 18:20:44.907 INFO  [1] Main window opened.
+2026-12-09 18:20:44.973 INFO  [8] Wrote the marked-up image back to its file (720x50).
+2026-12-09 18:20:44.985 INFO  [9] Wrote the marked-up image back to its file (720x50).
+2026-12-09 18:20:44.986 INFO  [1] Saved a marked-up copy of an image opened from outside the captures folder.
+2026-12-09 18:20:45.013 INFO  [1] Main window closed.
+2026-12-09 18:20:45.044 INFO  [1] Self-test Home.OutsideFileRule: Passed in 233 ms.
+2026-12-09 18:20:45.044 INFO  [1] Self-test Home.RecentScroll starting.
+2026-12-09 18:20:45.515 INFO  [1] Main window opened.
+2026-12-09 18:20:47.171 INFO  [1] Main window closed.
+2026-12-09 18:20:47.243 INFO  [1] Self-test Home.RecentScroll: Passed in 2198 ms.
+2026-12-09 18:20:47.243 INFO  [1] Self-test Home.Sessions starting.
+2026-12-09 18:20:47.360 INFO  [1] Main window opened.
+2026-12-09 18:20:47.454 INFO  [9] Wrote the marked-up image back to its file (600x400).
+2026-12-09 18:20:47.561 INFO  [8] Wrote the marked-up image back to its file (600x400).
+2026-12-09 18:20:47.574 INFO  [1] A capture left the editable set and was flattened.
+2026-12-09 18:20:47.586 INFO  [9] Wrote the marked-up image back to its file (900x560).
+2026-12-09 18:20:47.587 INFO  [1] A capture left the editable set and was flattened.
+2026-12-09 18:20:47.594 INFO  [8] Wrote the marked-up image back to its file (600x400).
+2026-12-09 18:20:47.715 INFO  [1] Main window closed.
+2026-12-09 18:20:47.729 INFO  [1] Self-test Home.Sessions: Passed in 486 ms.
+2026-12-09 18:20:47.729 INFO  [1] Self-test Home.Taskbar starting.
+2026-12-09 18:20:47.747 INFO  [1] Start menu shortcut written.
+2026-12-09 18:20:47.754 INFO  [1] Start menu shortcut written.
+2026-12-09 18:20:47.756 INFO  [1] Start menu shortcut removed.
+2026-12-09 18:20:47.756 INFO  [1] Self-test Home.Taskbar: Passed in 26 ms.
+2026-12-09 18:20:47.756 INFO  [1] Self-test Home.TileHidesFirst starting.
+2026-12-09 18:20:48.188 INFO  [1] Main window opened.
+2026-12-09 18:20:48.470 INFO  [1] Main window closed.
+2026-12-09 18:20:48.559 INFO  [1] Self-test Home.TileHidesFirst: Passed in 802 ms.
+2026-12-09 18:20:48.559 INFO  [1] Self-test Home.WhatsNew starting.
+2026-12-09 18:20:48.649 INFO  [1] Main window opened.
+2026-12-09 18:20:49.513 INFO  [1] What's new note closed for 0.5.0.
+2026-12-09 18:20:49.515 INFO  [1] What's new note closed for 0.5.0.
+2026-12-09 18:20:49.528 INFO  [1] Main window closed.
+2026-12-09 18:20:49.539 INFO  [1] Self-test Home.WhatsNew: Passed in 979 ms.
+2026-12-09 18:20:49.539 INFO  [1] Self-test Home.Window starting.
+2026-12-09 18:20:49.996 INFO  [1] Main window opened.
+2026-12-09 18:20:52.640 INFO  [1] Main window closed.
+2026-12-09 18:20:52.699 INFO  [1] Self-test Home.Window: Passed in 3160 ms.
+2026-12-09 18:20:52.699 INFO  [1] Self-test Ocr.Recognize starting.
+2026-12-09 18:20:52.816 INFO  [11] Text grab: 3 line(s), 113 character(s), en-US, scale 2.
+2026-12-09 18:20:52.840 INFO  [8] Text grab: 3 line(s), 115 character(s), en-US, scale 1.
+2026-12-09 18:20:52.886 INFO  [11] Text grab: 3 line(s), 113 character(s), en-US, scale 2.
+2026-12-09 18:20:52.895 INFO  [1] Self-test Ocr.Recognize: Passed in 195 ms.
+2026-12-09 18:20:52.895 INFO  [1] Self-test Ocr.ResultWindowSnapshots starting.
+2026-12-09 18:20:54.181 INFO  [1] Self-test Ocr.ResultWindowSnapshots: Passed in 1285 ms.
+2026-12-09 18:20:54.182 INFO  [1] Self-test Overlay.Live starting.
+2026-12-09 18:20:54.666 INFO  [1] Overlay timings: enumerate 2 windows 4 ms, freeze 36 ms, create window 7 ms (dim pass alongside), wait for dim pass 0 ms, first paint and show 46 ms [ShowDialog until Shown 21 ms with 0 full paints, first paint 25 ms, uncloak 0 ms; activation afterwards 0 ms], total 96 ms.
+2026-12-09 18:20:55.165 INFO  [1] Selected 240x160 in mode Capture.
+2026-12-09 18:20:55.216 INFO  [1] Overlay timings: enumerate 2 windows 0 ms, freeze 23 ms, create window 7 ms (dim pass alongside), wait for dim pass 0 ms, first paint and show 16 ms [ShowDialog until Shown 3 ms with 0 full paints, first paint 13 ms, uncloak 0 ms; activation afterwards 0 ms], total 46 ms.
+2026-12-09 18:20:55.315 INFO  [1] Overlay timings: enumerate 2 windows 0 ms, freeze 35 ms, create window 5 ms (dim pass alongside), wait for dim pass 0 ms, first paint and show 16 ms [ShowDialog until Shown 3 ms with 0 full paints, first paint 13 ms, uncloak 0 ms; activation afterwards 0 ms], total 56 ms.
+2026-12-09 18:20:55.405 INFO  [1] Overlay timings: enumerate 2 windows 0 ms, freeze 27 ms, create window 6 ms (dim pass alongside), wait for dim pass 0 ms, first paint and show 16 ms [ShowDialog until Shown 2 ms with 0 full paints, first paint 14 ms, uncloak 0 ms; activation afterwards 0 ms], total 49 ms.
+2026-12-09 18:20:55.450 INFO  [1] Selected 1920x1080 in mode Edit.
+2026-12-09 18:20:55.508 INFO  [1] Overlay timings: enumerate 2 windows 0 ms, freeze 28 ms, create window 14 ms (dim pass alongside), wait for dim pass 0 ms, first paint and show 15 ms [ShowDialog until Shown 2 ms with 0 full paints, first paint 13 ms, uncloak 0 ms; activation afterwards 0 ms], total 57 ms.
+2026-12-09 18:20:55.548 INFO  [1] Selected 480x320 (a window) in mode Capture.
+2026-12-09 18:20:55.611 INFO  [1] Overlay timings: enumerate 2 windows 0 ms, freeze 39 ms, create window 5 ms (dim pass alongside), wait for dim pass 0 ms, first paint and show 17 ms [ShowDialog until Shown 3 ms with 0 full paints, first paint 14 ms, uncloak 0 ms; activation afterwards 0 ms], total 61 ms.
+2026-12-09 18:20:57.489 INFO  [1] Self-test Overlay.Live: Passed in 3306 ms.
+2026-12-09 18:20:57.489 INFO  [1] Self-test Overlay.Snapshots starting.
+2026-12-09 18:20:57.854 INFO  [1] Self-test Overlay.Snapshots: Passed in 365 ms.
+2026-12-09 18:20:57.854 INFO  [1] Self-test Overlay.WarmUp starting.
+2026-12-09 18:20:57.873 INFO  [1] Overlay warmed up in 17 ms.
+2026-12-09 18:20:57.873 INFO  [1] Self-test Overlay.WarmUp: Passed in 18 ms.
+2026-12-09 18:20:57.873 INFO  [1] Self-test Pin.Window starting.
+2026-12-09 18:20:58.240 INFO  [1] Pinned an image 320x200; 1 open.
+2026-12-09 18:20:58.867 INFO  [1] Copied image 320x200 to the clipboard in 3 ms.
+2026-12-09 18:20:59.279 INFO  [1] Pinned an image 320x200; 1 open.
+2026-12-09 18:20:59.900 INFO  [1] Self-test Pin.Window: Passed in 2026 ms.
+2026-12-09 18:20:59.900 INFO  [1] Self-test Recording.ControlBar starting.
+2026-12-09 18:20:59.934 INFO  [1] Self-test Recording.ControlBar: Passed in 33 ms.
+2026-12-09 18:20:59.934 INFO  [1] Self-test Recording.EndToEnd starting.
+2026-12-09 18:21:00.374 INFO  [26] Recording 720,320 480x272 as H.264 480x272 at 30 fps, 500 kbit/s, hardware encoder allowed.
+2026-12-09 18:21:03.226 INFO  [26] Recording finished: 64 frames captured, 64 written, 0 dropped (encoder behind), 0 slots missed, 00:00:02.1248187.
+2026-12-09 18:21:03.226 INFO  [26] Saved recording Recording 2026-12-09 182059.mp4 (9 KB).
+2026-12-09 18:21:03.653 INFO  [4] Recording 720,320 480x272 as GIF 480x272.
+2026-12-09 18:21:06.486 INFO  [4] Recording finished: 32 frames captured, 32 written, 0 dropped (encoder behind), 0 slots missed, 00:00:02.1272498.
+2026-12-09 18:21:06.486 INFO  [4] Saved recording Recording 2026-12-09 182103.gif (7 KB).
+2026-12-09 18:21:06.533 INFO  [1] Self-test Recording.EndToEnd: Passed in 6599 ms.
+2026-12-09 18:21:06.533 INFO  [1] Self-test Recording.GifSynthetic starting.
+2026-12-09 18:21:06.547 INFO  [1] Self-test Recording.GifSynthetic: Passed in 12 ms.
+2026-12-09 18:21:06.547 INFO  [1] Self-test Recording.Layout starting.
+2026-12-09 18:21:06.559 INFO  [1] Self-test Recording.Layout: Passed in 12 ms.
+2026-12-09 18:21:06.559 INFO  [1] Self-test Recording.Mp4Synthetic starting.
+2026-12-09 18:21:06.696 INFO  [1] Self-test Recording.Mp4Synthetic: Passed in 136 ms.
+2026-12-09 18:21:06.696 INFO  [1] Self-test Recording.OverlayOnScreen starting.
+2026-12-09 18:21:07.280 INFO  [1] First frame not on screen (screen variation 0.0 (range 0), rendered variation 23.4, 144 cells); trying Redraw.
+2026-12-09 18:21:07.549 INFO  [1] First frame repaired with 1 step(s), 467 ms after the window became visible.
+2026-12-09 18:21:09.250 INFO  [1] Self-test Recording.OverlayOnScreen: Passed in 2554 ms.
+2026-12-09 18:21:09.252 INFO  [1] Self-test Scrolling.Capture starting.
+2026-12-09 18:21:12.836 INFO  [14] Scrolling capture: EndOfPage, 12 frame(s), units [3,4,4,4,4,4,4,4,4,4,4,5,6], steps [144,192,192,192,192,192,192,192,192,192,144] px, bands top 48, bottom 0, cropped 0 px, 480x2448, 3447 ms.
+2026-12-09 18:21:16.503 INFO  [14] Scrolling capture: EndOfPage, 12 frame(s), units [3,4,5,4,4,4,4,4,4,4,4,5,6], steps [144,144,240,192,192,192,192,192,192,192,144] px, bands top 48, bottom 0, cropped 0 px, 480x2448, 3472 ms.
+2026-12-09 18:21:16.604 INFO  [1] Self-test Scrolling.Capture: Passed in 7352 ms.
+2026-12-09 18:21:16.606 INFO  [1] Self-test Scrolling.HudSnapshots starting.
+2026-12-09 18:21:17.706 INFO  [1] Self-test Scrolling.HudSnapshots: Passed in 1101 ms.
+2026-12-09 18:21:17.708 INFO  [1] Self-test Settings.FolderPicker starting.
+2026-12-09 18:21:19.137 INFO  [1] Self-test Settings.FolderPicker: Passed in 1429 ms.
+2026-12-09 18:21:19.139 INFO  [1] Self-test Settings.GeneratedControls starting.
+2026-12-09 18:21:19.242 INFO  [1] Settings window opened on Capture.
+2026-12-09 18:21:19.375 INFO  [1] Settings section Toast reset to defaults.
+2026-12-09 18:21:19.391 INFO  [1] Settings window closed.
+2026-12-09 18:21:19.416 INFO  [1] Self-test Settings.GeneratedControls: Passed in 277 ms.
+2026-12-09 18:21:19.416 INFO  [1] Self-test Settings.HotkeyBox starting.
+2026-12-09 18:21:19.638 INFO  [1] Settings window opened on Hotkeys.
+2026-12-09 18:21:19.670 INFO  [1] Hotkey for capture.scroll set to Ctrl+Alt+Shift+F9, status Registered.
+2026-12-09 18:21:19.692 INFO  [1] Hotkey for capture.scroll set to Ctrl+PrintScreen, status Registered.
+2026-12-09 18:21:20.008 WARN  [1] Hotkey Ctrl+PrintScreen for capture.region was not registered, error 1409 (in use by another app).
+2026-12-09 18:21:20.023 INFO  [1] Settings window closed.
+2026-12-09 18:21:20.041 INFO  [1] Self-test Settings.HotkeyBox: Passed in 624 ms.
+2026-12-09 18:21:20.041 INFO  [1] Self-test Settings.Pages starting.
+2026-12-09 18:21:20.090 INFO  [1] Settings window opened.
+2026-12-09 18:21:21.649 INFO  [1] Settings window closed.
+2026-12-09 18:21:21.667 INFO  [1] Self-test Settings.Pages: Passed in 1625 ms.
+2026-12-09 18:21:21.669 INFO  [1] Self-test Settings.Screen starting.
+2026-12-09 18:21:22.073 INFO  [1] Settings window opened on Capture.
+2026-12-09 18:21:22.491 INFO  [1] Settings window closed.
+2026-12-09 18:21:23.805 INFO  [1] Settings window opened on Capture.
+2026-12-09 18:21:24.238 INFO  [1] Settings window closed.
+2026-12-09 18:21:25.139 INFO  [1] Self-test Settings.Screen: Passed in 3470 ms.
+2026-12-09 18:21:25.139 INFO  [1] Self-test Settings.StartColor starting.
+2026-12-09 18:21:25.226 INFO  [1] Settings window opened on Editor.
+2026-12-09 18:21:25.341 INFO  [1] Settings window closed.
+2026-12-09 18:21:25.355 INFO  [1] Self-test Settings.StartColor: Passed in 215 ms.
+2026-12-09 18:21:25.356 INFO  [1] Self-test Settings.Welcome starting.
+2026-12-09 18:21:25.538 INFO  [1] Self-test Settings.Welcome: Passed in 183 ms.
+2026-12-09 18:21:25.540 INFO  [1] Self-test Store.Packaged starting.
+2026-12-09 18:21:25.542 INFO  [1] Self-test Store.Packaged: Skipped in 2 ms.
+2026-12-09 18:21:25.542 INFO  [1] Self-test Store.Screenshots starting.
+2026-12-09 18:21:25.874 INFO  [1] Main window opened.
+2026-12-09 18:21:27.050 INFO  [1] Main window closed.
+2026-12-09 18:21:27.591 INFO  [1] Guide opened (5 steps).
+2026-12-09 18:21:27.727 INFO  [1] Main window opened.
+2026-12-09 18:21:28.840 INFO  [1] Guide closed.
+2026-12-09 18:21:28.858 INFO  [1] Main window closed.
+2026-12-09 18:21:29.053 INFO  [1] Settings window opened on Hotkeys.
+2026-12-09 18:21:29.662 INFO  [1] Settings window closed.
+2026-12-09 18:21:30.618 INFO  [1] Self-test Store.Screenshots: Passed in 5075 ms.
+2026-12-09 18:21:30.618 INFO  [1] Self-test Toast.Windows starting.
+2026-12-09 18:21:39.577 INFO  [1] Self-test Toast.Windows: Passed in 8958 ms.
+2026-12-09 18:21:39.585 INFO  [1] Shutting down.
+2026-12-09 18:21:39.585 INFO  [1] Overlay module stopped.
+2026-12-09 18:21:39.591 INFO  [1] Self-test finished with exit code 0.
