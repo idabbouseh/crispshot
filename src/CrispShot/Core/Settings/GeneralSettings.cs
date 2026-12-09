@@ -55,6 +55,11 @@ public sealed class GeneralSettings
     [Setting("Main window bounds", Kind = SettingKind.Hidden)]
     public string MainWindowBounds { get; set; } = "";
 
+    /// <summary>The version whose "What's new" note was closed, or recorded on a fresh install
+    /// (see <see cref="WhatsNew"/>). Empty in settings from before 0.5.0.</summary>
+    [Setting("What's new seen", Kind = SettingKind.Hidden)]
+    public string WhatsNewSeenVersion { get; set; } = "";
+
     [Setting("Main window maximised", Kind = SettingKind.Hidden)]
     public bool MainWindowMaximized { get; set; }
 }

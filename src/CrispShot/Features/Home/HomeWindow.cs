@@ -14,6 +14,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CrispShot.Core.Imaging;
 using CrispShot.Core.Naming;
+using CrispShot.Core.Settings;
 using CrispShot.Features.Editor;
 using CrispShot.Features.Guides;
 using CrispShot.Features.Settings;
@@ -63,6 +64,7 @@ internal sealed class HomeWindow : FluentWindow
     private readonly AppServices _services;
     private readonly Workspace _workspace;
     private readonly HomeSidebar _sidebar;
+    private readonly InfoBar _whatsNew;
     private readonly InfoBar _startMenuOffer;
     private readonly InfoBar _recoverOffer;
     private readonly GuideHost? _guides;
@@ -114,6 +116,18 @@ internal sealed class HomeWindow : FluentWindow
         Grid.SetColumn(pane, 1);
         root.Children.Add(pane);
 
+        _whatsNew = new InfoBar
+        {
+            Severity = InfoBarSeverity.Informational,
+            IsClosable = true,
+            IsOpen = false,
+            Margin = new Thickness(12, 12, 12, 0),
+        };
+        var gotIt = Ui.Button("Got it");
+        gotIt.Click += (_, _) => _services.Guard("Closing the note", DismissWhatsNew);
+        _whatsNew.Content = gotIt;
+        _whatsNew.Closed += (_, _) => _services.Guard("Closing the note", DismissWhatsNew);
+        AutomationProperties.SetName(_whatsNew, "What's new");
         _startMenuOffer = new InfoBar
         {
             Severity = InfoBarSeverity.Informational,
@@ -148,6 +162,7 @@ internal sealed class HomeWindow : FluentWindow
         recoverButtons.Children.Add(discard);
         _recoverOffer.Content = recoverButtons;
         var offers = new StackPanel();
+        offers.Children.Add(_whatsNew);
         offers.Children.Add(_startMenuOffer);
         offers.Children.Add(_recoverOffer);
         pane.Children.Add(offers);
@@ -207,6 +222,7 @@ internal sealed class HomeWindow : FluentWindow
         pane.Children.Add(_recentFrame);
         Content = root;
 
+        UpdateWhatsNew();
         UpdateStartMenuOffer();
         UpdateRecoverOffer();
         UpdateEmptyText();
@@ -287,6 +303,12 @@ internal sealed class HomeWindow : FluentWindow
     internal int RecentLoads { get; private set; }
 
     internal InfoBar StartMenuOffer => _startMenuOffer;
+
+    /// <summary>The "What's new" note shown once after an update.</summary>
+    internal InfoBar WhatsNewNote => _whatsNew;
+
+    /// <summary>The note's "Got it" button (self-test).</summary>
+    internal Button WhatsNewGotIt => (Button)_whatsNew.Content;
 
     internal Button ChangeShortcutsButton => _sidebar.ChangeShortcutsButton;
 
@@ -881,6 +903,32 @@ internal sealed class HomeWindow : FluentWindow
     });
 
     private void OnSettingsChanged(object? sender, EventArgs e) => _services.Guard("Updating the main window", UpdateStartMenuOffer);
+
+    /// <summary>Opens the "What's new" note when this version has one that was not closed yet. It
+    /// shows each time the main window opens until Got it or its close button puts it away.</summary>
+    internal void UpdateWhatsNew()
+    {
+        var general = _services.Settings.General;
+        var release = WhatsNew.ToShow(AppInfo.Version, general.WhatsNewSeenVersion, general.FirstRunDone);
+        if (release == null)
+        {
+            _whatsNew.IsOpen = false;
+            return;
+        }
+        _whatsNew.Title = "What's new in " + AppInfo.Name + " " + release.Version;
+        _whatsNew.Message = release.Text;
+        _whatsNew.IsOpen = true;
+    }
+
+    /// <summary>Closes the note for good: it comes back only with a later version's note.</summary>
+    internal void DismissWhatsNew()
+    {
+        _whatsNew.IsOpen = false;
+        if (_services.Settings.General.WhatsNewSeenVersion == AppInfo.Version) return;
+        // No listener reacts to this value, so the shell need not re-apply its settings.
+        _services.Store.UpdateQuietly(s => s.General.WhatsNewSeenVersion = AppInfo.Version);
+        Log.Info("What's new note closed for " + AppInfo.Version + ".");
+    }
 
     private void UpdateStartMenuOffer()
     {

@@ -71,7 +71,12 @@ public sealed class AppHost : IDisposable
             services.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
             {
                 services.Guard("Showing the welcome", services.SettingsUi.ShowWelcome);
-                store.Update(s => s.General.FirstRunDone = true);
+                store.Update(s =>
+                {
+                    s.General.FirstRunDone = true;
+                    // A fresh install has nothing "new": only later updates show the note.
+                    s.General.WhatsNewSeenVersion = AppInfo.Version;
+                });
             }));
         }
         return host;

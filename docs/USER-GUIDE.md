@@ -128,7 +128,12 @@ you move the exe, CrispShot updates the shortcut the next time you start it from
 
 ## Update CrispShot
 
-To update, start the new `CrispShot.exe`. You do not need to exit the old one first: the new
+If you installed CrispShot from the Microsoft Store, the Store updates it for you; there is nothing
+to do. CrispShot itself never goes online, so it does not check for updates. After an update with
+new features, the main window shows a short "What's new" note once. Select **Got it** or the close
+button to put it away; it comes back only with the next version's note.
+
+To update the portable version, start the new `CrispShot.exe`. You do not need to exit the old one first: the new
 version asks the running one to close, takes its place, and opens its main window. If the old copy
 was set to start with Windows or had a Start menu shortcut, those now point to the new exe, so you
 can delete the old file.
